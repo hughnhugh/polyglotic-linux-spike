@@ -135,6 +135,13 @@ jobs:
         with:
           enable-cache: true
       - name: Qt's system libraries
+        # The copy's APT_MIRROR variable, when set, is the Ubuntu mirror the
+        # script uses instead of archive.ubuntu.com and security.ubuntu.com
+        # (desktop 765's POLYGLOTIC_APT_MIRROR). Set 2026-11-29 19:32, when
+        # both stopped answering and every Linux shard failed here; empty
+        # keeps the image's own sources.
+        env:
+          POLYGLOTIC_APT_MIRROR: ${{ vars.APT_MIRROR }}
         run: bash tools/linux_qt_libs.sh "$RUNNER_TEMP/qt-libs" >> "$GITHUB_ENV"
       - name: Install
         run: uv sync --locked
