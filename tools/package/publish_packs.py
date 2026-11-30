@@ -339,6 +339,7 @@ def stamp_audio(
         sha256=sha256_of(target),
         gz_size=packed.stat().st_size,
         gz_sha256=sha256_of(packed),
+        generated=info.get("generated") != "false",
     )
     target.unlink()  # only the download goes up
     return rider, packed, info

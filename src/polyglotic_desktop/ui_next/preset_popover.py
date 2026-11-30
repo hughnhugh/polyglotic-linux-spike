@@ -88,7 +88,7 @@ def preset_note(key: str) -> str:
     """The line under a preset's name: what it's for."""
     notes = {
         "everyday": _tr("Every helper on: the app's defaults"),
-        "conversation": _tr("Calls and chats: your speech too"),
+        "conversation": _tr("Conversations: your speech too"),
         "video": _tr("Subtitles along the bottom, large"),
         "learning": _tr("Word links and fewer word introductions"),
         "custom": _tr("Your settings from before presets"),

@@ -25,7 +25,13 @@ import pytest
 
 from tools import qt_lock
 
-pytest_plugins = ("tests.known_flaky_plugin", "tests.facades.patch_guard")
+pytest_plugins = (
+    "tests.known_flaky_plugin",
+    "tests.facades.patch_guard",
+    "tests.faulthandler_kept",
+    "tests.windows_left",
+    "tests.windows_exit",
+)
 
 # Windows' fonts for every test's Qt, whichever tests run (polyglotic-hq
 # 258). Offscreen Qt on Windows has no fonts of its own: without this, a

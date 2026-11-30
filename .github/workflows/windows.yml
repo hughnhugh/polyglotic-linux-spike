@@ -27,9 +27,13 @@ jobs:
     # On any runner labelled `checks` (decision 0232): the user's PC's
     # today, and the second PC's (polyglotic-hq 504), which carries only
     # labels of its own - never self-hosted or windows - so it takes no
-    # other job. 30 minutes: its pytest took 16 there, 12-13 here.
+    # other job. 45 minutes (polyglotic-hq 1108): its pytest took 16 there
+    # and 12-13 here when this was 30, but 29:07 on gpubox on 2026-11-29
+    # (the 0.1.14 train, run 46222821597) and 29 on 2026-11-28 (the M0
+    # train): a minute short of 30, with the suite still growing. 45 gives
+    # half as much again before a slow run is cut off with no result.
     runs-on: [checks]
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,20 +84,23 @@ jobs:
     # Each step's wait for the PC's lock (tools/ci_lock.py): the job's
     # Checks (Windows) limit, so a walk outwaits a whole pytest run on the
     # PC's other runner (12-20 minutes; ci_lock's own 10 gave up twice on
-    # 2026-11-27). Minutes; at least `checks`' timeout-minutes.
+    # 2026-11-27). Minutes; at least `checks`' timeout-minutes (45 since
+    # polyglotic-hq 1108): a bound, not a wait - the lab waits only while
+    # the PC's own Checks run holds the lock.
     # Memory gate (polyglotic-hq 1023): before each pass, wait for at least
     # `ui_lab.min_free_gb` (3.5 GB, range 2-12) free physical memory so the UI
     # lab leaves room for live and the user's PC (every 15 s, up to 30 min;
     # zero wait when 3.5 GB or more is already free).
     env:
-      POLYGLOTIC_CI_LOCK_MINUTES: 30
+      POLYGLOTIC_CI_LOCK_MINUTES: 45
       POLYGLOTIC_CI_LOCK_MIN_FREE_GB: 3.5
     # 80 (polyglotic-hq 994 and 999, measured 2026-11-27): five gated walks
     # of about 410 states at 0.5-0.6 s each (a calm-PC reading, the
     # reference step, the state) are 21-25 minutes, every other language
     # about 5-9, the dictionary and the starts 2: about 35 alone on the PC.
-    # Then one wait for the PC's lock (30, above: one Checks run; another
-    # lab never, by the group) and about a third of the work again for the
+    # Then one wait for the PC's lock (30 then; bounded at 45 now, above,
+    # but one Checks run on the PC is 12-20; another lab never, by the
+    # group) and about a third of the work again for the
     # waits for a calm PC (60 s at most before a try; 10 minutes of them in
     # one walk on 2026-11-27). At 40, no run on main or a train finished
     # from 904's calm wait (a second a state; 2026-11-25) to 994.

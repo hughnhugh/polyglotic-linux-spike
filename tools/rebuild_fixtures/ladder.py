@@ -230,6 +230,13 @@ SEEDS: dict[str, tuple[dict[str, object], ...]] = {
             "saved_at": _LATER,
         },
     ),
+    "saved_sentence_lines": (
+        {
+            "sentence_id": "fixture-sentence-1",
+            "session_id": "fixture-history-session",
+            "line_number": 7,
+        },
+    ),
     "curriculum_words": (
         {
             "entry_id": FORGOTTEN,
@@ -298,6 +305,13 @@ SEEDS: dict[str, tuple[dict[str, object], ...]] = {
 
 # Rows the app can't read - kept in the file, left out of what it reads.
 UNREADABLE: dict[str, tuple[dict[str, object], ...]] = {
+    "saved_sentence_lines": (
+        {
+            "sentence_id": "fixture-sentence-line-garbled",
+            "session_id": "fixture-history-session",
+            "line_number": "seventh",
+        },
+    ),
     "statuses": (
         {
             "entry_id": "fixture:bad:status",

@@ -110,6 +110,9 @@ class Learner:
     def is_basic(self, language: str | None) -> bool:
         return language in self.basic
 
+    def pack_of(self, language: str | None) -> BasicDictionary | None:
+        return self.basic.get(language or "")
+
     def knowledge_of(self, language: str | None) -> Knowledge | None:
         if language in self.basic:
             return Knowledge.by_line(UNKNOWN_LEVEL_LINKS_FROM)
@@ -373,6 +376,19 @@ def test_a_word_in_a_spanish_row_is_looked_up_in_the_spanish_pack() -> None:
     assert card.base == "saber"  # the form's lemma (the fake has no IPA)
     assert [r.reading for r in card.readings] == [""]  # base names it
     assert card.readings[0].senses == ("to know",)
+
+
+def test_an_open_card_uses_a_pack_added_after_its_first_lookup() -> None:
+    tools = learner()
+    model = Lookup(tools)
+    model.show("casa", LookupContext("Mi casa."), pinned=False, language="es")
+    assert model.card().shows is Shows.NO_DICTIONARY
+
+    tools.basic["es"] = BasicDictionary(SPANISH, FakeSplit(), "es")
+
+    assert not model.uses_dictionary("de")
+    assert model.uses_dictionary("es")
+    assert model.card().shows is Shows.ENTRY
 
 
 def test_a_basic_dictionarys_word_is_read_only_and_kept_out_of_learning() -> None:

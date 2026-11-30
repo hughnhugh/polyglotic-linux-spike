@@ -115,6 +115,21 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/account_page.py"/>
+        <source>Your purchase</source>
+        <translation type="unfinished">내 구매</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/account_page.py"/>
+        <source>Cancel your subscription</source>
+        <translation type="unfinished">구독 취소</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/account_page.py"/>
+        <source>Withdraw from a purchase</source>
+        <translation type="unfinished">구매 철회</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/account_page.py"/>
         <source>Feedback</source>
         <translation>의견 보내기</translation>
     </message>
@@ -150,16 +165,80 @@
     </message>
 </context>
 <context>
-    <name>CallNotice</name>
+    <name>AudioClips</name>
     <message>
-        <location filename="../src/polyglotic_desktop/main.py"/>
-        <source>In some places everyone on a call has to agree before it&apos;s captioned. Tell the people you&apos;re talking with.</source>
-        <translation>일부 지역에서는 통화에 자막을 표시하려면 모든 통화 참가자의 동의가 필요합니다. 통화 상대에게 자막을 사용한다고 알려 주세요.</translation>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Recordings stay on this PC.</source>
+        <translation type="unfinished">녹음은 이 PC에만 저장됩니다.</translation>
     </message>
     <message>
-        <location filename="../src/polyglotic_desktop/main.py"/>
-        <source>Got it</source>
-        <translation>확인</translation>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Recordings stay on this Mac.</source>
+        <translation type="unfinished">녹음은 이 Mac에만 저장됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Recording stopped.</source>
+        <translation type="unfinished">녹음이 중지되었습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Record audio</source>
+        <translation type="unfinished">오디오 녹음</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Clip the last %n minute(s)</source>
+        <translation type="unfinished">
+            <numerusform>최근 %n분 저장</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Audio clips</source>
+        <translation type="unfinished">오디오 클립</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Saved sentences</source>
+        <translation type="unfinished">저장한 문장</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Last %n minute(s)</source>
+        <translation type="unfinished">
+            <numerusform>최근 %n분</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Whole session</source>
+        <translation type="unfinished">세션 전체</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Saved audio</source>
+        <translation type="unfinished">저장한 오디오</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Delete session audio</source>
+        <translation type="unfinished">이 세션의 오디오 삭제</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Delete all audio</source>
+        <translation type="unfinished">모든 오디오 삭제</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Delete this session&apos;s audio?</source>
+        <translation type="unfinished">이 세션의 오디오를 삭제할까요?</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/audio_clips.py"/>
+        <source>Delete all saved audio?</source>
+        <translation type="unfinished">저장된 오디오를 모두 삭제할까요?</translation>
     </message>
 </context>
 <context>
@@ -581,6 +660,26 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Sessions are kept on this PC until you delete them.</source>
+        <translation type="unfinished">세션은 삭제할 때까지 이 PC에 보관됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Sessions are kept on this Mac until you delete them.</source>
+        <translation type="unfinished">세션은 삭제할 때까지 이 Mac에 보관됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Change</source>
+        <translation type="unfinished">변경</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>OK</source>
+        <translation type="unfinished">확인</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>re-spoken</source>
         <extracomment>on a caption the learner said again for the other person (567)</extracomment>
         <translation>따라 말함</translation>
@@ -782,6 +881,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Saved sentences</source>
+        <translation type="unfinished">저장한 문장</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Show saved sentences beside this caption window</source>
+        <translation type="unfinished">저장한 문장을 이 자막 창 옆에 표시</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Join windows</source>
         <translation>창 합치기</translation>
     </message>
@@ -794,16 +903,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Caption actions</source>
         <translation type="unfinished">자막 저장 및 복사</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Save caption</source>
-        <translation>자막 저장</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Copy caption</source>
-        <translation>자막 복사</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
@@ -857,6 +956,28 @@
         <source>You: {now} words a minute, average {average}</source>
         <extracomment>Accessible name and tooltip for your own speaking pace row (microphone icon).</extracomment>
         <translation>나: 분당 {now}단어, 평균 분당 {average}단어</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>%n saved sentence(s)</source>
+        <translation type="unfinished">
+            <numerusform>저장한 문장 %n개</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Copy</source>
+        <translation type="unfinished">복사</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Copy with time and language</source>
+        <translation type="unfinished">시간 및 언어와 함께 복사</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
+        <source>Caption unsaved — Undo</source>
+        <translation type="unfinished">자막 저장 해제됨 — 실행 취소</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
@@ -1188,8 +1309,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/colour_controls.py"/>
-        <source>Dark text on cream: for bright rooms, light apps, documents and calls.</source>
-        <translation>크림색 바탕에 어두운 글자: 밝은 방, 밝은 앱, 문서와 통화에.</translation>
+        <source>Dark text on cream: for bright rooms, light apps and documents.</source>
+        <translation type="unfinished">크림색 바탕에 어두운 글자: 밝은 방, 밝은 앱과 문서에.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/colour_controls.py"/>
@@ -1213,8 +1334,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/colour_controls.py"/>
-        <source>Dark ink on cream, a little crisper, readings in grey, Chinese in a textbook&apos;s handwriting: for bright rooms, light apps and calls.</source>
-        <translation>크림색 위의 진한 잉크, 조금 더 또렷하게, 발음 표기는 회색, 중국어는 교과서 손글씨: 밝은 방, 밝은 앱, 통화에.</translation>
+        <source>Dark ink on cream, a little crisper, readings in grey, Chinese in a textbook&apos;s handwriting: for bright rooms, light apps and documents.</source>
+        <translation type="unfinished">크림색 위의 진한 잉크, 조금 더 또렷하게, 발음 표기는 회색, 중국어는 교과서 손글씨: 밝은 방, 밝은 앱에.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/colour_controls.py"/>
@@ -1366,13 +1487,48 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Sent to caption</source>
+        <translation type="unfinished">자막을 만들기 위해 전송</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
         <source>Read the privacy notice</source>
         <translation>개인정보 처리방침 읽기</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
-        <source>You choose - each stays off unless you turn it on:</source>
-        <translation>직접 선택하세요. 켜기 전까지는 모두 꺼져 있습니다:</translation>
+        <source>Kept by Polyglotic</source>
+        <translation type="unfinished">Polyglotic이 보관하는 항목</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another PC; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren&apos;t optional: without them there&apos;s no service.</source>
+        <translation type="unfinished">계정, 들은 시간(분), 연결 정보(앱 버전, 접속한 국가, 듣는 앱의 종류 - 이름은 제외)와 학습 데이터(찾아보거나 저장하거나 표시한 사전 단어와 그 시각 - 주변 문장은 제외). 저장한 단어와 단어 상태는 다른 PC에서도 이어집니다. 찾아본 단어로 사람들이 어떻게 배우는지, 사전에 무엇이 빠졌는지 알 수 있습니다. 학습 데이터는 언제든지 삭제할 수 있습니다. 이 항목들은 선택 사항이 아닙니다. 없으면 서비스를 제공할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another computer; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren&apos;t optional: without them there&apos;s no service.</source>
+        <translation type="unfinished">계정, 들은 시간(분), 연결 정보(앱 버전, 접속한 국가, 듣는 앱의 종류 - 이름은 제외)와 학습 데이터(찾아보거나 저장하거나 표시한 사전 단어와 그 시각 - 주변 문장은 제외). 저장한 단어와 단어 상태는 다른 컴퓨터에서도 이어집니다. 찾아본 단어로 사람들이 어떻게 배우는지, 사전에 무엇이 빠졌는지 알 수 있습니다. 학습 데이터는 언제든지 삭제할 수 있습니다. 이 항목들은 선택 사항이 아닙니다. 없으면 서비스를 제공할 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Kept on this PC</source>
+        <translation type="unfinished">이 PC에 보관</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Kept on this Mac</source>
+        <translation type="unfinished">이 Mac에 보관</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Your sessions&apos; captions and translations, until you delete them. Audio only from clips you record. You can change this in Settings.</source>
+        <translation type="unfinished">세션의 자막과 번역은 삭제할 때까지 보관됩니다. 오디오는 직접 녹음한 클립만 보관됩니다. 설정에서 바꿀 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>You choose what to share</source>
+        <translation type="unfinished">공유할 항목은 직접 선택합니다</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
@@ -1381,8 +1537,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
-        <source>How you use the app: how long you listen, how quickly captions appear, how many words you look up, and which well-known app you listen to most (like Discord, Zoom or Chrome). Never the words themselves, never audio, never the name of any other app.</source>
-        <translation>앱 사용 방식: 듣는 시간, 자막이 나오는 속도, 찾아본 단어 수, 가장 많이 듣는 유명 앱(Discord, Zoom, Chrome 등). 단어 자체, 오디오, 다른 앱의 이름은 절대 보내지 않습니다.</translation>
+        <source>How you use the app: how long you listen, how quickly captions appear, how many words you look up, and which well-known app you listen to most (like Chrome, Spotify or Steam). Never the words themselves, never audio, never the name of any other app.</source>
+        <translation type="unfinished">앱 사용 방식: 듣는 시간, 자막이 나오는 속도, 찾아본 단어 수, 가장 많이 듣는 유명 앱(Chrome, Spotify, Steam 등). 단어 자체, 오디오, 다른 앱의 이름은 절대 보내지 않습니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
@@ -1408,6 +1564,16 @@
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
         <source>Daily counts of how often you heard each dictionary word - no sentences, no times of day, nothing from your own mic. They help us improve levels and word suggestions. Your counts stay on this Mac either way.</source>
         <translation>사전의 각 단어를 하루에 몇 번 들었는지 집계한 것입니다. 문장, 시간대, 마이크 내용은 포함하지 않습니다. 수준과 단어 추천을 개선하는 데 도움이 됩니다. 집계는 어떤 경우에도 이 Mac에 남습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Help improve the dictionaries</source>
+        <translation type="unfinished">사전 개선에 참여하기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
+        <source>Rare words we miss. No names, numbers or links, never tied to you.</source>
+        <translation type="unfinished">Share rare words our dictionaries miss. Names, numbers, emails and links are left out, and words are never tied to you.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
@@ -1451,13 +1617,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
-        <source>To caption what you hear, Polyglotic sends the speech it detects to our server. Audio and captions are used only to caption it for you - never stored. To run the service we keep your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another PC; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren&apos;t optional: without them there&apos;s no service.</source>
-        <translation>들리는 소리를 자막으로 만들기 위해 Polyglotic은 감지한 음성을 저희 서버로 보냅니다. 오디오와 자막은 나를 위한 자막을 만드는 데에만 쓰이며 절대 저장되지 않습니다. 서비스를 운영하기 위해 계정, 들은 시간(분), 연결 정보(앱 버전, 접속한 국가, 듣는 앱의 종류 - 이름은 제외)와 학습 데이터(찾아보거나 저장하거나 표시한 사전 단어와 그 시각 - 주변 문장은 제외)를 보관합니다. 저장한 단어와 단어 상태는 다른 PC에서도 이어집니다. 찾아본 단어로 사람들이 어떻게 배우는지, 사전에 무엇이 빠졌는지 알 수 있습니다. 학습 데이터는 언제든지 삭제할 수 있습니다. 이 항목들은 선택 사항이 아닙니다. 없으면 서비스를 제공할 수 없습니다.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui/consent.py"/>
-        <source>To caption what you hear, Polyglotic sends the speech it detects to our server. Audio and captions are used only to caption it for you - never stored. To run the service we keep your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another computer; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren&apos;t optional: without them there&apos;s no service.</source>
-        <translation>들리는 소리를 자막으로 만들기 위해 Polyglotic은 감지한 음성을 저희 서버로 보냅니다. 오디오와 자막은 나를 위한 자막을 만드는 데에만 쓰이며 절대 저장되지 않습니다. 서비스를 운영하기 위해 계정, 들은 시간(분), 연결 정보(앱 버전, 접속한 국가, 듣는 앱의 종류 - 이름은 제외)와 학습 데이터(찾아보거나 저장하거나 표시한 사전 단어와 그 시각 - 주변 문장은 제외)를 보관합니다. 저장한 단어와 단어 상태는 다른 컴퓨터에서도 이어집니다. 찾아본 단어로 사람들이 어떻게 배우는지, 사전에 무엇이 빠졌는지 알 수 있습니다. 학습 데이터는 언제든지 삭제할 수 있습니다. 이 항목들은 선택 사항이 아닙니다. 없으면 서비스를 제공할 수 없습니다.</translation>
+        <source>To caption what you hear, Polyglotic sends the speech it detects to our server. It is used only to make captions and translations for you, and is never stored there.</source>
+        <translation type="unfinished">들리는 소리를 자막으로 만들기 위해 Polyglotic은 감지한 음성을 저희 서버로 보냅니다. 음성은 자막과 번역을 만드는 데에만 쓰이며 서버에 절대 저장되지 않습니다.</translation>
     </message>
 </context>
 <context>
@@ -1486,6 +1647,39 @@
         <location filename="../src/polyglotic_desktop/ui_next/copying.py"/>
         <source>Saved</source>
         <translation>저장했습니다</translation>
+    </message>
+</context>
+<context>
+    <name>CrashOffer</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/crash_offer.py"/>
+        <source>Polyglotic closed unexpectedly</source>
+        <translation type="unfinished">Polyglotic이 예기치 않게 종료되었습니다</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/crash_offer.py"/>
+        <source>Polyglotic closed unexpectedly last time. Send the crash details to help fix it?</source>
+        <translation type="unfinished">지난번에 Polyglotic이 예기치 않게 종료되었습니다. 문제 해결에 도움이 되도록 충돌 정보를 보낼까요?</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/crash_offer.py"/>
+        <source>See what&apos;s sent</source>
+        <translation type="unfinished">보낼 내용 보기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/crash_offer.py"/>
+        <source>Don&apos;t send</source>
+        <translation type="unfinished">보내지 않기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/crash_offer.py"/>
+        <source>Send</source>
+        <translation type="unfinished">보내기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/crash_offer.py"/>
+        <source>Hide what&apos;s sent</source>
+        <translation type="unfinished">보낼 내용 숨기기</translation>
     </message>
 </context>
 <context>
@@ -2319,6 +2513,51 @@
     </message>
 </context>
 <context>
+    <name>EndSessionCard</name>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>%n caption(s)</source>
+        <translation>
+            <numerusform>자막 %n개</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>Not kept: this app is on your never-keep list</source>
+        <translation>보관되지 않음: 이 앱은 보관 안 함 목록에 있습니다</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>History keeps this game&apos;s captions.</source>
+        <translation type="unfinished">기록에 이 게임의 자막이 보관됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>Never keep this game</source>
+        <translation type="unfinished">이 게임을 다시는 보관하지 않기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>Session kept in History</source>
+        <translation>세션이 기록에 보관됨</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>Don&apos;t keep</source>
+        <translation>보관 안 함</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>Not kept</source>
+        <translation>보관되지 않음</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
+        <source>Undo</source>
+        <translation>실행 취소</translation>
+    </message>
+</context>
+<context>
     <name>FaceRows</name>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/face_rows.py"/>
@@ -2551,6 +2790,11 @@
 </context>
 <context>
     <name>FirstRun</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/first_run.py"/>
+        <source>Step {number} of 3</source>
+        <translation type="unfinished">{number}/3단계</translation>
+    </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/first_run.py"/>
         <source>Back</source>
@@ -3056,18 +3300,18 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a call in one window, the game or video in the other, nothing in both. Windows can leave out only one app, so it&apos;s there with one app at a time (Windows 11).</source>
-        <translation>홈에 앱을 하나 추가하고 &apos;PC에서 재생되는 나머지 소리도 캡처&apos;를 켜세요. 그 앱을 뺀 모든 소리가 &apos;나머지 소리&apos;이라는 별도 자막 창에 나옵니다. 통화는 한 창에, 게임이나 동영상은 다른 창에, 겹치는 것은 없습니다. Windows는 앱 하나만 뺄 수 있어서 한 번에 앱 하나로만 됩니다(Windows 11).</translation>
+        <source>With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a conversation in one window, the game or video in the other, nothing in both. Windows can leave out only one app, so it&apos;s there with one app at a time (Windows 11).</source>
+        <translation type="unfinished">홈에 앱을 하나 추가하고 &apos;PC에서 재생되는 나머지 소리도 캡처&apos;를 켜세요. 그 앱을 뺀 모든 소리가 &apos;나머지 소리&apos;이라는 별도 자막 창에 나옵니다. 대화는 한 창에, 게임이나 동영상은 다른 창에, 겹치는 것은 없습니다. Windows는 앱 하나만 뺄 수 있어서 한 번에 앱 하나로만 됩니다(Windows 11).</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>With one app added on Home, turn on Also caption everything else the Mac plays: everything except that app gets a caption window of its own, labelled Everything else - a call in one window, the game or video in the other, nothing in both. It&apos;s there with one app at a time.</source>
-        <translation>홈에 앱을 하나 추가하고 &apos;Mac에서 재생되는 나머지 소리도 캡처&apos;를 켜세요. 그 앱을 뺀 모든 소리가 &apos;나머지 소리&apos;이라는 별도 자막 창에 나옵니다. 통화는 한 창에, 게임이나 동영상은 다른 창에, 겹치는 것은 없습니다. 한 번에 앱 하나로만 됩니다.</translation>
+        <source>With one app added on Home, turn on Also caption everything else the Mac plays: everything except that app gets a caption window of its own, labelled Everything else - a conversation in one window, the game or video in the other, nothing in both. It&apos;s there with one app at a time.</source>
+        <translation type="unfinished">홈에 앱을 하나 추가하고 &apos;Mac에서 재생되는 나머지 소리도 캡처&apos;를 켜세요. 그 앱을 뺀 모든 소리가 &apos;나머지 소리&apos;이라는 별도 자막 창에 나옵니다. 대화는 한 창에, 게임이나 동영상은 다른 창에, 겹치는 것은 없습니다. 한 번에 앱 하나로만 됩니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a call in one window, the game or video in the other, nothing in both. It&apos;s there with one app at a time.</source>
-        <translation>홈에 앱을 하나 추가하고 &apos;PC에서 재생되는 나머지 소리도 캡처&apos;를 켜세요. 그 앱을 뺀 모든 소리가 &apos;나머지 소리&apos;이라는 별도 자막 창에 나옵니다. 통화는 한 창에, 게임이나 동영상은 다른 창에, 겹치는 것은 없습니다. 한 번에 앱 하나로만 됩니다.</translation>
+        <source>With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a conversation in one window, the game or video in the other, nothing in both. It&apos;s there with one app at a time.</source>
+        <translation type="unfinished">홈에 앱을 하나 추가하고 &apos;PC에서 재생되는 나머지 소리도 캡처&apos;를 켜세요. 그 앱을 뺀 모든 소리가 &apos;나머지 소리&apos;이라는 별도 자막 창에 나옵니다. 대화는 한 창에, 게임이나 동영상은 다른 창에, 겹치는 것은 없습니다. 한 번에 앱 하나로만 됩니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -3251,29 +3495,15 @@
         <source>What we keep</source>
         <translation>보관하는 것</translation>
     </message>
-    <message numerus="yes">
+    <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC: our server turns it into captions and translations, and never stores the audio, the captions or the translations. This PC holds the last %Ln minute(s) of each app&apos;s finished speech in memory, and sends it again only when you ask. Your transcript never leaves this PC, and it&apos;s gone when you quit Polyglotic unless you save it. We keep your account, your minutes, a record of each session (never what was said or the app&apos;s name) and the dictionary words you look up, save or mark - never the sentence around them. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share), and you can delete your learning data on Account. The privacy notice, below, says it all.</source>
-        <translation>
-            <numerusform>이 PC에서 나가는 것은 음성뿐입니다. 저희 서버는 음성을 자막과 번역으로 바꾸고, 오디오, 자막, 번역을 절대 저장하지 않습니다. 이 PC는 앱마다 마지막 %Ln분 동안의 끝난 음성을 메모리에 두며, 요청할 때만 다시 보냅니다. 자막 기록은 이 PC를 떠나지 않고, 저장하지 않으면 Polyglotic을 종료할 때 사라집니다. 저희는 계정, 사용 시간(분), 세션 기록(말한 내용이나 앱 이름은 제외), 찾아보거나 저장하거나 표시한 사전 단어(주변 문장은 제외)를 보관합니다. 사용 통계와 단어 집계는 켰을 때만 공유되며(계정 &gt; 공유할 항목 선택), 학습 데이터는 계정에서 삭제할 수 있습니다. 아래 개인정보 처리방침에 모두 나와 있습니다.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac: our server turns it into captions and translations, and never stores the audio, the captions or the translations. This Mac holds the last %Ln minute(s) of each app&apos;s finished speech in memory, and sends it again only when you ask. Your transcript never leaves this Mac, and it&apos;s gone when you quit Polyglotic unless you save it. We keep your account, your minutes, a record of each session (never what was said or the app&apos;s name) and the dictionary words you look up, save or mark - never the sentence around them. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share), and you can delete your learning data on Account. The privacy notice, below, says it all.</source>
-        <translation>
-            <numerusform>이 Mac에서 나가는 것은 음성뿐입니다. 저희 서버는 음성을 자막과 번역으로 바꾸고, 오디오, 자막, 번역을 절대 저장하지 않습니다. 이 Mac은 앱마다 마지막 %Ln분 동안의 끝난 음성을 메모리에 두며, 요청할 때만 다시 보냅니다. 자막 기록은 이 Mac을 떠나지 않고, 저장하지 않으면 Polyglotic을 종료할 때 사라집니다. 저희는 계정, 사용 시간(분), 세션 기록(말한 내용이나 앱 이름은 제외), 찾아보거나 저장하거나 표시한 사전 단어(주변 문장은 제외)를 보관합니다. 사용 통계와 단어 집계는 켰을 때만 공유되며(계정 &gt; 공유할 항목 선택), 학습 데이터는 계정에서 삭제할 수 있습니다. 아래 개인정보 처리방침에 모두 나와 있습니다.</numerusform>
-        </translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
+        <translation type="unfinished">이 PC에서 나가는 것은 음성뿐입니다. 서버는 음성을 자막과 번역으로 바꾸며, 자막·번역·오디오를 저장하지 않습니다. 자막 기록은 저장하지 않는 한 앱을 종료할 때까지 이 PC에 남습니다. 계정, 사용 시간, 각 세션의 기록(말한 내용은 절대 포함하지 않음), 조회·저장·표시한 단어를 보관합니다. 사용 통계와 단어 수는 사용자가 켠 경우에만 공유됩니다(계정 &gt; 공유할 항목 선택). 나머지는 개인정보 처리방침에 있습니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Captioning a call</source>
-        <translation>통화 자막</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>In some places everyone on a call has to agree before it&apos;s captioned. Tell the people you&apos;re talking with.</source>
-        <translation>일부 지역에서는 통화에 자막을 표시하려면 모든 통화 참가자의 동의가 필요합니다. 통화 상대에게 자막을 사용한다고 알려 주세요.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
+        <translation type="unfinished">이 Mac에서 나가는 것은 음성뿐입니다. 서버는 음성을 자막과 번역으로 바꾸며, 자막·번역·오디오를 저장하지 않습니다. 자막 기록은 저장하지 않는 한 앱을 종료할 때까지 이 Mac에 남습니다. 계정, 사용 시간, 각 세션의 기록(말한 내용은 절대 포함하지 않음), 조회·저장·표시한 단어를 보관합니다. 사용 통계와 단어 수는 사용자가 켠 경우에만 공유됩니다(계정 &gt; 공유할 항목 선택). 나머지는 개인정보 처리방침에 있습니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -3339,6 +3569,165 @@
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
         <source>Words &gt; Export for Anki. The deck file (.apkg) is the easy way: double-click it and Anki adds a Polyglotic deck with its own note type - word, reading, meaning, the sentence with the word in bold, its translation - and Anki&apos;s own text-to-speech for sound. The CSV imports as it is into Anki&apos;s Basic (front and back), whatever Anki&apos;s language. For a note type of your own, pick it in Anki&apos;s import dialog and match its fields to the columns by number: 1 word, 4 reading, 5 meaning, 6 sentence, 7 translation. Keep to one of the two: a word stays the kind of note it first came as. Exporting again updates the same cards rather than doubling them, and leaves your own notes and tags on words that haven&apos;t changed here; tick Only words not exported yet to keep the file short. Anki may call 行 (háng) and 行 (xíng) duplicates - it compares the first field only. They are two words: keep both.</source>
         <translation>단어 &gt; Anki로 내보내기. 덱 파일(.apkg)이 쉽습니다. 두 번 클릭하면 Anki에 Polyglotic 덱이 전용 노트 유형(단어, 발음 표기, 뜻, 단어가 굵게 표시된 문장, 번역)과 Anki 자체 음성 합성과 함께 추가됩니다. CSV는 Anki 언어와 관계없이 Anki의 기본(앞면과 뒷면)으로 그대로 가져올 수 있습니다. 내 노트 유형을 쓰려면 Anki 가져오기 창에서 고르고 필드를 열 번호에 맞추세요: 1 단어, 4 발음 표기, 5 뜻, 6 문장, 7 번역. 둘 중 하나만 계속 쓰세요. 단어는 처음 들어온 노트 유형을 유지합니다. 다시 내보내면 카드를 늘리지 않고 같은 카드를 업데이트하며, 여기서 바뀌지 않은 단어의 내 메모와 태그는 그대로 둡니다. 파일을 짧게 하려면 &apos;아직 내보내지 않은 단어만&apos;을 체크하세요. Anki는 첫 번째 필드만 비교하므로 行 (háng)과 行 (xíng)을 중복으로 볼 수 있습니다. 서로 다른 단어이니 둘 다 남기세요.</translation>
+    </message>
+</context>
+<context>
+    <name>HistoryPage</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>History</source>
+        <translation type="unfinished">기록</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Kept until you delete them</source>
+        <translation type="unfinished">삭제할 때까지 보관</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Change</source>
+        <translation type="unfinished">변경</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Search history</source>
+        <translation type="unfinished">기록 검색</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Search names, notes, key words and transcript</source>
+        <translation type="unfinished">이름, 메모, 핵심 단어, 자막 기록 검색</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Until you delete them</source>
+        <translation type="unfinished">삭제할 때까지</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>%n days</source>
+        <translation type="unfinished">
+            <numerusform>%n일</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Don&apos;t keep</source>
+        <translation type="unfinished">보관 안 함</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Delete the sessions already kept?</source>
+        <translation type="unfinished">이미 보관된 세션을 삭제할까요?</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Delete them</source>
+        <translation type="unfinished">삭제</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Keep them</source>
+        <translation type="unfinished">보관</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Rename</source>
+        <translation type="unfinished">이름 바꾸기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Delete</source>
+        <translation type="unfinished">삭제</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Keep</source>
+        <translation type="unfinished">보관</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Sessions</source>
+        <translation type="unfinished">세션</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Your captioned sessions will appear here.</source>
+        <translation type="unfinished">자막이 있는 세션이 여기에 표시됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Start captioning</source>
+        <translation type="unfinished">자막 시작</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Session name</source>
+        <translation type="unfinished">세션 이름</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Session deleted — Undo</source>
+        <translation type="unfinished">세션 삭제됨 — 실행 취소</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>History uses {size} on this PC</source>
+        <translation type="unfinished">기록이 이 PC에서 {size} 사용 중</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>In the line as heard and the fix</source>
+        <translation type="unfinished">들린 그대로의 줄과 수정본에서</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>In the line as heard</source>
+        <translation type="unfinished">들린 그대로의 줄에서</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>In the fix</source>
+        <translation type="unfinished">수정본에서</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>{minutes} min</source>
+        <translation type="unfinished">{minutes}분</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Untitled</source>
+        <translation type="unfinished">제목 없음</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>%n saved</source>
+        <translation type="unfinished">
+            <numerusform>%n개 저장됨</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>%n new word(s)</source>
+        <translation type="unfinished">
+            <numerusform>새 단어 %n개</numerusform>
+        </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Today</source>
+        <translation type="unfinished">오늘</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Yesterday</source>
+        <translation type="unfinished">어제</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>At the same time</source>
+        <translation type="unfinished">같은 시간</translation>
     </message>
 </context>
 <context>
@@ -4069,23 +4458,23 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
-        <source>Everything the PC plays is captioned - a call&apos;s voices too. To caption one app instead, choose it below.</source>
-        <translation>PC에서 재생되는 모든 소리에 자막을 답니다. 통화 음성도 포함됩니다. 대신 앱 하나만 자막을 달려면 아래에서 고르세요.</translation>
+        <source>Everything the PC plays is captioned. To caption one app instead, choose it below.</source>
+        <translation type="unfinished">PC에서 재생되는 모든 항목에 자막이 표시됩니다. 대신 앱 하나만 자막을 표시하려면 아래에서 고르세요.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
-        <source>Everything the Mac plays is captioned - a call&apos;s voices too. To caption one app instead, choose it below.</source>
-        <translation>Mac에서 재생되는 모든 소리에 자막을 답니다. 통화 음성도 포함됩니다. 대신 앱 하나만 자막을 달려면 아래에서 고르세요.</translation>
+        <source>Everything the Mac plays is captioned. To caption one app instead, choose it below.</source>
+        <translation type="unfinished">Mac에서 재생되는 모든 항목에 자막이 표시됩니다. 대신 앱 하나만 자막을 표시하려면 아래에서 고르세요.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
-        <source>Everything the PC plays is captioned - a call&apos;s voices too.</source>
-        <translation>PC에서 재생되는 모든 소리에 자막을 답니다. 통화 음성도 포함됩니다.</translation>
+        <source>Everything the PC plays is captioned.</source>
+        <translation type="unfinished">PC에서 재생되는 모든 항목에 자막이 표시됩니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
-        <source>Everything the Mac plays is captioned - a call&apos;s voices too.</source>
-        <translation>Mac에서 재생되는 모든 소리에 자막을 답니다. 통화 음성도 포함됩니다.</translation>
+        <source>Everything the Mac plays is captioned.</source>
+        <translation type="unfinished">Mac에서 재생되는 모든 항목에 자막이 표시됩니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
@@ -4837,7 +5226,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
         <source>{word} · No. {place}</source>
-        <translation>{word} · No. {place}</translation>
+        <translation type="unfinished">{word} · {place}위</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
@@ -4932,6 +5321,31 @@
         <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
         <source>Settings to try by feel. Each changes the caption windows and the preview at once. Tell us what works - they may change or go.</source>
         <translation>느낌으로 해 보는 설정입니다. 바꾸면 자막 창과 미리 보기에 바로 적용됩니다. 무엇이 좋은지 알려 주세요. 바뀌거나 없어질 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
+        <source>Off</source>
+        <translation>끔</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
+        <source>A few per caption</source>
+        <translation type="unfinished">자막마다 몇 개</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
+        <source>Every new word</source>
+        <translation type="unfinished">모든 새 단어</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
+        <source>Word introductions (experimental)</source>
+        <translation type="unfinished">단어 소개(실험적 기능)</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
+        <source>Highlight likely new words in finished captions.</source>
+        <translation type="unfinished">완성된 자막에서 새로운 단어로 추정되는 항목을 강조 표시합니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
@@ -5152,11 +5566,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
         <source>&quot;You&quot; over what you say: as usual, in a badge, or not shown.</source>
         <translation>내가 말한 내용 위의 ‘나’ 표시는 기본 모양, 배지, 숨기기 중에서 선택할 수 있습니다.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
-        <source>Off</source>
-        <translation>끔</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
@@ -5624,18 +6033,18 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>CC-CEDICT, with pinyin. Lookups, your level, word introductions, the words you hear and save, and an Anki deck.</source>
-        <translation>CC-CEDICT, 병음 포함. 사전 찾기, 내 수준, 단어 소개, 듣고 저장한 단어, Anki 덱.</translation>
+        <source>CC-CEDICT, with pinyin. Lookups, your level, the words you hear and save, and an Anki deck.</source>
+        <translation type="unfinished">CC-CEDICT, 병음 포함. 사전 찾기, 내 수준, 듣고 저장한 단어, Anki 덱.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>ECDICT, with meanings in Chinese. Lookups, your level, word introductions, the words you hear and save, and an Anki deck.</source>
-        <translation>ECDICT, 중국어 뜻 포함. 사전 찾기, 내 수준, 단어 소개, 듣고 저장한 단어, Anki 덱.</translation>
+        <source>ECDICT, with meanings in Chinese. Lookups, your level, the words you hear and save, and an Anki deck.</source>
+        <translation type="unfinished">ECDICT, 중국어 뜻 포함. 사전 찾기, 내 수준, 듣고 저장한 단어, Anki 덱.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>From open data, meanings not checked by a person. Lookups, your level, word introductions, the words you hear and save, and an Anki deck.</source>
-        <translation>공개 데이터로 만들었으며 뜻을 사람이 검토하지 않았습니다. 사전 찾기, 내 수준, 단어 소개, 듣고 저장한 단어, Anki 덱.</translation>
+        <source>From open data, meanings not checked by a person. Lookups, your level, the words you hear and save, and an Anki deck.</source>
+        <translation type="unfinished">공개 데이터로 만들었으며 뜻을 사람이 검토하지 않았습니다. 사전 찾기, 내 수준, 듣고 저장한 단어, Anki 덱.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
@@ -5674,8 +6083,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Captions and translation work; there are no lookups or word introductions yet. We&apos;ll add a dictionary when one passes our check.</source>
-        <translation>자막과 번역은 됩니다. 사전 찾기와 단어 소개는 아직 없습니다. 검토를 통과한 사전이 생기면 추가하겠습니다.</translation>
+        <source>Captions and translation work; there are no lookups yet. We&apos;ll add a dictionary when one passes our check.</source>
+        <translation type="unfinished">자막과 번역은 됩니다. 사전 찾기는 아직 없습니다. 검토를 통과한 사전이 생기면 추가하겠습니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
@@ -5893,8 +6302,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Choose what you&apos;re learning and which new words captions highlight. Your level estimates the words you know. Captions and translation work in every language without these choices.</source>
-        <translation>배울 언어와 자막에서 강조할 새 단어를 설정하세요. 내 수준을 기준으로 아는 단어를 추정합니다. 자막과 번역은 이 설정 없이도 모든 언어에서 사용할 수 있습니다.</translation>
+        <source>Choose what you&apos;re learning and set your level. Your level estimates the words you know. Captions and translation work in every language without these choices.</source>
+        <translation type="unfinished">학습할 내용을 선택하고 수준을 설정하세요. 수준을 바탕으로 알고 있는 단어를 추정합니다. 이 항목을 선택하지 않아도 모든 언어에서 자막과 번역이 작동합니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
@@ -5903,8 +6312,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>None yet. Pick one above for lookups, your level and word introductions.</source>
-        <translation>아직 선택한 언어가 없습니다. 위에서 언어를 골라 사전 찾기, 내 수준 설정, 단어 소개를 이용하세요.</translation>
+        <source>None yet. Pick one above for lookups and your level.</source>
+        <translation type="unfinished">아직 선택한 언어가 없습니다. 위에서 언어를 골라 사전 찾기와 내 수준 설정을 이용하세요.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
@@ -5920,36 +6329,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
         <source>Add language</source>
         <translation>언어 추가</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Word introductions</source>
-        <translation>단어 소개</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Choose how many likely new words captions highlight. Your level provides the estimate; click a word to correct it.</source>
-        <translation>자막에서 새 단어로 추정되는 단어를 몇 개 강조할지 고르세요. 내 수준을 바탕으로 추정하며, 단어를 클릭해 상태를 바꿀 수 있습니다.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>A few</source>
-        <translation>몇 개만</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Every new word</source>
-        <translation>모든 새 단어</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Dotted yellow marks a new word; dashed green marks one in your deck. A saved word uses its category&apos;s colour. Marks appear only on finished captions in a language you&apos;re learning.</source>
-        <translation>새 단어는 노란 점선, 덱에 있는 단어는 초록 파선으로 표시합니다. 저장한 단어는 분류의 색으로 표시합니다. 학습 중인 언어의 확정 자막에만 표시됩니다.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>After you hear a word a few times, it appears under Repeated words on the Words page. Add it to your deck there or from its lookup to include it in your next Anki export.</source>
-        <translation>여러 번 들은 단어는 ‘단어’ 페이지의 ‘자주 듣는 단어’에 나타납니다. 이 목록이나 사전에서 단어를 덱에 추가하면 다음에 Anki로 내보낼 때 포함됩니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
@@ -6167,6 +6546,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/pack_row.py"/>
         <source>On this Mac: version {version}, {size}.</source>
         <translation>이 Mac: 버전 {version}, {size}.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/pack_row.py"/>
+        <source>AI voice</source>
+        <translation type="unfinished">AI 음성</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/pack_row.py"/>
@@ -6486,7 +6870,101 @@
     </message>
 </context>
 <context>
+    <name>LineActions</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Unsave caption</source>
+        <translation type="unfinished">자막 저장 취소</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Save caption</source>
+        <translation>자막 저장</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Listen</source>
+        <translation type="unfinished">듣기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Copy</source>
+        <translation>복사</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Edit</source>
+        <translation type="unfinished">편집</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Show in transcript</source>
+        <translation type="unfinished">대화 내용에 표시</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>This session wasn&apos;t kept</source>
+        <translation type="unfinished">이 세션은 보관되지 않았습니다</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>This caption isn&apos;t in the current listening session</source>
+        <translation type="unfinished">이 자막은 현재 듣기 세션에 없습니다</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Saved before transcripts were kept</source>
+        <translation type="unfinished">자막 기록을 보관하기 전에 저장됨</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Edited</source>
+        <translation type="unfinished">편집됨</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>Stop</source>
+        <translation type="unfinished">중지</translation>
+    </message>
+</context>
+<context>
     <name>LookupCard</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>Egyptian</source>
+        <extracomment>Short Arabic dialect label on a dictionary sense</extracomment>
+        <translation type="unfinished">이집트</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>Levantine</source>
+        <extracomment>Short Arabic dialect label on a dictionary sense</extracomment>
+        <translation type="unfinished">레반트</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>Gulf</source>
+        <extracomment>Short Arabic dialect label on a dictionary sense</extracomment>
+        <translation type="unfinished">걸프</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>Hijazi</source>
+        <extracomment>Short Arabic dialect label on a dictionary sense</extracomment>
+        <translation type="unfinished">히자즈</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>Moroccan</source>
+        <extracomment>Short Arabic dialect label on a dictionary sense</extracomment>
+        <translation type="unfinished">모로코</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>Tunisian</source>
+        <extracomment>Short Arabic dialect label on a dictionary sense</extracomment>
+        <translation type="unfinished">튀니지</translation>
+    </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
         <source>{classes} · {gloss}</source>
@@ -6626,6 +7104,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>Saying {word}</source>
+        <translation>{word} 재생 중</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
+        <source>AI voice</source>
+        <translation type="unfinished">AI 음성</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
         <source>The {language} dictionary is used once you learn {language}. Captions and translation still work.</source>
         <translation>{language} 사전은 {language}를 배우면 쓰입니다. 자막과 번역은 계속 됩니다.</translation>
     </message>
@@ -6667,7 +7155,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
         <source>Backspace</source>
-        <translation>Backspace</translation>
+        <translation type="unfinished">백스페이스</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -6876,6 +7364,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/main_window.py"/>
         <source>Captions and translations are made by machine and can be wrong.</source>
         <translation>자막과 번역은 기계가 만들어서 틀릴 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/main_window.py"/>
+        <source>History</source>
+        <translation type="unfinished">기록</translation>
     </message>
 </context>
 <context>
@@ -7164,6 +7657,11 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Send code</source>
         <translation>코드 보내기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>I confirm that I am at least {age} years old.</source>
+        <translation type="unfinished">만 {age}세 이상임을 확인합니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
@@ -7573,6 +8071,21 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
+        <source>Frosted</source>
+        <translation type="unfinished">반투명 유리</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
+        <source>Blurs what&apos;s behind the panel and its menus. Your colour stays on top.</source>
+        <translation type="unfinished">패널과 메뉴 뒤의 화면을 흐리게 합니다. 고른 색은 그 위에 그대로 남습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
+        <source>Your system doesn&apos;t blur behind windows, so this is a plain tint.</source>
+        <translation type="unfinished">이 시스템은 창 뒤를 흐리게 하지 않으므로 단색 반투명으로 표시됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
         <source>Show the original above the translation</source>
         <translation>번역 위에 원문 표시</translation>
     </message>
@@ -7854,8 +8367,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>A small syllable over each Cantonese character, its tone as a raised number (hai⁶), from the Cantonese dictionary - once you learn Cantonese and its dictionary is here.</source>
-        <translation>광둥어 글자마다 위에 작은 음절을 표시합니다. 성조는 위 첨자 숫자(hai⁶)로, 광둥어 사전에서 가져옵니다. 광둥어를 배우고 그 사전이 이 PC에 있을 때 나타납니다.</translation>
+        <source>A small syllable over each Cantonese character, its tone as a raised number (hai⁶), from the Cantonese dictionary - once its dictionary is here.</source>
+        <translation type="unfinished">광둥어 글자마다 위에 작은 음절을 표시합니다. 성조는 위 첨자 숫자(hai⁶)로, 광둥어 사전에서 가져옵니다. 그 사전이 이 PC에 있을 때 나타납니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
@@ -7884,8 +8397,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>An accent over the stressed vowel of each Russian word (молоко́), from the Russian dictionary - none where the dictionary has a word stressed two ways (ру́ки, руки́): its card shows both. Once you learn Russian and its dictionary is here.</source>
-        <translation>러시아어 단어마다 강세 모음 위에 강세 기호를 표시합니다(молоко́). 러시아어 사전에서 가져오며, 사전에 강세가 두 가지인 단어(ру́ки, руки́)에는 표시하지 않습니다. 카드에 둘 다 나옵니다. 러시아어를 배우고 그 사전이 이 PC에 있을 때 나타납니다.</translation>
+        <source>An accent over the stressed vowel of each Russian word (молоко́), from the Russian dictionary - none where the dictionary has a word stressed two ways (ру́ки, руки́): its card shows both. Shows once the Russian dictionary is here.</source>
+        <translation type="unfinished">러시아어 단어마다 강세 모음 위에 강세 기호를 표시합니다(молоко́). 러시아어 사전에서 가져오며, 사전에 강세가 두 가지인 단어(ру́ки, руки́)에는 표시하지 않습니다. 카드에 둘 다 나옵니다. 러시아어 사전이 이 PC에 있을 때 나타납니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
@@ -8207,8 +8720,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Calls and chats: your speech too</source>
-        <translation>통화와 채팅: 내 목소리도 표시</translation>
+        <source>Conversations: your speech too</source>
+        <translation type="unfinished">대화와 채팅: 내 목소리도 표시</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
@@ -8927,6 +9440,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play</source>
+        <translation type="unfinished">재생</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play saved sentence aloud</source>
+        <translation type="unfinished">저장한 문장 읽어 주기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>Move to…</source>
         <translation>이동…</translation>
     </message>
@@ -8934,6 +9457,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>Remove</source>
         <translation>제거</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>As heard: {sentence}</source>
+        <translation type="unfinished">들린 그대로: {sentence}</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
@@ -8962,6 +9490,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Newest first</source>
+        <translation type="unfinished">최신순</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Oldest first</source>
+        <translation type="unfinished">오래된순</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>Filter by saved word</source>
         <translation>저장한 단어로 필터링</translation>
     </message>
@@ -8977,6 +9515,11 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Heard in</source>
+        <translation type="unfinished">들은 문장</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>All categories</source>
         <translation>모든 카테고리</translation>
     </message>
@@ -8984,6 +9527,36 @@
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>All saved words</source>
         <translation>저장한 단어 모두</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>No saved sentences with this word yet</source>
+        <translation type="unfinished">이 단어가 있는 저장한 문장이 아직 없습니다</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Sentence</source>
+        <translation type="unfinished">문장</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Translation</source>
+        <translation type="unfinished">번역</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Restore as heard</source>
+        <translation type="unfinished">들린 그대로 되돌리기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Stop</source>
+        <translation type="unfinished">정지</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Stop saved sentence</source>
+        <translation type="unfinished">저장한 문장 읽기 중지</translation>
     </message>
 </context>
 <context>
@@ -9033,6 +9606,124 @@
         <location filename="../src/polyglotic_desktop/ui_next/sentence_card.py"/>
         <source>Couldn&apos;t save it</source>
         <translation>저장하지 못했습니다</translation>
+    </message>
+</context>
+<context>
+    <name>SessionPage</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Session name</source>
+        <translation type="unfinished">세션 이름</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Find in transcript</source>
+        <translation type="unfinished">자막 기록에서 찾기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Transcript</source>
+        <translation type="unfinished">자막 기록</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Line as heard: {line}</source>
+        <translation type="unfinished">들린 그대로의 줄: {line}</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Show as heard</source>
+        <translation type="unfinished">들린 그대로 보기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Edit</source>
+        <translation type="unfinished">편집</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Saved from this session</source>
+        <translation type="unfinished">이 세션에서 저장한 항목</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>New words from this session</source>
+        <translation type="unfinished">이 세션의 새 단어</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Fixed line</source>
+        <translation type="unfinished">수정한 줄</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Fixed translation</source>
+        <translation type="unfinished">수정한 번역</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Also fix it in the transcript</source>
+        <translation type="unfinished">자막 기록에서도 수정</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Save edit</source>
+        <translation type="unfinished">편집 저장</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Session note</source>
+        <translation type="unfinished">세션 메모</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Add a note</source>
+        <translation type="unfinished">메모 추가</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Key words</source>
+        <translation type="unfinished">핵심 단어</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Keep key word</source>
+        <translation type="unfinished">핵심 단어 보관</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>This session wasn&apos;t kept</source>
+        <translation type="unfinished">이 세션은 보관되지 않았습니다</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Show the fix</source>
+        <translation type="unfinished">수정본 보기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>As heard: {line}</source>
+        <translation type="unfinished">들린 그대로: {line}</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source> · edited copy</source>
+        <translation type="unfinished"> · 편집한 사본</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>The saved copy was edited; the transcript stays as heard.</source>
+        <translation type="unfinished">저장한 사본을 편집했습니다. 자막 기록은 들린 그대로 남습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>{count} lines</source>
+        <translation type="unfinished">{count}줄</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>{count} lines · in the line as heard</source>
+        <translation type="unfinished">{count}줄 · 들린 그대로의 줄에서</translation>
     </message>
 </context>
 <context>
@@ -9737,6 +10428,54 @@
     </message>
 </context>
 <context>
+    <name>SidePanel</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>This session</source>
+        <translation type="unfinished">이 세션</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Close panel</source>
+        <translation type="unfinished">패널 닫기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Open in Polyglotic</source>
+        <translation type="unfinished">Polyglotic에서 열기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Pop out</source>
+        <translation type="unfinished">분리</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Saved</source>
+        <translation type="unfinished">저장됨</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Find in transcript</source>
+        <translation type="unfinished">자막 기록에서 찾기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Transcript</source>
+        <translation type="unfinished">자막 기록</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>All</source>
+        <translation>전체</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Save a caption to keep it here</source>
+        <translation type="unfinished">자막을 저장하면 여기에 보관됩니다</translation>
+    </message>
+</context>
+<context>
     <name>SignInDialog</name>
     <message>
         <location filename="../src/polyglotic_desktop/ui/sign_in.py"/>
@@ -10016,6 +10755,11 @@
 <context>
     <name>TranscriptWindow</name>
     <message>
+        <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
+        <source>Back</source>
+        <translation type="unfinished">뒤로</translation>
+    </message>
+    <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
         <source>Couldn&apos;t save {name}. It may be open in another program, or the folder may be read-only - close it or pick another folder, and try again.</source>
         <translation>{name}을(를) 저장할 수 없습니다. 다른 프로그램에서 열려 있거나 폴더가 읽기 전용일 수 있습니다. 닫거나 다른 폴더를 고른 뒤 다시 시도하세요.</translation>
@@ -10042,11 +10786,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
-        <source>Copy</source>
-        <translation>복사</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
         <source>Copy what was said</source>
         <translation>말한 내용 복사</translation>
     </message>
@@ -10064,6 +10803,26 @@
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
         <source>{app} - Transcript</source>
         <translation>{app} - 자막 기록</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Previous saved line</source>
+        <translation type="unfinished">이전 저장된 줄</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Next saved line</source>
+        <translation type="unfinished">다음 저장된 줄</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Find</source>
+        <translation type="unfinished">찾기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Saved line marks: {count}</source>
+        <translation type="unfinished">저장된 줄 표시: {count}</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
@@ -10519,6 +11278,11 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Check connection</source>
+        <translation type="unfinished">연결 확인</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Use a code</source>
         <translation>코드 사용</translation>
     </message>
@@ -10581,6 +11345,21 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Restore purchase</source>
         <translation>구매 복원</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Checking the caption connection…</source>
+        <translation type="unfinished">자막 연결을 확인하는 중…</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Captions can reach our server from here.</source>
+        <translation type="unfinished">여기에서 자막 서버에 연결할 수 있습니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Captions can’t reach our server from here.</source>
+        <translation type="unfinished">여기에서 자막 서버에 연결할 수 없습니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -10969,7 +11748,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/word_bands.py"/>
         <source>HSK {level}</source>
-        <translation>HSK {level}</translation>
+        <translation type="unfinished">HSK {level}급</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/word_bands.py"/>
@@ -11079,6 +11858,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
+        <source>Stop</source>
+        <translation>중지</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
+        <source>Play</source>
+        <translation type="unfinished">재생</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
         <source>Remove</source>
         <translation>빼기</translation>
     </message>
@@ -11104,6 +11893,11 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
+        <source>Play aloud</source>
+        <translation type="unfinished">소리 내어 재생</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
         <source>Remove from saved words</source>
         <translation>저장한 단어에서 제거</translation>
     </message>
@@ -11123,6 +11917,11 @@
         <translation>
             <numerusform>%Ln단어</numerusform>
         </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Your note</source>
+        <translation>내 메모</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
@@ -11247,36 +12046,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
-        <source>Repeated words</source>
-        <translation type="unfinished">자주 듣는 단어</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
-        <source>New words you hear often, most frequent first. Add useful ones to your deck.</source>
-        <translation>자주 듣는 새 단어를 많이 들은 순서대로 표시합니다. 유용한 단어를 덱에 추가하세요.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
-        <source>Mark known</source>
-        <translation>아는 단어로 표시</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
-        <source>No repeated words yet. New words appear here after you hear them a few times.</source>
-        <translation>아직 자주 듣는 단어가 없습니다. 새 단어를 여러 번 들으면 여기에 표시됩니다.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
-        <source>Show more</source>
-        <translation>더 보기</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
-        <source>Show fewer</source>
-        <translation>적게 보기</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
         <source>Your words</source>
         <translation>내 단어</translation>
     </message>
@@ -11312,6 +12081,11 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Mark known</source>
+        <translation>아는 단어로 표시</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
         <source>Mark new</source>
         <translation>새 단어로 표시</translation>
     </message>
@@ -11319,6 +12093,31 @@
         <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
         <source>Ignore</source>
         <translation>무시</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Repeated words</source>
+        <translation type="unfinished">자주 듣는 단어</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>New words you hear often, most frequent first. Add useful ones to your deck.</source>
+        <translation>자주 듣는 새 단어를 많이 들은 순서대로 표시합니다. 유용한 단어를 덱에 추가하세요.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>No repeated words yet. New words appear here after you hear them a few times.</source>
+        <translation>아직 자주 듣는 단어가 없습니다. 새 단어를 여러 번 들으면 여기에 표시됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Show more</source>
+        <translation>더 보기</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Show fewer</source>
+        <translation>적게 보기</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
@@ -11461,8 +12260,36 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Words sections</source>
+        <translation type="unfinished">단어 섹션</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Sentences</source>
+        <translation type="unfinished">문장</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Repeated</source>
+        <translation type="unfinished">자주 듣는 단어</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
+        <source>Progress</source>
+        <translation type="unfinished">진행 상황</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/words_page.py"/>
         <source>These are your {running} words. {chosen} is used from the next time Polyglotic starts, and keeps its own words.</source>
         <translation>지금 보이는 것은 {running} 단어입니다. {chosen}은(는) 다음에 Polyglotic을 시작할 때부터 쓰이며, 단어는 언어마다 따로 보관됩니다.</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/main.py"/>
+        <source>Polyglotic couldn&apos;t start because upgrading your learning data would have changed information already saved there. Nothing was written. Please contact us before trying again.</source>
+        <translation type="unfinished">학습 데이터를 업그레이드하면 이미 저장된 정보가 변경되기 때문에 Polyglotic을 시작할 수 없습니다. 아무것도 기록되지 않았습니다. 다시 시도하기 전에 문의해 주세요.</translation>
     </message>
 </context>
 </TS>

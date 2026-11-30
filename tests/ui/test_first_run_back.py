@@ -127,7 +127,12 @@ def test_back_on_every_screen_after_the_first_keeping_what_was_entered(
     assert started.tools.is_chinese and started.tools is built.made[False]
     assert started.tools.vocabulary.line is None  # none asked: Home's line asks
     assert built.closed == []  # the one built is the window's
-    assert started.first is not None and started.first.choices == (True, False, False)
+    assert started.first is not None and started.first.choices == (
+        True,
+        False,
+        False,
+        False,
+    )
     assert started.first.agreement is not None
     assert started.code_asked
 

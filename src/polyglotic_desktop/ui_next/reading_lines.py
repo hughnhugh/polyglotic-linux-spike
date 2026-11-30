@@ -123,8 +123,8 @@ def source_of(
     from the Cantonese pack (`reader`), once its word split's data is
     read - never read here, on the interface's thread (None: ask again
     when `dictionary_ready`). Nothing for a language without a reading
-    line; None, too, without its dictionary open (Chinese or Cantonese not
-    learned): ask again.
+    line; None, too, without its dictionary here (Chinese not learned, no
+    Cantonese pack): ask again.
     `past`: only over the words past what the learner knows - the words
     word links "past what I know" link (decision 0130; `past_only`);
     `respelling_past`: the same, for English's respelling, which has its
@@ -135,7 +135,7 @@ def source_of(
             return ()
         dictionary = reader(learner, language)
         if dictionary is None:
-            # its language not learned, so no dictionary of it open: no
+            # no dictionary of its language here (or Chinese not learned): no
             # reading line, and no room kept for one (395: an empty band over
             # a translation into Chinese) - asked again on the next layout
             return None
@@ -238,8 +238,8 @@ HINDI = HindiReader()
 def reader(learner: Learner, language: str | None) -> Reader | None:
     """What reads a row in `language` on this PC, if anything does: the
     learner's Chinese dictionary, for Chinese; for Cantonese, the Cantonese
-    pack once Cantonese is learned and its pack here (its own tools,
-    `Learner.of`; decision 0175) - as pinyin needs Chinese learned; for
+    pack once it's here, Cantonese learned or not (`pack_here`) - a line
+    detected in it mid-stream gets its line too (polyglotic-hq 1010); for
     Japanese, the Japanese pack's word split, the same way, and for
     Russian its pack's stressed forms; for English, the English dictionary
     once English is learned. Korean's and Hindi's need no dictionary: their
@@ -248,18 +248,12 @@ def reader(learner: Learner, language: str | None) -> Reader | None:
     if code == "zh":
         dictionary = learner.of(language).dictionary
         return dictionary if isinstance(dictionary, ChineseDictionary) else None
-    if code == "yue":
-        pack = learner.of(language).dictionary
-        if isinstance(pack, BasicDictionary) and pack.language == "yue":
-            return _jyutping(pack)
-    if code == "ja":
-        pack = learner.of(language).dictionary
-        if isinstance(pack, BasicDictionary) and pack.language == "ja":
-            return FuriganaReader(pack)  # keeps nothing: rubies are kept
-    if code == "ru":
-        pack = learner.of(language).dictionary
-        if isinstance(pack, BasicDictionary) and pack.language == "ru":
-            return _stress(pack)
+    if code == "yue" and (pack := pack_here(learner, language, code)) is not None:
+        return _jyutping(pack)
+    if code == "ja" and (pack := pack_here(learner, language, code)) is not None:
+        return FuriganaReader(pack)  # keeps nothing: rubies are kept
+    if code == "ru" and (pack := pack_here(learner, language, code)) is not None:
+        return _stress(pack)
     if code == "ko":
         return KOREAN
     if code == "hi":
@@ -268,6 +262,21 @@ def reader(learner: Learner, language: str | None) -> Reader | None:
         english = learner.of(language).dictionary
         return english if isinstance(english, EnglishDictionary) else None
     return None
+
+
+def pack_here(
+    learner: Learner, language: str | None, code: str
+) -> BasicDictionary | None:
+    """`code`'s pack for a row in `language`: its learned language's own
+    (`Learner.of`; decision 0175), else the pack on this PC its lookups
+    use (`Learner.pack_of`): a reading needs the pack, not the language
+    learned (a tester's ask the founder agreed, 2026-11-28: kana and
+    romaji for people who don't read Japanese). None: no pack of it here."""
+    own = learner.of(language).dictionary
+    if isinstance(own, BasicDictionary) and own.language == code:
+        return own
+    found = learner.pack_of(language)
+    return found if found is not None and found.language == code else None
 
 
 _READERS: list[JyutpingReader] = []

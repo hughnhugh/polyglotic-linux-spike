@@ -243,6 +243,10 @@ class _CardLearner:
     def is_basic(self, language: str | None) -> bool:
         return False
 
+    def pack_of(self, language: str | None) -> Any:
+        """Return the recorded dictionary for its fixture language."""
+        return self.dictionary if language == self.language else None
+
     def knowledge_of(self, language: str | None) -> Knowledge:
         return self.vocabulary.knowledge
 

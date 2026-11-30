@@ -304,9 +304,9 @@ def test_own_source_is_omitted_while_you_and_other_sources_stay() -> None:
     local = now.astimezone().strftime("%H:%M")
     assert [line.label for line in view.lines] == [
         f"English · {local} · 165 wpm",
-        f"You · English · {local} · 167 wpm",
-        f"English · {local} · 170 wpm",
-        f"Zoom · English · {local} · 150 wpm",
+        f"You · {local} · 167 wpm",  # the same language: not named again (1010)
+        f"{local} · 170 wpm",
+        f"Zoom · {local} · 150 wpm",
     ]
 
     # Turning caption info off hides every header regardless of source.

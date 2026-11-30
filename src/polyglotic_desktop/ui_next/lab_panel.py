@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.releases import flags
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_layout import LINK_PX
@@ -139,6 +140,8 @@ class LabPanel(Panel):
     """The Lab's controls, bound to the look's view."""
 
     load_wanted = Signal()
+    introductions_chosen = Signal(object)
+    """The experimental word-introduction choice changed."""
     """ "Open it on Learning", under Learning load: Learning's page, at the
     load's card for the language in use (polyglotic-hq 342)."""
 
@@ -163,6 +166,25 @@ class LabPanel(Panel):
         self.preview = CaptionPreview(view, unfinished=True, languages=languages)
         self.preview.setObjectName("lab.preview")
         self.add(self.preview)
+
+        self.introductions = Segmented(
+            [
+                (WordIntroductions.OFF, _tr("Off")),
+                (WordIntroductions.A_FEW, _tr("A few per caption")),
+                (WordIntroductions.EVERY, _tr("Every new word")),
+            ],
+            view.value.introductions,
+        )
+        self.introductions.setObjectName("lab.introductions")
+        self.introductions.setAccessibleName(_tr("Word introductions (experimental)"))
+        self.introductions.changed.connect(self._introductions_chosen)
+        self.add(
+            Row(
+                _tr("Word introductions (experimental)"),
+                _tr("Highlight likely new words in finished captions."),
+                _left(self.introductions),
+            )
+        )
 
         self.new_for = Slider(
             "lab.new_for",
@@ -591,8 +613,13 @@ class LabPanel(Panel):
         # a choice brings what it needs with it (`CaptionLab.choose`, 365)
         self.view.set_lab(self.view.value.lab.choose(**changes))
 
+    def _introductions_chosen(self, choice: object) -> None:
+        if isinstance(choice, WordIntroductions):
+            self.introductions_chosen.emit(choice)
+
     def refresh(self) -> None:
         lab: CaptionLab = self.view.value.lab
+        self.introductions.set_value(self.view.value.introductions)
         self.new_for.show_value(
             lab.new_for,
             _tr("Only the newest") if lab.new_for <= 0 else _seconds(lab.new_for),

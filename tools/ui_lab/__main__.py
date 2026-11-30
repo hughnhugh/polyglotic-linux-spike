@@ -42,6 +42,7 @@ from tools.i18n import __main__ as i18n
 from tools.ui_lab import (
     bar_timing,
     caption_window,
+    crash_offer,
     design,
     first_run,
     goldens,
@@ -79,7 +80,7 @@ def new_states() -> list[lab.State]:
     new += home.STATES + pages.STATES + qt_parts.STATES + first_run.STATES
     new += open_beta.STATES
     new += use_presets.STATES + bar_timing.STATES + learner_captions.STATES
-    new += typing_holds.STATES
+    new += typing_holds.STATES + crash_offer.STATES
     return new + sidebar.STATES + text_sizes.STATES
 
 

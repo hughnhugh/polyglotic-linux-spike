@@ -13,25 +13,28 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QObject
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QDialog, QMenu, QPlainTextEdit, QWidget
 from tests.budget_judge import Sampled, timed, within
+from tests.learning.fakes import Clock
 from tests.lexicon.sample import chinese_sample
 from tests.ui.fakes import tools_for
 from tests.ui_next.made_up import export_written
 from tools.linux_packed_tour import ANKI_EXPORT_BUTTON, ANKI_EXPORT_TITLE
 
 from polyglotic_desktop.adapters.anki_package import GenankiDeckWriter
+from polyglotic_desktop.adapters.sqlite_learning import SqliteLearningStore
 from polyglotic_desktop.core.learning.exposures import ExposureCount
 from polyglotic_desktop.core.learning.levels import KnownLine
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.saved_words import SavedWord
-from polyglotic_desktop.core.learning.vocabulary import AnkiFormat
+from polyglotic_desktop.core.learning.vocabulary import AnkiFormat, Vocabulary
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.shared import EntryId, Level, WordStatus
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui.learning import LearningTools
-from polyglotic_desktop.ui_next import words_page
+from polyglotic_desktop.ui_next import style, words_page
 from polyglotic_desktop.ui_next.lookup_card import LookupCard, heard_in, more_readings
 from polyglotic_desktop.ui_next.views.words import (
     KEEP_HEARING_FIRST,
@@ -52,6 +55,7 @@ from polyglotic_desktop.ui_next.words_page import (
     export_said,
     heard_line,
     heard_times,
+    word_note_editor,
     words_count,
 )
 
@@ -145,6 +149,14 @@ def test_the_level_in_words() -> None:
 def settle() -> None:
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     QApplication.processEvents()
+    # Newly opened Words tabs paint their below-fold cards one frame later.
+    QTest.qWait(50)
+
+
+def open_tab(page: WordsPage, tab: int) -> None:
+    """Open the Words surface a test exercises."""
+    page.tabs.setCurrentIndex(tab)
+    settle()
 
 
 @pytest.fixture
@@ -172,17 +184,121 @@ def entry(tools: LearningTools, word: str) -> EntryId:
 
 
 def act(page: WordsPage, table_name: str, column: Column, entry_id: EntryId) -> None:
-    table = {
-        "hearing": page.first.hearing,
-        "words": page.first.words,
-        "saved": page.first.saved,
-    }[table_name]
+    tab = {"hearing": 2, "words": 3, "saved": 1}[table_name]
+    open_tab(page, tab)
+    table = getattr(page.first, table_name)
     row = [i.entry_id for i in table.words.items].index(entry_id)
     table.act(table.words.index(row, table.words.columns.index(column)))
     settle()
 
 
+def test_a_saved_word_note_is_edited_in_words_kept_and_escape_cancels(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    """Exercise the real modal editor and SQLite store through a real WordsPage."""
+    dictionary = ChineseDictionary(chinese_sample())
+    dictionary.prepare()
+
+    def facts(entry_id: EntryId, scheme: str):
+        found = dictionary.entry(entry_id)
+        return found.facts(scheme) if found else None
+
+    path = tmp_path / "learning.sqlite"
+    store = SqliteLearningStore(path)
+    vocabulary = Vocabulary(store, facts, "hsk-2025", Clock())
+    learner = LearningTools(vocabulary, dictionary)
+    computer = learner.lookup("电脑")[0]
+    vocabulary.save(
+        computer.entry_id,
+        computer.headword,
+        computer.traditional,
+        computer.reading,
+        "computer",
+        "saved",
+        LookupContext("我的电脑", "My computer"),
+    )
+    words = WordsPage(learner, None)
+    learner.changed.connect(words.learning_changed)
+    words.resize(900, 700)
+    words.show()
+    settle()
+
+    def enter_note() -> None:
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, QDialog)
+        field = dialog.findChild(QPlainTextEdit, "words.note_editor.text")
+        assert field is not None
+        field.setPlainText("Remember this one")
+        QTest.keyClick(field, Qt.Key.Key_Tab)
+        dialog.accept()
+
+    QTimer.singleShot(0, enter_note)
+    act(words, "saved", Column.MEANING, computer.entry_id)
+    item = words.first.saved.words.items[0]
+    saved = vocabulary.saved_word(computer.entry_id)
+    assert saved is not None
+    assert (item.note, saved.meaning) == ("Remember this one", "computer")
+    store.close()
+
+    reopened = SqliteLearningStore(path)
+    again = Vocabulary(reopened, facts, "hsk-2025", Clock())
+    assert again.saved_word(computer.entry_id).note == "Remember this one"  # type: ignore[union-attr]
+    reopened.close()
+
+    def cancel_change() -> None:
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, QDialog)
+        field = dialog.findChild(QPlainTextEdit, "words.note_editor.text")
+        assert field is not None
+        field.selectAll()
+        QTest.keyClicks(field, "Discard this")
+        QTest.keyClick(field, Qt.Key.Key_Escape)
+
+    # The page still owns the original vocabulary; Escape must preserve its note.
+    QTimer.singleShot(0, cancel_change)
+    act(words, "saved", Column.MEANING, computer.entry_id)
+    assert vocabulary.saved_word(computer.entry_id).note == "Remember this one"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("text_scale", [1.0, 2.0])
+def test_note_editor_wraps_a_120_character_note_without_clipping(
+    qapp: QApplication, text_scale: float
+) -> None:
+    previous = style.windows_text_scale()
+    style.use_text_scale(text_scale)
+    try:
+        note = "A learner note can contain more than one thought. " * 3
+        parent = QWidget()
+        dialog, editor = word_note_editor(parent, note[:120])
+        dialog.show()
+        settle()
+        assert editor.toPlainText() == note[:120]
+        assert editor.horizontalScrollBar().maximum() == 0
+        assert editor.verticalScrollBar().maximum() == 0
+        dialog.close()
+    finally:
+        style.use_text_scale(previous)
+
+
+def test_the_lab_editing_state_returns_the_note_editor(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    from tools.ui_lab.lab import Lab
+    from tools.ui_lab.pages import word_note
+
+    lab = Lab(qapp, tmp_path)
+    shown = word_note(lab, note=True, editing=True)
+    try:
+        assert isinstance(shown, QDialog)
+        editor = shown.findChild(QPlainTextEdit, "words.note_editor.text")
+        assert editor is not None and "\n" in editor.toPlainText()
+    finally:
+        for close in reversed(lab.closing):
+            close()
+
+
 def test_the_level_and_change(page: WordsPage) -> None:
+    open_tab(page, 3)
     assert "HSK" in page.first.level.text()
     asked: list[bool] = []
     page.change_level_wanted.connect(lambda: asked.append(True))
@@ -193,6 +309,7 @@ def test_the_level_and_change(page: WordsPage) -> None:
 def test_words_you_keep_hearing_go_into_the_deck_in_one_click(
     page: WordsPage, tools: LearningTools
 ) -> None:
+    open_tab(page, 2)
     computer = entry(tools, "电脑")
     assert page.first.hearing.accessibleName() == "Repeated words"
     assert [i.entry_id for i in page.first.hearing.words.items] == [computer]
@@ -219,6 +336,7 @@ def test_words_you_keep_hearing_lists_a_few_then_more_in_steps(
     page.resize(900, 700)
     page.show()
     settle()
+    open_tab(page, 2)
     every = tools.vocabulary.keep_hearing(MAX_ROWS)
     assert len(every) > KEEP_HEARING_FIRST + KEEP_HEARING_STEP  # room for 2 steps
     shown = lambda: [i.entry_id for i in page.first.hearing.words.items]
@@ -265,6 +383,7 @@ def test_a_status_is_corrected_from_its_menu(
 def test_the_list_filters_by_status_and_search(
     page: WordsPage, tools: LearningTools
 ) -> None:
+    open_tab(page, 3)
     shown = {i.entry_id for i in page.first.words.words.items}
     assert entry(tools, "电脑") in shown
     page.first.search.setText("computer")
@@ -290,6 +409,7 @@ def test_your_words_lists_a_few_then_show_all_then_show_fewer(
     page = WordsPage(tools, None)
     page.show()
     settle()
+    open_tab(page, 3)
     assert len(page.first.words.words.items) == YOUR_WORDS_ROWS
     assert page.first.words.height() == YOUR_WORDS_ROWS * ROW
     assert (
@@ -327,6 +447,7 @@ def test_show_fewer_from_far_down_keeps_the_button_where_it_was(
     page.resize(900, 700)
     page.show()
     settle()
+    open_tab(page, 3)
     height = inner(page).height()
     page.first.words_all.click()
     laid_out(page, height)
@@ -369,6 +490,7 @@ def test_a_search_lists_its_first_few_and_says_how_many_it_found(
     page = WordsPage(full_tools(), None)
     page.show()
     settle()
+    open_tab(page, 3)
     page.first.search.setText("sky")
     page.first._searching.timeout.emit()
     found = page.first.rows.found(
@@ -387,6 +509,7 @@ def test_a_search_lists_its_first_few_and_says_how_many_it_found(
 def test_saved_words_move_between_categories_and_are_removed(
     page: WordsPage, tools: LearningTools
 ) -> None:
+    open_tab(page, 1)
     computer = tools.lookup("电脑")[0]
     vocabulary = tools.vocabulary
     vocabulary.save(
@@ -425,6 +548,7 @@ def test_saved_words_lists_a_few_then_show_all_then_show_fewer(
     page = WordsPage(full_tools(), None)
     page.show()
     settle()
+    open_tab(page, 1)
     first = page.first
     saved = len(first.learner.vocabulary.saved_words)
     assert saved > SAVED_WORDS_ROWS
@@ -450,6 +574,7 @@ def test_saved_words_lists_a_few_then_show_all_then_show_fewer(
 def test_a_few_saved_words_need_no_show_all(
     page: WordsPage, tools: LearningTools
 ) -> None:
+    open_tab(page, 1)
     computer = tools.lookup("电脑")[0]
     tools.vocabulary.save(
         computer.entry_id, computer.headword, computer.traditional, computer.reading,
@@ -487,23 +612,26 @@ def test_categories_are_added_renamed_and_deleted(
     assert vocabulary.category(food.id) is None
 
 
-def test_category_rows_are_reached_between_your_words_and_new_category(
+def test_category_rows_are_reached_between_the_tab_bar_and_new_category(
     page: WordsPage,
 ) -> None:
-    """The rows are rebuilt after the page; Tab still reaches them where
-    they are, not after everything else (131)."""
+    """The rows are rebuilt after the page; Tab still reaches them inside
+    Saved words, not after that tab's remaining controls (131)."""
     from tests.ui_next.made_up import tab_stops
+
+    open_tab(page, 1)
 
     stops = tab_stops(page)
     rows = [s for s in stops if s.objectName().startswith("category.")]
     assert len(rows) >= 3
-    assert stops.index(page.first.words) < stops.index(rows[0])
+    assert stops.index(page.tabs) < stops.index(rows[0])
     assert stops.index(rows[-1]) < stops.index(page.first.new_category)
 
 
 def test_learning_changed_while_hidden_shows_when_the_page_next_shows(
     page: WordsPage, tools: LearningTools
 ) -> None:
+    open_tab(page, 2)
     page.hide()
     computer = entry(tools, "电脑")
     tools.vocabulary.set_status(computer, WordStatus.KNOWN)
@@ -563,6 +691,7 @@ def test_an_export_says_how_many_words_went_and_where(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    open_tab(page, 1)
     tools.vocabulary.set_status(entry(tools, "电脑"), WordStatus.LEARNING)
     assert not page.first.export_result.isVisible()
     chosen_file(monkeypatch, tmp_path / "words.csv")
@@ -717,6 +846,8 @@ def test_export_for_anki_links_to_how_to_import_it(
     from PySide6.QtGui import QDesktopServices
 
     from polyglotic_desktop.core.shared.papers import HELP_ANKI
+
+    open_tab(page, 1)
 
     opened: list[str] = []
 

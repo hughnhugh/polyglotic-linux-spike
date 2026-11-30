@@ -129,6 +129,7 @@ class AnkiNote:
     category: str
     added: datetime
     changed: datetime
+    note: str = ""
 
 
 def guid(entry_id: str) -> str:
@@ -213,7 +214,7 @@ def deck_note(note: AnkiNote, pack_language: str | None = None) -> DeckNote:
         if note.traditional != note.headword
         else "",
         escape(note.reading, quote=False),
-        escape(note.meaning, quote=False),
+        _meaning(note),
         marked_sentence(note),
         escape(note.translation, quote=False),
         note.entry_id,
@@ -238,6 +239,13 @@ def _tags(note: AnkiNote) -> str:
     if note.category:
         tags.append(f"{TAG}::" + "_".join(note.category.split()))
     return " ".join(tags)
+
+
+def _meaning(note: AnkiNote) -> str:
+    meaning = html.escape(note.meaning, quote=False)
+    if note.note:
+        meaning += "<br>" + html.escape(note.note, quote=False)
+    return meaning
 
 
 def _back(reading: str, meaning: str, sentence: str, translation: str) -> str:
@@ -268,7 +276,7 @@ def anki_csv(
     escape = html.escape
     for note in sorted(notes, key=lambda n: (n.added, n.entry_id)):
         reading = escape(note.reading, quote=False)
-        meaning = escape(note.meaning, quote=False)
+        meaning = _meaning(note)
         sentence = marked_sentence(note)
         translation = escape(note.translation, quote=False)
         writer.writerow(

@@ -49,6 +49,25 @@ def built(folder: Path, name: str = "wiktfr.audio", **info: str) -> Path:
     return folder / name
 
 
+def test_audio_builder_marks_synthesised_clips_in_file_metadata() -> None:
+    spoken = audio.Spoken("fr-FR", "made-up-voice", "fr")
+    assert audio.info("wiktfr", "fr", spoken)["generated"] == "true"
+
+
+@pytest.mark.parametrize(
+    ("metadata", "generated"), [({}, True), ({"generated": "false"}, False)]
+)
+def test_pack_audio_is_generated_unless_explicitly_human(
+    tmp_path: Path, metadata: dict[str, str], generated: bool
+) -> None:
+    recordings = Recordings()
+    file = SqliteAudio(built(tmp_path, **metadata))
+    recordings.use("fr", "fr-FR", "Kokoro", file)
+    voice = Voice(f"{RECORDED}fr", "Kokoro", "fr-FR")
+    assert recordings.generated(voice, "homme") is generated
+    file.close()
+
+
 class OsVoices:
     """The PC's voices: each says a word as one second of silence."""
 

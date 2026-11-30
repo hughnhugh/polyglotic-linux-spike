@@ -202,7 +202,8 @@ def test_nothing_jumps_the_text_rises_into_place_and_the_new_caption_follows(
 def test_scrolled_back_caption_window_stays_held_when_an_original_shrinks(
     qapp: QApplication, clock: Clock
 ) -> None:
-    window = opened(qapp, clock, captions=0)
+    """A shorter shown caption stays held and closes the space below it."""
+    window = opened(qapp, clock, captions=0, show_pace=True)
     try:
         window.resize(760, 300)
         window.set_language("")
@@ -218,22 +219,18 @@ def test_scrolled_back_caption_window_stays_held_when_an_original_shrinks(
         window.canvas.scroll_by(1000)
         held = window.view.scroll.anchor
         assert held is not None and held.key == window.view.lines[0].key
-        before = tops(window)
+        tops(window)
         before_keys = [line.key for line, _, _ in window.canvas.placed]
-        before_rect = next(
-            rect for line, _, rect in window.canvas.placed if line.key == held.key
-        )
         assert window.receive(second)
-        after = tops(window)
+        tops(window)
         after_keys = [line.key for line, _, _ in window.canvas.placed]
-        after_rect = next(
-            rect for line, _, rect in window.canvas.placed if line.key == held.key
-        )
-        assert window.view.scroll.anchor == held
+        # Re-anchoring removes the gap the shrink would leave without taking
+        # the learner live or changing which captions they are reading.
+        assert not window.view.scroll.following
         assert before_keys == after_keys == [held.key, window.view.lines[1].key]
-        assert after[held.key] == pytest.approx(before[held.key])
-        assert after_rect.top() == pytest.approx(before_rect.top())
-        assert after_rect.top() >= window.pace.geometry().bottom()
+        assert window.canvas.placed[-1][2].bottom() == pytest.approx(
+            window.canvas.height() - PAD, abs=1.0
+        )
         window.canvas.scroll_by(-1000)
         assert window.view.scroll.following
     finally:

@@ -307,6 +307,7 @@ class DataExchange:
         usage: bool,
         crashes: bool,
         exposures: bool,
+        word_gaps: bool = False,
         agreement: Agreement | None = None,
     ) -> ConsentChoice:
         """The user's choices (first run, or settings): kept, sent to the
@@ -316,13 +317,14 @@ class DataExchange:
         under (polyglotic-hq 185). Dated after the choice it replaces,
         whatever the clock says (`_dated_after`)."""
         with self._lock:
+            word_gaps_were_on = self._consent is not None and self._consent.word_gaps
             at = self._clock()
             if self._consent is not None:
                 at = _dated_after(self._consent.at, at)
                 if agreement is None:
                     agreement = self._consent.agreement
             choice = ConsentChoice(
-                self._new_id(), at, usage, crashes, exposures, agreement
+                self._new_id(), at, usage, crashes, exposures, agreement, word_gaps
             )
             self._consents.save_consent(choice)
             self._consent = choice
@@ -331,8 +333,48 @@ class DataExchange:
                 self._outbox.remove_kind(USAGE)
             if not exposures:
                 self._outbox.remove_kind(EXPOSURES)
+            if word_gaps_were_on and not word_gaps:
+                self._drop_lookup_gaps()
         self.wake()
         return choice
+
+    def _drop_lookup_gaps(self) -> None:
+        """Forget unsent dictionary misses when their consent is withdrawn."""
+        gaps = []
+        for item in self._outbox.waiting():
+            if item.kind != LEARNING:
+                continue
+            try:
+                event = protocol.LearningEvent.model_validate_json(item.body)
+            except ValueError:
+                continue
+            if event.kind == "lookup_empty":
+                gaps.append(item.id)
+        self._outbox.remove(gaps)
+        self._sent.difference_update(gaps)
+
+    def lookup_empty(self, word: str, language: str) -> bool:
+        """Keep a dictionary miss only when the learner opted in and the
+        word passes the same privacy boundary as the service."""
+        from polyglotic_desktop.core.lexicon.word_gaps import allowed_lookup_gap
+
+        with self._lock:
+            if (
+                self._consent is None
+                or not self._consent.word_gaps
+                or not allowed_lookup_gap(word, language)
+            ):
+                return False
+            event_id = self._new_id()
+            self._add(
+                LEARNING,
+                event_id,
+                protocol.LearningEvent(
+                    kind="lookup_empty", language=language, word=word
+                ),
+            )
+        self.wake()
+        return True
 
     def learning(self, event: LearningEvent) -> None:
         """One of Learning's events, to send as learning data. Not a usage
@@ -658,6 +700,7 @@ class DataExchange:
             consent.crashes,
             consent.exposures,
             consent.agreement,
+            consent.word_gaps,
         )
         self._add(CONSENT, again.id, _consent_message(again))
 
@@ -842,7 +885,11 @@ class DataExchange:
         try:
             if item.kind == LEARNING:
                 event = protocol.LearningEvent.model_validate_json(item.body)
-                return _time(event.at) <= (own or self._deleted[1])
+                if event.kind == "lookup_empty":
+                    return True
+                return event.at is not None and _time(event.at) <= (
+                    own or self._deleted[1]
+                )
             if item.kind == EXPOSURES:
                 day = protocol.ExposureDay.model_validate_json(item.body)
                 return date.fromisoformat(day.date) <= _utc_day(self._deleted[1])
@@ -868,6 +915,9 @@ class DataExchange:
                 event = protocol.LearningEvent.model_validate_json(item.body)
             except ValueError:
                 unreadable.append(item)  # removed above: not added again
+                continue
+            if event.at is None:  # a word gap has no learner-data timestamp
+                self._outbox.add(item, KEEP[LEARNING])
                 continue
             at = self._stamp(_time(event.at)) or _time(event.at)
             event = event.model_copy(update={"at": protocol.at(at)})
@@ -1126,6 +1176,7 @@ def _consent_message(choice: ConsentChoice) -> protocol.Consent:
         usage=choice.usage,
         crashes=choice.crashes,
         exposures=choice.exposures,
+        word_gaps=choice.word_gaps,
         agreement=(
             protocol.Agreement(version=agreed.version, at=protocol.at(agreed.at))
             if agreed is not None

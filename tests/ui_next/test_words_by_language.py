@@ -10,6 +10,7 @@ from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 from tests.lexicon.sample import chinese_sample, english_sample
 from tests.ui.fakes import MemorySettingsStore, tools_for
+from tests.ui_next.test_words import open_tab
 
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.lexicon.english import EnglishDictionary
@@ -87,6 +88,7 @@ def test_with_one_language_the_page_has_no_heading_and_is_open(
     qapp: QApplication,
 ) -> None:
     page = shown([chinese()], OpenLanguages())
+    open_tab(page, 3)
     (section,) = page.sections
     assert not section.heading.isVisible()
     assert section.words.isVisible() and page.first.words.isVisible()
@@ -97,6 +99,7 @@ def test_each_language_has_a_heading_with_its_count_and_opens_and_closes(
 ) -> None:
     zh, en = chinese(), english()
     page = shown([zh, en], OpenLanguages())
+    open_tab(page, 2)
     first, second = page.sections
     assert first.heading.isVisible() and second.heading.isVisible()
     assert first.words.isVisible() and not second.words.isVisible()
@@ -115,6 +118,43 @@ def test_each_language_has_a_heading_with_its_count_and_opens_and_closes(
     first.heading.click()  # closed
     settle()
     assert not first.words.isVisible() and first.heading.text().startswith("▸  ")
+
+
+def test_two_languages_contribute_to_each_tab_and_to_the_counts(
+    qapp: QApplication,
+) -> None:
+    zh, en = chinese(), english()
+    page = shown([zh, en], OpenLanguages())
+    page.sections[1].heading.click()
+    settle()
+    expected = (
+        sum(len(learner.vocabulary.sentences) for learner in (zh, en)),
+        sum(len(learner.vocabulary.saved_words) for learner in (zh, en)),
+        sum(len(learner.vocabulary.keep_hearing(50)) for learner in (zh, en)),
+    )
+    for tab, count in enumerate(expected):
+        assert page.tabs.tabText(tab).endswith(f"({count})")
+    surfaces = (
+        "sentences",
+        "saved_card",
+        "hearing_card",
+        "level_card",
+    )
+    for tab, surface in enumerate(surfaces):
+        open_tab(page, tab)
+        assert all(getattr(words, surface).isVisible() for words in page.languages)
+
+
+def test_no_words_yet_still_shows_zero_count_tabs(qapp: QApplication) -> None:
+    tools = tools_for(ChineseDictionary(chinese_sample()), "hsk-2025")
+    page = shown([tools], OpenLanguages())
+    assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == [
+        "Sentences (0)",
+        "Saved words (0)",
+        "Repeated (0)",
+        "Progress",
+    ]
+    assert page.first.sentences.empty.isVisible()
 
 
 def test_the_open_state_is_kept_for_next_time(qapp: QApplication) -> None:

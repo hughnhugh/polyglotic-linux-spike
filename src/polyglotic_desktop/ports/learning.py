@@ -71,6 +71,8 @@ class StoredSavedWord:
     source_sentence: str
     source_translation: str
     saved_at: datetime
+    note: str = ""
+    note_edited_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -100,6 +102,8 @@ class StoredSentence:
     translation_language: str
     category_id: str
     saved_at: datetime
+    session_id: str | None = None
+    line_number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -359,6 +363,10 @@ class LearningStore(Protocol):
         wanted, not at the start (`load`): a learner's thousands of them
         would slow every start (polyglotic-hq 459). One that can't be read
         is left out and kept, as `load` leaves a row out."""
+        ...
+
+    def saved_sentence_lines(self, session_id: str) -> Sequence[int]:
+        """Distinct archived lines with a saved sentence, in transcript order."""
         ...
 
     def save_sentence(self, sentence: StoredSentence) -> None:

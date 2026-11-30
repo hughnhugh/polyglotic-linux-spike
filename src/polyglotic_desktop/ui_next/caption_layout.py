@@ -119,6 +119,40 @@ from polyglotic_desktop.ui_next.views.tone import (
 )
 from polyglotic_desktop.ui_next.word_classes import class_backing
 
+LANGUAGE_SIZE_FAMILIES = (
+    ("zh", "zh-hans", "zh-hant", "yue", "wuu", "hak", "nan"),
+    ("ja",),
+    ("ko",),
+)
+"""Scripts whose varieties share a caption size until one has its own."""
+
+_LANGUAGE_SIZE_FAMILY = {
+    language: family for family in LANGUAGE_SIZE_FAMILIES for language in family
+}
+
+
+def language_text_size(sizes: Mapping[Language, float], language: str) -> float:
+    """The language's own size, then its family's most recently chosen size."""
+    code = language.lower()
+    ordered = sizes if isinstance(sizes, dict) else dict(sizes)
+    own = next(
+        (
+            size
+            for saved, size in reversed(ordered.items())
+            if str(saved).lower() == code
+        ),
+        None,
+    )
+    if own is not None:
+        return own
+    family = _LANGUAGE_SIZE_FAMILY.get(code)
+    if family is not None:
+        for saved, size in reversed(ordered.items()):
+            if str(saved).lower() in family:
+                return size
+    return 1.0
+
+
 LATIN_FAMILIES = fonts.own("latin")
 CJK_FAMILIES = {script: fonts.own(script) for script in ("zh", "zh-hant", "yue", "ja")}
 """The OS's own faces - Windows' first, then another OS's (`fonts`) - for
@@ -1620,7 +1654,7 @@ class CaptionLayout:
         if own_size and self.style.language_sizes is not None:
             base = text_size if self.style.smooth_track_fonts else 1.0
             code = row.language or language
-            saved = self._language_sizes.get(Language(code), 1.0) if code else 1.0
+            saved = language_text_size(self._language_sizes, code) if code else 1.0
             sized = base * saved * fit
         elif own_size and row.kind is RowKind.TRANSLATION:
             base = (

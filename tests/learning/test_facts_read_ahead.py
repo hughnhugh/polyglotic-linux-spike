@@ -41,7 +41,8 @@ def test_the_read_ahead_reads_what_was_met_and_leaves_out_what_it_didnt_find() -
     """The read runs on another thread: it reads the words met when it was
     asked for (a word heard since is read as it's counted). A word the
     dictionary didn't answer - it may have been out - is asked for again
-    when wanted, rather than kept as unknown."""
+    when wanted, rather than kept as unknown: as the read lands, Words'
+    read model is built for its first show (polyglotic-hq 1044)."""
     lookup = Counting()
     vocabulary = started(lookup)
     read = vocabulary.facts_to_read()
@@ -52,12 +53,14 @@ def test_the_read_ahead_reads_what_was_met_and_leaves_out_what_it_didnt_find() -
     assert len(lookup.read) == 7 and APPLE.entry_id not in dict(lookup.read)
     assert list(found.found) == [eid("我")]
     lookup.entries = ENTRIES_AND_APPLE
+    lookup.read.clear()
     vocabulary.know_facts(found)
+    assert sorted(e for e, _ in lookup.read) == sorted(
+        eid(w) for w in ("超市", "酸奶", "榴莲", "张伟", "折扣", "水果")
+    )  # 我 read ahead; the apple read when it was counted
     lookup.read.clear()
     vocabulary.met_words()
-    assert sorted(e for e, _ in lookup.read) == sorted(
-        eid(w) for w in ("超市", "酸奶", "榴莲", "张伟")
-    )  # 我 read ahead; the apple read when it was counted
+    assert lookup.read == []
 
 
 def test_facts_read_ahead_in_one_scheme_arent_used_in_another() -> None:

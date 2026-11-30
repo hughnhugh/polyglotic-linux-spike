@@ -1,7 +1,7 @@
 """Stress marks over Russian (polyglotic-hq 511): its own switch in Settings
 > Readings, a mark over the stressed vowel of what was said in Russian
-and of a translation into Russian, from the Russian pack, once Russian is
-learned. Offscreen, made-up captions and a made-up pack."""
+and of a translation into Russian, from the Russian pack once it's here,
+learned or not (1010). Offscreen, made-up captions and a made-up pack."""
 
 from collections.abc import Iterator
 from dataclasses import replace
@@ -123,8 +123,18 @@ def test_a_mark_over_a_translation_into_russian(learner: LearningTools) -> None:
     assert over(shown, RowKind.TRANSLATION)[:1] == ["а"]  # рука́
 
 
-def test_no_marks_until_russian_is_learned(looker: LearningTools) -> None:
-    assert reading_lines.reader(looker, "ru") is None
+def test_the_pack_alone_marks_russian_not_learned(looker: LearningTools) -> None:
+    """Russian not learned, its pack here: its stress is still marked
+    (polyglotic-hq 1010, as Japanese and Cantonese). Until then the pack
+    alone marked nothing."""
+    assert reading_lines.reader(looker, "ru") is not None
+    shown = window(looker, STRESS)
+    for n in range(3):
+        shown.view.apply(
+            finished(f"r{n}", clause(SAID, "Milk and a hand"), language=RU)
+        )
+    shown.apply_changed(new_caption=True)
+    assert over(shown, RowKind.ORIGINAL)[:2] == ["о", "у"]  # молоко́, ру́ку
 
 
 def test_its_own_switch_shares_the_scripts_choices(qapp: QApplication) -> None:

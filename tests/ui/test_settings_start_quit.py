@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QTimer
+from PySide6.QtCore import QEvent, QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication
 from tests.ui.fakes import FakeAppList, MemorySettingsStore
 from tests.ui.test_settings_across_versions import BEFORE_THE_SWITCH
@@ -66,7 +66,11 @@ def start_and_quit(
     qapp.aboutToQuit.connect(close_interface)
     guard = QTimer(desktop, singleShot=True, interval=5000)
     guard.timeout.connect(lambda: qapp.exit(9))
+    quit_on_close = qapp.quitOnLastWindowClosed()
     try:
+        # Match app startup. Closing the last window in aboutToQuit can queue
+        # another Quit, which can stop later event loops in the shared app.
+        qapp.setQuitOnLastWindowClosed(False)
         desktop.show_window()
         qapp.processEvents()
         started = store.writes.copy()
@@ -74,13 +78,24 @@ def start_and_quit(
         QTimer.singleShot(0, desktop.quit.trigger)
         guard.start()
         assert qapp.exec() == 0
-        return {"start": started, "quit": store.writes.copy()}
+        stopped = store.writes.copy()
     finally:
+        qapp.setQuitOnLastWindowClosed(quit_on_close)
         guard.stop()
         qapp.aboutToQuit.disconnect(close_interface)
         interface.hub.window.deleteLater()
         desktop.deleteLater()
         qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    # Deliver a pending Quit before entering the next loop, as a later
+    # test's processEvents() would. The loop itself discards queued Quits.
+    qapp.sendPostedEvents(qapp, QEvent.Type.Quit)
+    loop = QEventLoop()
+    timer = QTimer(loop, singleShot=True, interval=0)
+    timer.timeout.connect(loop.quit)
+    timer.start()
+    assert loop.exec() == 0, "shutdown stopped the shared application's next loop"
+    return {"start": started, "quit": stopped}
 
 
 def assert_matches_snapshot(actual: object) -> None:
@@ -119,9 +134,10 @@ def test_a_changed_migration_default_breaks_the_start_snapshot(
 ) -> None:
     # The default in migration.todays_values feeds the startup save of the
     # oldest store's caption windows. No settings are changed by the test.
+    # Pace is off by default since 1010, so the changed default turns it on.
     monkeypatch.setattr(
-        migration, "WindowChoices", lambda: WindowChoices(show_pace=False)
+        migration, "WindowChoices", lambda: WindowChoices(show_pace=True)
     )
 
-    with pytest.raises(pytest.fail.Exception, match='"show_pace": false'):
+    with pytest.raises(pytest.fail.Exception, match='"show_pace": true'):
         assert_matches_snapshot(settings_at_start_and_quit(qapp))

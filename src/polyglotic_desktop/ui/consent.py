@@ -3,8 +3,7 @@
 One plain screen, the same everywhere (project 012, agreed 2026-11-04).
 What the service needs - the account, the minutes listened, connection
 data, and learning data as dictionary entries and times - is explained,
-not asked: it isn't optional. Three choices are asked, each off until the
-user says yes:
+not asked: it isn't optional. Three choices are asked:
 - **Usage statistics** - how the app is used, with no words or audio;
 - **Crash reports** - what went wrong in the code, with no captions;
 - **Share how often you hear words** - daily counts per dictionary word,
@@ -48,7 +47,7 @@ from polyglotic_desktop.core.shared.papers import (
     TESTER_AGREEMENT_VERSION,
 )
 from polyglotic_desktop.ports.consent import Agreement, ConsentChoice
-from polyglotic_desktop.ui.first_run import add_back
+from polyglotic_desktop.ui.first_run import add_back, add_step
 from polyglotic_desktop.ui.os_words import pc_or_mac
 from polyglotic_desktop.ui.widgets import TextDialog, page_button
 
@@ -58,13 +57,29 @@ main window leaves (`ui_next.main_window.FRAME`)."""
 MIN_SCROLL = 120
 """The least the explanation and choices get on the tiniest screen: a few
 lines, scrolling."""
-WIDEST = 680
+WIDEST = 1000
 """The widest it grows, in px at a text size factor of 1.0 (`TextDialog.
 at_text_size`), before its explanation scrolls on a screen with the room
 (`_fit`): at the app's Normal (1.3 since decision 0244) a screen 1040 px
 tall scrolled it at its least width in Linux's fonts, wider than Windows'
-(polyglotic-hq 524). Its paragraphs' lines stay readable at it."""
+(polyglotic-hq 524). 680 until the fourth choice, Help improve the
+dictionaries (1056), which scrolled it at Normal and Windows' 110 % on
+Linux; 1000 is capped again at 90 % of the screen and fits the four concise
+blocks at Windows' 110 % scale without making their lines unusually long."""
 WIDEN_STEP = 20
+
+USAGE_DEFAULT_COUNTRIES = frozenset({"AU", "CA", "NZ", "US"})
+"""Countries where content-free usage statistics start on (RULES #29).
+
+Every other country, including the EU, EEA, UK and Switzerland, starts off.
+The country is the OS region on a fresh first run; an existing choice always
+wins instead.
+"""
+
+
+def usage_on_by_default(country: str | None) -> bool:
+    """The fresh-profile usage default for an ISO 3166-1 alpha-2 country."""
+    return country is not None and country.upper() in USAGE_DEFAULT_COUNTRIES
 
 
 def agreement_needed(current: ConsentChoice | None) -> bool:
@@ -84,13 +99,17 @@ class ConsentDialog(TextDialog):
         parent: QWidget | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         tester: bool | None = None,
+        country: str | None = None,
+        history_enabled: bool = False,
     ) -> None:
         """`current`: the choices so far (from settings), or None at first
-        run - then every choice starts off. `clock`: when the tester says
+        run - then the regional usage default applies. `clock`: when the tester says
         yes. `tester`: whether the account is an alpha tester's - then usage
         statistics and crash reports are on, and stay on (polyglotic-hq
         275); None: not known yet (the first run asks before the code), and
-        the screen says it as a fact for testers."""
+        the screen says it as a fact for testers. `country`: the OS region's
+        ISO country code, used only when `current` is None. `history_enabled`:
+        whether sessions are kept, and therefore explained."""
         super().__init__(parent)
         self.asks = agreement_needed(current)
         """Whether the screen asks for the yes (else it says when it was given)."""
@@ -111,11 +130,18 @@ class ConsentDialog(TextDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
+        self.step = add_step(layout, 2)
+
         title = QLabel(self.tr("What Polyglotic sends, and what you choose"))
         title.setObjectName("PageTitle")
         title.setWordWrap(True)
         layout.addWidget(title)
-        layout.addWidget(self._text(self._needed(), "needed"))
+        self._block(
+            self.tr("Sent to caption"),
+            self._needed(),
+            "needed",
+            layout,
+        )
         notice = QHBoxLayout()
         notice.addWidget(
             page_button(
@@ -127,7 +153,48 @@ class ConsentDialog(TextDialog):
         notice.addStretch(1)
         layout.addLayout(notice)
 
-        choose = QLabel(self.tr("You choose - each stays off unless you turn it on:"))
+        self._block(
+            self.tr("Kept by Polyglotic"),
+            pc_or_mac(
+                self.tr(
+                    "Your account, the minutes you listen, connection details (app "
+                    "version, the country you connect from, the kind of app you "
+                    "listen to - never its name) and your learning data: the "
+                    "dictionary words you look up, save or mark, and when - never "
+                    "the sentence around them. Your saved words and word statuses "
+                    "follow you to another PC; your lookups show us how people learn "
+                    "and what the dictionaries miss. You can delete your learning "
+                    "data any time. These aren't optional: without them there's no "
+                    "service."
+                ),
+                self.tr(
+                    "Your account, the minutes you listen, connection details (app "
+                    "version, the country you connect from, the kind of app you "
+                    "listen to - never its name) and your learning data: the "
+                    "dictionary words you look up, save or mark, and when - never "
+                    "the sentence around them. Your saved words and word statuses "
+                    "follow you to another computer; your lookups show us how people "
+                    "learn and what the dictionaries miss. You can delete your "
+                    "learning data any time. These aren't optional: without them "
+                    "there's no service."
+                ),
+            ),
+            "service_data",
+            layout,
+        )
+        if history_enabled:
+            self._block(
+                pc_or_mac(self.tr("Kept on this PC"), self.tr("Kept on this Mac")),
+                self.tr(
+                    "Your sessions' captions and translations, until you delete "
+                    "them. Audio only from clips you record. You can change this "
+                    "in Settings."
+                ),
+                "kept_here",
+                layout,
+            )
+        choose = QLabel(self.tr("You choose what to share"))
+        choose.setObjectName("BlockTitle")
         choose.setWordWrap(True)
         layout.addWidget(choose)
         self.usage = self._choice(
@@ -136,7 +203,7 @@ class ConsentDialog(TextDialog):
             self.tr(
                 "How you use the app: how long you listen, how quickly captions "
                 "appear, how many words you look up, and which well-known app you "
-                "listen to most (like Discord, Zoom or Chrome). Never the words "
+                "listen to most (like Chrome, Spotify or Steam). Never the words "
                 "themselves, never audio, never the name of any other app."
             ),
             layout,
@@ -169,10 +236,22 @@ class ConsentDialog(TextDialog):
             ),
             layout,
         )
+        self.word_gaps = self._choice(
+            "word_gaps",
+            self.tr("Help improve the dictionaries"),
+            self.tr(
+                "Rare words we miss. No names, numbers or links, never tied to you."
+            ),
+            layout,
+        )
         if current is not None:
             self.usage.setChecked(current.usage)
             self.crashes.setChecked(current.crashes)
             self.exposures.setChecked(current.exposures)
+            self.word_gaps.setChecked(current.word_gaps)
+        else:
+            self.usage.setChecked(usage_on_by_default(country))
+            self.word_gaps.setChecked(usage_on_by_default(country))
         self.tester = tester
         if tester:
             for box in (self.usage, self.crashes):
@@ -382,29 +461,13 @@ class ConsentDialog(TextDialog):
         return pc_or_mac(
             self.tr(
                 "To caption what you hear, Polyglotic sends the speech it detects to "
-                "our server. Audio and captions are used only to caption it for you - "
-                "never stored. To run the service we keep your account, the minutes "
-                "you listen, connection details (app version, the country you "
-                "connect from, the kind of app you listen to - never its name) and "
-                "your learning data: the dictionary words you look up, save or mark, "
-                "and when - never the sentence around them. Your saved words and "
-                "word statuses follow you to another PC; your lookups show us how "
-                "people learn and what the dictionaries miss. You can delete your "
-                "learning data any time. These aren't optional: without them "
-                "there's no service."
+                "our server. It is used only to make captions and translations for "
+                "you, and is never stored there."
             ),
             self.tr(
                 "To caption what you hear, Polyglotic sends the speech it detects to "
-                "our server. Audio and captions are used only to caption it for you - "
-                "never stored. To run the service we keep your account, the minutes "
-                "you listen, connection details (app version, the country you connect "
-                "from, the kind of app you listen to - never its name) and your "
-                "learning data: the dictionary words you look up, save or mark, and "
-                "when - never the sentence around them. Your saved words and word "
-                "statuses follow you to another computer; your lookups show us how "
-                "people learn and what the dictionaries miss. You can delete your "
-                "learning data any time. These aren't optional: without them there's "
-                "no service."
+                "our server. It is used only to make captions and translations for "
+                "you, and is never stored there."
             ),
         )
 
@@ -414,6 +477,13 @@ class ConsentDialog(TextDialog):
         label.setAccessibleName(name)
         label.setWordWrap(True)
         return label
+
+    def _block(self, title: str, text: str, name: str, layout: QVBoxLayout) -> None:
+        heading = QLabel(title)
+        heading.setObjectName("BlockTitle")
+        heading.setWordWrap(True)
+        layout.addWidget(heading)
+        layout.addWidget(self._text(text, name))
 
     def _choice(
         self, name: str, title: str, explanation: str, layout: QVBoxLayout
@@ -427,10 +497,11 @@ class ConsentDialog(TextDialog):
         layout.addWidget(detail)
         return box
 
-    def choices(self) -> tuple[bool, bool, bool]:
-        """(usage statistics, crash reports, sharing exposure counts)."""
+    def choices(self) -> tuple[bool, bool, bool, bool]:
+        """Usage, crashes, exposure counts, and dictionary gaps."""
         return (
             self.usage.isChecked(),
             self.crashes.isChecked(),
             self.exposures.isChecked(),
+            self.word_gaps.isChecked(),
         )

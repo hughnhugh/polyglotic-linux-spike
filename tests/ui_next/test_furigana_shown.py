@@ -1,9 +1,10 @@
 """Furigana above Japanese (polyglotic-hq 511, 383's brief): its own switch
 in Settings > Readings, drawn over what was said in Japanese and over a
-translation into Japanese, from the Japanese pack's word split, once
-Japanese is learned - with pinyin's size, words and colour; and the
-one-time hint tells a Japanese learner of it. Offscreen, made-up captions
-and a made-up pack (its word split is the real one, Sudachi small)."""
+translation into Japanese, from the Japanese pack's word split once
+it's here, learned or not (1010) - with pinyin's size, words and
+colour; and the one-time hint tells a Japanese learner of it.
+Offscreen, made-up captions and a made-up pack (its word split is the
+real one, Sudachi small)."""
 
 import shutil
 import time
@@ -159,6 +160,21 @@ def test_furigana_over_what_was_said_in_japanese(learner: LearningTools) -> None
     assert readings(shown, RowKind.ORIGINAL)[:3] == ["ともだち", "とうきょう", "の"]
 
 
+def test_detected_japanese_keeps_its_reading_when_japanese_is_the_own_language(
+    qapp: QApplication,
+) -> None:
+    settings = AppSettings(
+        targets=("en",),
+        reading_lines=(),
+        japanese_reading=JapaneseReading.BOTH.value,
+    )
+
+    look = caption_look(settings, own=("ja",))
+
+    assert "ja" in look.reading_lines
+    assert look.japanese_reading is JapaneseReading.BOTH
+
+
 def test_furigana_over_a_translation_into_japanese(learner: LearningTools) -> None:
     shown = window(learner, FURIGANA, translate_into=JA)
     for n in range(3):
@@ -169,12 +185,14 @@ def test_furigana_over_a_translation_into_japanese(learner: LearningTools) -> No
     assert readings(shown, RowKind.TRANSLATION)[:1] == ["ともだち"]
 
 
-def test_no_line_until_japanese_is_learned(looker: LearningTools) -> None:
-    """As pinyin needs Chinese learned: the pack alone reads nothing."""
-    assert reading_lines.reader(looker, "ja") is None
+def test_the_pack_alone_reads_japanese_not_learned(looker: LearningTools) -> None:
+    """Japanese not learned, its pack here: its line still has its kana
+    (polyglotic-hq 1010: a tester's mixed stream showed none over Japanese,
+    for people who don't read it). Until then the pack alone read nothing."""
+    assert reading_lines.reader(looker, "ja") is not None
     shown = window(looker, FURIGANA)
     said_in_japanese(shown)
-    assert readings(shown, RowKind.ORIGINAL) == []
+    assert readings(shown, RowKind.ORIGINAL)[:3] == ["ともだち", "とうきょう", "の"]
 
 
 def test_furigana_has_its_own_switch_and_shares_the_rest(qapp: QApplication) -> None:
@@ -331,7 +349,7 @@ def test_furigana_switch_explains_when_readings_are_unavailable(
         japanese_readings=JapaneseReadingsView(state),
     )
     MADE.append(panel)
-    assert panel.japanese.value() is JapaneseReading.KANA
+    assert panel.japanese.value() is JapaneseReading.BOTH
     assert panel.japanese_note.text() == words
 
 
@@ -365,8 +383,8 @@ def test_the_switch_survives_an_app_restart() -> None:
 @pytest.mark.parametrize(
     ("old_lines", "changed", "choice"),
     [
-        ([], [], JapaneseReading.KANA),
-        ([], None, JapaneseReading.KANA),
+        ([], [], JapaneseReading.BOTH),
+        ([], None, JapaneseReading.BOTH),
         ([], ["reading_lines"], JapaneseReading.OFF),
         (["zh"], ["reading_lines"], JapaneseReading.OFF),
         (["ja"], ["reading_lines"], JapaneseReading.KANA),
@@ -419,15 +437,15 @@ def test_a_real_japanese_choice_click_puts_the_saved_default_back(
     panel = ReadingLinesPanel(view, notes=True)
     MADE.append(panel)
 
-    assert panel.japanese.value() is JapaneseReading.KANA
+    assert panel.japanese.value() is JapaneseReading.BOTH
     panel.japanese.choose(JapaneseReading.OFF)
     assert settings.value.japanese_reading == JapaneseReading.OFF.value
-    panel.japanese.choose(JapaneseReading.KANA)
+    panel.japanese.choose(JapaneseReading.BOTH)
 
     assert settings.value.to_stored() == original
     reopened = Settings(store)
     assert reopened.value.to_stored() == original
-    assert caption_look(reopened.value).japanese_reading is JapaneseReading.KANA
+    assert caption_look(reopened.value).japanese_reading is JapaneseReading.BOTH
 
 
 def test_a_real_nondefault_choice_click_survives_reopen_and_restore(
@@ -441,16 +459,16 @@ def test_a_real_nondefault_choice_click_survives_reopen_and_restore(
     )
     panel = ReadingLinesPanel(view, notes=True)
     MADE.append(panel)
-    panel.japanese.choose(JapaneseReading.BOTH)
+    panel.japanese.choose(JapaneseReading.KANA)
     chosen = settings.value.to_stored()
-    assert chosen["japanese_reading"] == "both"
+    assert chosen["japanese_reading"] == "kana"
     assert chosen["reading_lines"] == []  # legacy input stays untouched
     changed = chosen["changed"]
     assert isinstance(changed, list)
     assert "japanese_reading" in changed
 
     panel.japanese.choose(JapaneseReading.OFF)
-    panel.japanese.choose(JapaneseReading.BOTH)
+    panel.japanese.choose(JapaneseReading.KANA)
     assert settings.value.to_stored() == chosen
     assert Settings(store).value.to_stored() == chosen
 
@@ -482,7 +500,7 @@ def test_panels_keep_an_explicit_default_script_list_on_other_edits(
         assert reopened.japanese_reading == (
             JapaneseReading.ROMAJI.value
             if edit == "japanese"
-            else JapaneseReading.KANA.value
+            else JapaneseReading.BOTH.value
         )
     finally:
         windows.close()

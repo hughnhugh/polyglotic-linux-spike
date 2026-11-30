@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import json
 import logging
 import shutil
 import sqlite3
@@ -26,8 +27,9 @@ from tests.packs_storage import PRIVATE, PUBLIC, publish, tiny_pack
 from tools.package import publish_packs
 
 from polyglotic_desktop import main
+from polyglotic_desktop.adapters.pack_downloads import PackFolder
 from polyglotic_desktop.core.lexicon.basic import BasicDictionary
-from polyglotic_desktop.core.lexicon.pack_download import Problem
+from polyglotic_desktop.core.lexicon.pack_download import PackProgress, Problem, Step
 from polyglotic_desktop.core.lexicon.packs import FROM_SOURCE, InstalledPack
 from polyglotic_desktop.core.listening.captions import Language
 from polyglotic_desktop.core.shared import EntryFacts, EntryId
@@ -442,17 +444,26 @@ def test_packs_outlive_an_update_of_the_app(
     started.close()
 
 
-def test_the_installers_packs_are_read_first_and_never_removed(
-    server: StandIn, tmp_path: Path
+def test_the_installers_pack_is_read_first_and_removal_is_remembered(
+    server: StandIn,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A build made with `--packs ru` (decision 0124): Russian opens from the
-    app's own folder, offline too; no download is offered or made; Learning
-    lists only what was downloaded (the installer's can't be removed)."""
+    """A carried pack works offline, but an explicit removal survives restart."""
     from polyglotic_desktop.adapters.sqlite_dictionary import add_info
 
     installer = tmp_path / "app" / "dictionaries" / "packs"
     pack = tiny_pack(installer)
     add_info(pack, {"pack_version": "2026.11.14"})
+    (installer / "bundled_packs.json").write_text(
+        json.dumps(
+            {
+                "packs": {
+                    pack.name: {"sha256": hashlib.sha256(pack.read_bytes()).hexdigest()}
+                }
+            }
+        )
+    )
     basic: dict[str, BasicDictionary] = {}
     packs = main.PackDelivery(
         tmp_path / "data",
@@ -468,8 +479,57 @@ def test_the_installers_packs_are_read_first_and_never_removed(
     assert packs.line("ru").installed_version == "2026.11.14"
     assert packs.installed_lines() == []
     packs.asked("ru", "remove")
-    assert pack.is_file() and "ru" in basic  # the installer's own stays
+    assert pack.is_file() and "ru" not in basic  # read-only source stays
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
     packs.close()
+    reopened: dict[str, BasicDictionary] = {}
+    again = main.PackDelivery(
+        tmp_path / "data",
+        reopened,
+        "en",
+        main.pack_reader(FROM_SOURCE),
+        "http://127.0.0.1:9/",
+        (PUBLIC,),
+        also=(installer,),
+    )
+    again.start()
+    assert "ru" not in reopened
+    again.close()
+
+
+def test_a_bundled_pack_is_refused_if_tampered_and_an_unchanged_one_is_not_rehashed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from polyglotic_desktop.adapters import pack_downloads
+    from polyglotic_desktop.adapters.sqlite_dictionary import add_info
+
+    installer = tmp_path / "app" / "packs"
+    pack = tiny_pack(installer)
+    add_info(pack, {"pack_version": "2026.11.16"})
+    digest = hashlib.sha256(pack.read_bytes()).hexdigest()
+    (installer / "bundled_packs.json").write_text(
+        json.dumps({"packs": {pack.name: {"sha256": digest}}})
+    )
+    data = tmp_path / "data"
+    hashed: list[Path] = []
+    real_sha256 = pack_downloads._sha256
+
+    def counted(path: Path, progress: Callable[[int], None]) -> str:
+        hashed.append(path)
+        return real_sha256(path, progress)
+
+    monkeypatch.setattr(pack_downloads, "_sha256", counted)
+    assert PackFolder(data, (installer,)).installed()
+    assert PackFolder(data, (installer,)).installed()
+    assert hashed == [pack]
+
+    downloaded = tiny_pack(data)
+    add_info(downloaded, {"pack_version": "2026.11.17"})
+    assert PackFolder(data, (installer,)).installed()[("ru", "en")][1] == downloaded
+
+    pack.write_bytes(pack.read_bytes() + b"tampered")
+    assert PackFolder(data, (installer,)).installed()[("ru", "en")][1] == downloaded
+    assert hashed == [pack, pack]
 
 
 def test_check_install_opens_the_installers_packs(tmp_path: Path) -> None:
@@ -764,8 +824,83 @@ def test_learning_coming_into_view_asks_for_the_old_list_to_be_checked(
         built.close()
 
 
+def test_a_failed_first_built_in_fetch_retries_with_backoff_until_success(
+    tmp_path: Path, qapp: QApplication
+) -> None:
+    class Clock:
+        def __init__(self) -> None:
+            self.now = 0.0
+            self.due: list[tuple[float, Callable[[], None]]] = []
+
+        def schedule(self, seconds: float, callback: Callable[[], None]) -> None:
+            self.due.append((self.now + seconds, callback))
+
+        def advance(self, seconds: float) -> None:
+            self.now += seconds
+            ready = [item for item in self.due if item[0] <= self.now]
+            self.due = [item for item in self.due if item[0] > self.now]
+            for _, callback in sorted(ready, key=lambda item: item[0]):
+                callback()
+
+    clock = Clock()
+    packs = main.PackDelivery(
+        tmp_path / "packs",
+        {},
+        "en",
+        main.pack_reader(FROM_SOURCE),
+        built_in={"zh": "cedict"},
+        learning=lambda: ("zh",),
+        schedule_after=clock.schedule,
+    )
+    wanted: list[tuple[str, str, str]] = []
+    packs.deliveries = SimpleNamespace(
+        want=lambda language, meanings, built_in="": wanted.append(
+            (language, meanings, built_in)
+        )
+    )  # type: ignore[assignment]
+    failed = PackProgress("zh", Step.LIST, problem=Problem.NO_ROOM, update=True)
+
+    packs.check_built_in()
+    for attempt, retry in enumerate(main.BUILT_IN_FIRST_RETRIES_MIN, start=1):
+        delay = retry.value * 60.0
+        packs._step(failed)
+        clock.advance(delay - 1)
+        assert len(wanted) == attempt
+        clock.advance(1)
+    assert len(wanted) == 4
+    packs._step(PackProgress("zh", Step.DONE, update=True))
+    clock.advance(24 * 60 * 60)
+    assert wanted == [("zh", "", "cedict")] * 4
+
+
+def test_a_cancelled_first_built_in_fetch_is_not_retried(
+    tmp_path: Path, qapp: QApplication
+) -> None:
+    scheduled: list[tuple[float, Callable[[], None]]] = []
+    packs = main.PackDelivery(
+        tmp_path / "packs",
+        {},
+        "en",
+        main.pack_reader(FROM_SOURCE),
+        built_in={"zh": "cedict"},
+        learning=lambda: ("zh",),
+        schedule_after=lambda seconds, callback: scheduled.append((seconds, callback)),
+    )
+    packs.deliveries = SimpleNamespace(want=lambda *args, **kwargs: None)  # type: ignore[assignment]
+
+    packs.check_built_in()
+    packs._step(
+        PackProgress("zh", Step.CANCELLED, problem=Problem.NO_ROOM, update=True)
+    )
+
+    assert scheduled == []
+
+
 def test_a_built_in_dictionarys_recordings_come_for_its_learner_and_are_said(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, qapp: QApplication
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    qapp: QApplication,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """CC-CEDICT is built into the app: its recorded words come as riders of
     their own (decision 0197) - only while Chinese is learned, at the daily
@@ -820,9 +955,20 @@ def test_a_built_in_dictionarys_recordings_come_for_its_learner_and_are_said(
         assert recordings.voices() == () and packs.recorded_line("zh") == (0, "")
 
         learned.append("zh")
+        caplog.set_level(logging.INFO, logger="polyglotic_desktop")
         packs = chinese_delivery()
         packs.check_updates()
-        until(lambda: bool(recordings.voices()))
+        # The downloads' thread and the stand-in's run Python: the event
+        # loop's turns let the interpreter go between them (`turns`), as
+        # `until`'s QTest.qWait doesn't. A built-in's riders are fetched
+        # quietly, so one failure waits for the next daily check: a miss
+        # says what was asked and what the downloads said (polyglotic-hq
+        # 1108: gpubox's run on 2026-11-29 said only "never happened").
+        assert turns(lambda: bool(recordings.voices())), (
+            "no recordings came; the stand-in was asked"
+            f" {[path for path, _, _ in stand_in.requests]}; the downloads said"
+            f" {[r.getMessage() for r in caplog.records if 'pack' in r.getMessage()]}"
+        )
         (voice,) = recordings.voices()
         assert voice.language == "zh-CN"
         assert recordings.clip(voice, "我们") == OGG_HEAD + b"OggS-women"
@@ -893,8 +1039,8 @@ def test_a_pack_is_ready_once_its_word_split_has_read_its_data(
         "http://127.0.0.1:9/",  # offline
         (PUBLIC,),
     )
-    readied: list[bool] = []
-    packs.readied.connect(lambda: readied.append(True))
+    readied: list[str] = []
+    packs.readied.connect(readied.append)
     packs.start()
     assert "es" in basic  # looked up at once
     turns(lambda: False, 0.3)  # its read begun, and held
@@ -902,7 +1048,7 @@ def test_a_pack_is_ready_once_its_word_split_has_read_its_data(
 
     read.set()
     assert turns(lambda: bool(readied)), "its split's read never said so"
-    assert packs.ready == {"es"} and readied == [True]
+    assert packs.ready == {"es"} and readied == ["es"]
     packs.asked("es", "remove")
     assert packs.ready == set()
 

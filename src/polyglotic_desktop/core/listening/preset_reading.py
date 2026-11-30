@@ -57,10 +57,10 @@ VIDEO_MODE = tunable(
 )
 VIDEO_LINES = tunable(
     "presets.video.lines_shown",
-    2,
+    1,
     "lines",
     (1, 3),
-    source="752 Video's adjustable subtitle window",
+    source="1153 Video starts with one unobstructed reading row",
     applies=Applies.LIVE,
 )
 VIDEO_LINE_CHOICES = (1, 2, 3)

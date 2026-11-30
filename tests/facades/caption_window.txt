@@ -12,6 +12,7 @@ CORRECTION	polyglotic_desktop.ui_next.caption_window	CORRECTION
 COVER_FADE_SEC	polyglotic_desktop.ui_next.caption_window	COVER_FADE_SEC
 Canvas	polyglotic_desktop.ui_next.caption_window	Canvas
 CaptionWindow	polyglotic_desktop.ui_next.caption_window	CaptionWindow
+DESTINATIONS	polyglotic_desktop.ui_next.caption_window	DESTINATIONS
 FIRST_LOCKED_SEC	polyglotic_desktop.ui_next.caption_window	FIRST_LOCKED_SEC
 FOLLOW_SAID_ALPHA	polyglotic_desktop.ui_next.caption_window	FOLLOW_SAID_ALPHA
 FOLLOW_SAID_SCALE	polyglotic_desktop.ui_next.caption_window	FOLLOW_SAID_SCALE
@@ -19,6 +20,7 @@ GLYPH_PX	polyglotic_desktop.ui_next.caption_window	GLYPH_PX
 HINTED_LINES	polyglotic_desktop.ui_next.caption_window	HINTED_LINES
 HOME_CARDS_MOST	polyglotic_desktop.ui_next.caption_window	HOME_CARDS_MOST
 LOCKED_SEC	polyglotic_desktop.ui_next.caption_window	LOCKED_SEC
+LivePill	polyglotic_desktop.ui_next.caption_window	LivePill
 MARK_LENGTH	polyglotic_desktop.ui_next.caption_window	MARK_LENGTH
 MARK_RADIUS	polyglotic_desktop.ui_next.caption_window	MARK_RADIUS
 MARK_THICK	polyglotic_desktop.ui_next.caption_window	MARK_THICK
@@ -28,6 +30,7 @@ Notice	polyglotic_desktop.ui_next.views.caption_window	Notice
 PACE_INK_CLEARANCE_PX	polyglotic_desktop.ui_next.caption_window	PACE_INK_CLEARANCE_PX
 PAD	polyglotic_desktop.ui_next.caption_surface	PAD
 PAINT_ERROR_LOG_INTERVAL_SEC	polyglotic_desktop.ui_next.views.card_window_defaults	PAINT_ERROR_LOG_INTERVAL_SEC
+PANEL_RADIUS	polyglotic_desktop.ui_next.caption_window	PANEL_RADIUS
 POINT_POLL_MS	polyglotic_desktop.ui_next.caption_window	POINT_POLL_MS
 POINT_REST	polyglotic_desktop.ui_next.caption_window	POINT_REST
 QUIET_HOVERED	polyglotic_desktop.ui_next.caption_window	QUIET_HOVERED
@@ -67,6 +70,7 @@ notice_text	polyglotic_desktop.ui_next.caption_window	notice_text
 one_layout	polyglotic_desktop.ui_next.caption_window	one_layout
 paint_loading	polyglotic_desktop.ui_next.caption_window	paint_loading
 panel_picture	polyglotic_desktop.ui_next.caption_window	panel_picture
+pill_style	polyglotic_desktop.ui_next.caption_window	pill_style
 preset_name	polyglotic_desktop.ui_next.caption_window	preset_name
 reading_hint	polyglotic_desktop.ui_next.caption_window	reading_hint
 reduced_motion	polyglotic_desktop.ui_next.caption_window	reduced_motion

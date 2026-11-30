@@ -77,7 +77,7 @@ def _shown[Widget: QWidget](
 
 def consent(name: str, mode: str) -> Callable[[Lab], QWidget]:
     def run(lab: Lab) -> QWidget:
-        dialog = ConsentDialog()
+        dialog = ConsentDialog(history_enabled=True)
         dialog.usage.setChecked(True)  # one ticked, two not
         dialog.resize(*SIZE)
         return _shown(lab, dialog, name, mode)
@@ -87,7 +87,7 @@ def consent(name: str, mode: str) -> Callable[[Lab], QWidget]:
 
 def tester(lab: Lab) -> QWidget:
     """A tester's: usage statistics and crash reports on, and staying on."""
-    dialog = ConsentDialog(tester=True)
+    dialog = ConsentDialog(tester=True, history_enabled=True)
     dialog.resize(*SIZE)
     return _shown(lab, dialog, "margin", "dark")
 

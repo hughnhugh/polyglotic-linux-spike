@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
 from polyglotic_desktop.core.listening.captions import Language
+from polyglotic_desktop.core.listening.display import JapaneseReading
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.ui.recorded_captions import APP, MIC, clause, finished
 from polyglotic_desktop.ui_next.caption_layout import (
@@ -89,7 +90,11 @@ def test_your_speech_is_on_the_right_by_default_and_the_rest_as_before(
     assert (lab.own_right, lab.own_tint, lab.own_bar) == (True, False, False)
     assert lab.own_label is OwnLabel.AS_NOW and lab.to_stored() == {}
     grouped = CaptionStyle(flow=FlowOptions())
-    assert caption_style(CaptionLook()) == replace(grouped, own_right=True)
+    # a look's Japanese default is Both (polyglotic-hq 1010); the layout's own
+    # default stays Kana
+    assert caption_style(CaptionLook()) == replace(
+        grouped, own_right=True, japanese_reading=JapaneseReading.BOTH
+    )
     off = replace(lab, own_right=False)
     assert off.to_stored() == {"own_right": False}
     assert CaptionLab.from_stored(off.to_stored()) == off  # a choice is kept

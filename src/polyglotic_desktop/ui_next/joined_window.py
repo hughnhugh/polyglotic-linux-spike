@@ -70,6 +70,7 @@ from polyglotic_desktop.ui_next.caption_window import (
     BAND_OUT_MS,
     GLYPH_PX,
     MIN_PANEL,
+    PANEL_RADIUS,
     STILL_OVER_MS,
     BarInk,
     CaptionWindow,
@@ -89,6 +90,14 @@ from polyglotic_desktop.ui_next.caption_window import (
     work_areas,
 )
 from polyglotic_desktop.ui_next.glyphs import Glyph, icon
+from polyglotic_desktop.ui_next.line_actions import LineActionKey
+from polyglotic_desktop.ui_next.panel import (
+    PANEL_WIDTH_PX,
+    SavedPanelLine,
+    SidePanel,
+    TranscriptPanelLine,
+    panel_geometry,
+)
 from polyglotic_desktop.ui_next.resize_handle import CURSORS, GRIP, PanelResizeCursor
 from polyglotic_desktop.ui_next.settings_popover import (
     WINDOW_ROWS,
@@ -98,7 +107,9 @@ from polyglotic_desktop.ui_next.settings_popover import (
 from polyglotic_desktop.ui_next.strip_tips import StripTips
 from polyglotic_desktop.ui_next.views import placement
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, JoinedChoices
+from polyglotic_desktop.ui_next.views.captions import Line
 from polyglotic_desktop.ui_next.views.placement import Edge, Preset, Rect, Size
+from polyglotic_desktop.ui_next.window_backdrop import Frost
 
 CONTROLS = ("lock", "settings", "minimise") if CAPTION_TASKBAR else ("lock", "settings")
 """The window's controls at the right of the band, left to right."""
@@ -141,11 +152,20 @@ class JoinedWindow(CaptionTopLevel):
         # app is never active while the learner is in another (polyglotic-hq 429)
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
         self.setObjectName("joined_window")
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setFont(style.ui_font())  # its own words, painted or not
         self.setWindowTitle(_tr("Captions"))
         self.setMouseTracking(True)
         self.choices = choices
         self.columns: list[CaptionWindow] = []
+        self.frost = Frost(
+            self, lambda: (self.look.frosted, self.look.background), PANEL_RADIUS
+        )
+        """Frosted's material under its columns' panel (1105): their look."""
+        self.side_panel: SidePanel | None = None
+        self._panel_caption_geometry: QRect | None = None
+        self._panel_side = "right"
+        self._panel_actions: dict[int, tuple[CaptionWindow, int]] = {}
         self.locked = False
         self.band_shown = False
         self.keys = keys
@@ -191,6 +211,10 @@ class JoinedWindow(CaptionTopLevel):
             leaving = [w for w in self.columns if w not in windows]
             self.columns = list(windows)
             for window in leaving:
+                window.controls["saved_sentences"].triggered.disconnect()
+                window.controls["saved_sentences"].triggered.connect(
+                    window.toggle_side_panel
+                )
                 if window.host is self:
                     window.set_host(None)
             for window in windows:
@@ -203,6 +227,14 @@ class JoinedWindow(CaptionTopLevel):
             for window in windows:
                 window.show()
                 window.host_changed()  # its neighbours, its strip's room
+            if windows:
+                first = windows[0]
+                first.controls["saved_sentences"].triggered.disconnect()
+                first.controls["saved_sentences"].triggered.connect(
+                    self.toggle_side_panel
+                )
+            if self.side_panel is not None:
+                self._refresh_side_panel()
 
     def remove(self, window: CaptionWindow) -> None:
         """A column whose window is closing goes, as it is: no window of its
@@ -215,14 +247,141 @@ class JoinedWindow(CaptionTopLevel):
         """Each column its share of the width - equal, or as the learner
         dragged the dividers - the full height; the controls and the notice
         line over them."""
+        if self._panel_caption_geometry is None:
+            for (x, width), column in zip(
+                placement.columns(self.width(), len(self.columns), self._shares()),
+                self.columns,
+                strict=True,
+            ):
+                column.setGeometry(x, 0, width, self.height())
+            self._place_bar()
+            self.place_notice()
+            return
+        offset = PANEL_WIDTH_PX.value if self._panel_side == "left" else 0
+        surface_width = self._panel_caption_geometry.width()
         for (x, width), column in zip(
-            placement.columns(self.width(), len(self.columns), self._shares()),
+            placement.columns(surface_width, len(self.columns), self._shares()),
             self.columns,
             strict=True,
         ):
-            column.setGeometry(x, 0, width, self.height())
+            column.setGeometry(x + offset, 0, width, self.height())
         self._place_bar()
         self.place_notice()
+        self._attach_side_panel()
+
+    def _build_side_panel(self) -> None:
+        if self.side_panel is not None:
+            return
+        self.side_panel = SidePanel(self, self._side_panel_action)
+        self.side_panel.open_saved_wanted.connect(
+            lambda: (
+                self.columns[0].saved_sentences_wanted.emit() if self.columns else None
+            )
+        )
+        self.side_panel.pop_out_wanted.connect(self._pop_out_side_panel)
+        self._refresh_side_panel()
+
+    def _source_label(self, column: CaptionWindow, line: Line) -> tuple[str, str]:
+        if line.by_you:
+            label = column.labels.you
+        else:
+            label = column.labels.sources.get(line.source, column.label)
+        return label.name, label.color
+
+    def _refresh_side_panel(self) -> None:
+        panel = self.side_panel
+        if panel is None:
+            return
+        sources: dict[str, str] = {}
+        lines: dict[tuple[object, int], tuple[Line, CaptionWindow]] = {}
+        for column in self.columns:
+            for line in column.view.lines:
+                name, color = self._source_label(column, line)
+                sources[name] = color
+                lines.setdefault((line.source, line.key), (line, column))
+        ordered = sorted(lines.values(), key=lambda pair: pair[0].started_at)
+        self._panel_actions = {
+            ordinal: (column, line.key)
+            for ordinal, (line, column) in enumerate(ordered)
+        }
+        panel.set_sources(tuple(sources.items()))
+        panel.set_transcript(
+            [
+                TranscriptPanelLine(
+                    line.key,
+                    column._panel_text(line),
+                    *self._source_label(column, line),
+                )
+                for line, column in ordered
+            ]
+        )
+        panel.set_saved(
+            [
+                SavedPanelLine(
+                    ordinal,
+                    column._panel_text(line),
+                    *self._source_label(column, line),
+                )
+                for ordinal, (line, column) in enumerate(ordered)
+                if line.key in column._saved_occurrences
+            ]
+        )
+        saved_count = sum(
+            1 for line, column in ordered if line.key in column._saved_occurrences
+        )
+        if self.columns:
+            self.columns[0].controls["saved_sentences"].setText(
+                QApplication.translate(
+                    "CaptionWindow", "%n saved sentence(s)", None, saved_count
+                )
+            )
+
+    def _side_panel_action(self, action: LineActionKey, key: int) -> None:
+        found = self._panel_actions.get(key)
+        if found is not None:
+            column, line_key = found
+            column._side_panel_action(action, line_key)
+
+    def _attach_side_panel(self) -> None:
+        if self.side_panel is None or self._panel_caption_geometry is None:
+            return
+        width = self.side_panel.width()
+        caption = self._panel_caption_geometry
+        x = 0 if self._panel_side == "left" else caption.width()
+        self.side_panel.setGeometry(x, 0, width, caption.height())
+
+    def toggle_side_panel(self) -> None:
+        # Keep the window-level destination notification used by the shell;
+        # the attached panel is the immediate in-window presentation.
+        if self.columns:
+            self.columns[0].saved_sentences_wanted.emit()
+        self._build_side_panel()
+        panel = self.side_panel
+        if panel is None:
+            return
+        self._refresh_side_panel()
+        if panel.isVisible() and panel.tabs.currentIndex() == 0:
+            panel.hide()
+            if self._panel_caption_geometry is not None:
+                self.setGeometry(self._panel_caption_geometry)
+            self._panel_caption_geometry = None
+            self.lay_out()
+            return
+        if self._panel_caption_geometry is None:
+            caption = QRect(self.frameGeometry())
+            self._panel_caption_geometry = caption
+            screen = self.screen()
+            available = screen.availableGeometry() if screen is not None else caption
+            grown, _panel, self._panel_side = panel_geometry(caption, available)
+            self.setGeometry(grown)
+        self.lay_out()
+        panel.toggle_saved()
+
+    def _pop_out_side_panel(self) -> None:
+        if self.side_panel is not None and self.side_panel.isVisible():
+            self.toggle_side_panel()
+        if self.columns:
+            self.columns[0].transcript_wanted.emit()
 
     def controls_width(self, column: CaptionWindow) -> int:
         """The room its controls take on `column`'s strip: on the last

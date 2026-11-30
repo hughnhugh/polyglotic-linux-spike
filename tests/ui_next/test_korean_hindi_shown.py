@@ -83,9 +83,9 @@ def test_hindi_over_a_translation_into_hindi(qapp: QApplication) -> None:
 
 
 def test_off_by_default_each_its_own_switch(qapp: QApplication) -> None:
-    # Korean and Hindi start off; Japanese Kana is an independent default.
+    # Korean and Hindi start off; Japanese kana and romaji are independent.
     assert not CaptionLook().reading_lines
-    assert CaptionLook().japanese_reading is JapaneseReading.KANA
+    assert CaptionLook().japanese_reading is JapaneseReading.BOTH
     view = LookView(CaptionLook())
     panel = ReadingLinesPanel(view, notes=True)
     MADE.append(panel)

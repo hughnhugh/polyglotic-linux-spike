@@ -107,9 +107,7 @@ def preset_tip(key: str) -> str:
             "Mint and green on dark green: easy on the eyes for long sessions, "
             "but the two rows are harder to tell apart with green colour blindness."
         ),
-        "paper": _tr(
-            "Dark text on cream: for bright rooms, light apps, documents and calls."
-        ),
+        "paper": _tr("Dark text on cream: for bright rooms, light apps and documents."),
         "quiet": _tr(
             "Soft grey and amber on a faint panel: when the video matters more. "
             "Faint over bright scenes."
@@ -132,7 +130,7 @@ def look_tip(key: str) -> str:
         ),
         "paper": _tr(
             "Dark ink on cream, a little crisper, readings in grey, Chinese in "
-            "a textbook's handwriting: for bright rooms, light apps and calls."
+            "a textbook's handwriting: for bright rooms, light apps and documents."
         ),
         "broadcast": _tr(
             "White and yellow on solid black, as on TV: crisp and Bold, readings "

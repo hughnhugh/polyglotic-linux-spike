@@ -2,7 +2,7 @@
 2026-11-17: "a script assistance similar level to english phonology / zhu
 yin / pinyin"): its own switch in Settings > Look's Readings, drawn over
 what was said in Cantonese and over a translation into Cantonese, from the
-Cantonese pack, once Cantonese is learned - with pinyin's size, words and
+Cantonese pack once it's here, learned or not (1010) - with pinyin's size, words and
 colour. Offscreen, made-up captions and a made-up pack."""
 
 from collections.abc import Iterator
@@ -117,13 +117,15 @@ def test_jyutping_over_a_translation_into_cantonese(learner: LearningTools) -> N
     assert readings(shown, RowKind.TRANSLATION)[:3] == ["keoi⁵", "dei⁶", "hai⁶"]
 
 
-def test_no_line_until_cantonese_is_learned(looker: LearningTools) -> None:
-    """As pinyin needs Chinese learned: Cantonese's pack alone (a lookup
-    only) reads nothing, and keeps no room for a line."""
-    assert reading_lines.reader(looker, "yue") is None
+def test_the_pack_alone_reads_cantonese_not_learned(looker: LearningTools) -> None:
+    """Cantonese not learned, its pack here (a lookup only): its line
+    still has its Jyutping (polyglotic-hq 1010: a line detected as
+    Cantonese mid-stream showed none). Until then the pack alone read
+    nothing."""
+    assert reading_lines.reader(looker, "yue") is not None
     shown = window(looker, JYUTPING)
     said_in_cantonese(shown)
-    assert readings(shown, RowKind.ORIGINAL) == []
+    assert readings(shown, RowKind.ORIGINAL)[:2] == ["keoi⁵", "dei⁶"]
 
 
 def test_each_language_has_its_own_switch_and_the_rest_are_shared(
@@ -132,9 +134,9 @@ def test_each_language_has_its_own_switch_and_the_rest_are_shared(
     view = LookView(CaptionLook())
     panel = ReadingLinesPanel(view, notes=True)
     MADE.append(panel)
-    # Japanese Kana is on by default, so the shared reading controls already
-    # apply before another script is chosen.
-    assert panel.japanese.value() is JapaneseReading.KANA
+    # Japanese is on by default (Both, polyglotic-hq 1010), so the shared
+    # reading controls already apply before another script is chosen.
+    assert panel.japanese.value() is JapaneseReading.BOTH
     assert panel.reading_size.isEnabled() and panel.reading_colour.isEnabled()
     panel.cantonese.click()
     assert view.value.reading_lines == ("yue",)

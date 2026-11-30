@@ -9,18 +9,24 @@ dictionary (today's `LearningTools`, which `main` hands over)."""
 import time
 from collections.abc import Iterator
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication, QWidget
 from tests.lexicon.sample import english_sample
+from tests.lexicon.test_basic import SPANISH, FakeSplit
+from tests.packs_storage import PUBLIC
 from tests.ui.fakes import MemorySettingsStore, chinese_tools, tools_for
 from tests.ui_next.made_up import at_one_moment, finished_updates
 from tests.ui_next.test_lookup_view import learner
 
+from polyglotic_desktop import main
+from polyglotic_desktop.core.lexicon.basic import BasicDictionary
 from polyglotic_desktop.core.lexicon.english import EnglishDictionary
 from polyglotic_desktop.core.lexicon.entries import ENGLISH_FREQUENCY, DictionarySense
+from polyglotic_desktop.core.lexicon.packs import FROM_SOURCE
 from polyglotic_desktop.core.listening.display import WordLinks
 from polyglotic_desktop.core.listening.sources import SourceId, SourceLabel
 from polyglotic_desktop.core.shared import WordStatus
@@ -56,10 +62,12 @@ from polyglotic_desktop.ui_next.lookup_card import (
     _font,
     _meanings,
     _Painted,
+    _sense_text,
+    dialect_name,
     dictionary_out,
 )
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, Notice
-from polyglotic_desktop.ui_next.views.lookup import LookupContext
+from polyglotic_desktop.ui_next.views.lookup import LookupContext, Shows, WordAt
 from polyglotic_desktop.ui_next.views.placement import Rect
 
 AREA = Rect(0, 0, 1920, 1040)
@@ -81,6 +89,35 @@ def test_machine_label_is_quieter_and_smaller_than_its_meaning(
     assert label.format.foreground().color() == QColor(FAINT)
     assert label.start == len("1. 学习 ")
     assert label.length == len("· Machine-made")
+
+
+def test_lookup_card_shows_short_dialect_label_on_dialect_senses(
+    qapp: QApplication,
+) -> None:
+    from polyglotic_desktop.ports.word_classes import WordClass
+
+    assert dialect_name("arz") == "Egyptian"
+    assert dialect_name("ajp") == "Levantine"
+    assert dialect_name("apc") == "Levantine"
+    assert dialect_name("afb") == "Gulf"
+    assert dialect_name("acw") == "Hijazi"
+    assert dialect_name("ary") == "Moroccan"
+    assert dialect_name("aeb") == "Tunisian"
+    assert dialect_name("") == ""
+
+    assert _sense_text(DictionarySense("not", None, "arz")) == "Egyptian · not"
+    assert (
+        _sense_text(DictionarySense("cat", (WordClass.NOUN,), "ary"))
+        == "Moroccan · Noun · cat"
+    )
+    painted = _Painted(320)
+    LookupCard._definitions(
+        painted,
+        (DictionarySense("I want", (WordClass.VERB,), "ajp"),),
+        _font(13),
+        numbered=True,
+    )
+    assert painted.blocks[0].layout.text() == "1. Levantine · Verb · I want"
 
 
 class Keys:
@@ -546,6 +583,75 @@ def test_an_english_word_with_no_phonetic_shows_no_lone_dash(
     drawn += [(r.text, r.color) for r in painted.runs]
     assert ("-", QColor(ACCENT)) not in drawn
     assert any(text.startswith("1. ") for text, _ in drawn)  # its meaning still
+
+
+def test_a_pack_becoming_ready_refreshes_the_open_card_once_in_place(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    tools = learner()
+    shown = LookupCard(tools)
+    opened: list[bool] = []
+    shown.opened.connect(lambda: opened.append(True))
+    shown.pin(
+        WordAt(
+            "casa",
+            LookupContext("Mi casa."),
+            (3, 7),
+            Rect(500, 800, 40, 30),
+            Rect(300, 798, 800, 34),
+            AREA,
+            (1, 0, 3, 7),
+            language="es",
+        )
+    )
+    qapp.processEvents()
+    assert shown.model.card().shows is Shows.NO_DICTIONARY
+    side, row_edge = shown.above, shown.geometry().bottom()
+
+    packs = main.PackDelivery(
+        tmp_path / "packs",
+        tools.basic,
+        "en",
+        main.pack_reader(FROM_SOURCE),
+        "http://127.0.0.1:9/",
+        (PUBLIC,),
+    )
+    main._wire_pack_lookup(packs, shown)
+    renders = 0
+    render = shown._render
+
+    def counted_render() -> None:
+        nonlocal renders
+        renders += 1
+        render()
+
+    monkeypatch.setattr(shown, "_render", counted_render)
+    packs.readied.emit("de")
+    assert renders == 0
+    tools.basic["es"] = BasicDictionary(SPANISH, FakeSplit(), "es")
+    packs.readied.emit("es")
+    qapp.processEvents()
+
+    assert renders == 1
+    assert shown.model.card().shows is Shows.ENTRY
+    assert shown.above is side and shown.geometry().bottom() == row_edge
+    assert opened == [True]  # the refresh isn't another reported lookup
+    packs.close()
+    shown.close()
+
+
+def test_a_ready_pack_with_no_lookup_card_does_nothing(tmp_path: Path) -> None:
+    packs = main.PackDelivery(
+        tmp_path / "packs",
+        {},
+        "en",
+        main.pack_reader(FROM_SOURCE),
+        "http://127.0.0.1:9/",
+        (PUBLIC,),
+    )
+    main._wire_pack_lookup(packs, None)
+    packs.readied.emit("es")
+    packs.close()
 
 
 def test_its_own_words_are_in_the_interfaces_fonts_and_meanings_chinese_first(

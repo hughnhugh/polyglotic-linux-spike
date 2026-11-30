@@ -56,10 +56,12 @@ class Exchange:
             crashes=False,
             exposures=True,
         )
-        self.chosen: list[tuple[bool, bool, bool]] = []
+        self.chosen: list[tuple[bool, bool, bool, bool]] = []
 
-    def choose_consent(self, usage: bool, crashes: bool, exposures: bool) -> None:
-        self.chosen.append((usage, crashes, exposures))
+    def choose_consent(
+        self, usage: bool, crashes: bool, exposures: bool, word_gaps: bool
+    ) -> None:
+        self.chosen.append((usage, crashes, exposures, word_gaps))
 
 
 def test_an_alpha_cohort_known_at_sign_in_makes_a_tester_at_once() -> None:
@@ -74,7 +76,7 @@ def test_an_alpha_cohort_known_at_sign_in_makes_a_tester_at_once() -> None:
     assert settings.value.cohort == "alpha"
     assert store.load()["cohort"] == "alpha"  # for the next start
     assert reporting == [True]
-    assert exchange.chosen == [(True, True, True)]  # word counts as chosen
+    assert exchange.chosen == [(True, True, True, False)]  # choices stay as chosen
 
 
 def test_another_cohort_known_at_sign_in_keeps_the_feedback_form() -> None:

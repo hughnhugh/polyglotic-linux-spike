@@ -43,6 +43,7 @@ class ConsentChoice:
     crashes: bool
     exposures: bool
     agreement: Agreement | None = None
+    word_gaps: bool = False
 
 
 class ConsentStore(Protocol):

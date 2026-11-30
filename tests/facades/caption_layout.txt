@@ -31,6 +31,7 @@ drawn_ink	polyglotic_desktop.ui_next.caption_layout	drawn_ink
 drawn_whole	polyglotic_desktop.ui_next.caption_layout	drawn_whole
 graphemes	polyglotic_desktop.ui_next.caption_layout	graphemes
 grey	polyglotic_desktop.ui_next.caption_layout	grey
+language_text_size	polyglotic_desktop.ui_next.caption_layout	language_text_size
 link_ink	polyglotic_desktop.ui_next.caption_layout	link_ink
 move_wrapped_lines	polyglotic_desktop.ui_next.caption_layout	move_wrapped_lines
 moving_layout	polyglotic_desktop.ui_next.caption_layout	moving_layout

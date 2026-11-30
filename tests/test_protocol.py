@@ -74,11 +74,13 @@ CHECKED = {
     "http/feedback.request.work_with_us",
     "http/problem_report.request",
     "learning",
+    "learning.lookup_empty",
     "learning_sync",
     "learning_delete",
     "exposures",
     "consent",
     "consent.agreement",
+    "consent.word_gaps",
     "usage",
     # from the server
     "welcome",
@@ -491,6 +493,41 @@ def test_consent_with_the_agreement_accepted() -> None:
         ),
     )
     assert protocol.dump(consent) == expected
+
+
+def test_word_gap_consent() -> None:
+    expected = example("consent.word_gaps")
+    assert protocol.dump(protocol.Consent(**expected)) == expected
+
+
+def test_empty_lookup() -> None:
+    expected = example("learning.lookup_empty")
+    event = protocol.LearningEvent(kind="lookup_empty", language="en", word="example")
+    assert protocol.dump(protocol.Learning(events=(event,))) == expected
+
+
+def test_learning_event_keeps_kind_specific_fields_strict() -> None:
+    with pytest.raises(ValueError, match="entry_id"):
+        protocol.LearningEvent(
+            id="00000000-0000-4000-8000-000000000001",
+            kind="saved",
+            at="2026-11-28T10:40:00.000Z",
+        )
+    with pytest.raises(ValueError, match="only language and word"):
+        protocol.LearningEvent(
+            kind="lookup_empty", language="en", word="example", entry_id="ecdict:x"
+        )
+
+
+def test_old_learning_events_still_need_a_batch() -> None:
+    event = protocol.LearningEvent(
+        id="00000000-0000-4000-8000-000000000001",
+        kind="saved",
+        entry_id="ecdict:x",
+        at="2026-11-28T10:40:00.000Z",
+    )
+    with pytest.raises(ValueError, match="batch"):
+        protocol.Learning(events=(event,))
 
 
 def test_usage() -> None:

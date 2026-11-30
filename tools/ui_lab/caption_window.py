@@ -58,6 +58,7 @@ from polyglotic_desktop.ui_next.caption_window import (
     notice_text,
 )
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
+from polyglotic_desktop.ui_next.end_session import EndSessionCard
 from polyglotic_desktop.ui_next.toast import current_toast
 from polyglotic_desktop.ui_next.views.app_choices import AppChoice, AppState
 from polyglotic_desktop.ui_next.views.caption_window import (
@@ -549,6 +550,7 @@ def locked_later(lab: Lab) -> QWidget:
 
 def scrolled_back(lab: Lab) -> QWidget:
     shown = window(lab)
+    shown.set_live_keys("Space")
     shown.canvas.scroll_by(300)
     shown._refresh()
     new_captions(lab, [shown])
@@ -598,6 +600,14 @@ def notice(lab: Lab) -> QWidget:
     shown = window(lab)
     shown.set_connection(Notice.RECONNECTING, 4.0)
     shown._tick()
+    hovered(lab, shown)
+    return shown
+
+
+def notice_kept(lab: Lab) -> QWidget:
+    """The first locally kept session's two-answer, non-modal notice."""
+    shown = window(lab)
+    shown.show_kept_notice()
     hovered(lab, shown)
     return shown
 
@@ -1197,10 +1207,76 @@ def three_windows(lab: Lab) -> QWidget:
     return _Screen(shown)
 
 
+def bar(lab: Lab) -> CaptionWindow:
+    """The one Saved button in the caption bar, including its count."""
+    shown = window(lab, captions=8)
+    hovered(lab, shown)
+    shown.controls["saved_sentences"].setText("2 saved sentences")
+    return shown
+
+
+def _side_panel(lab: Lab, *, tab: int = 0, empty: bool = False) -> CaptionWindow:
+    shown = window(lab, captions=12)
+    shown._build_side_panel()
+    assert shown.side_panel is not None
+    if empty:
+        shown.side_panel.set_saved([], "S")
+    else:
+        shown.side_panel.set_saved(
+            ["A made-up saved sentence.", "Another made-up saved sentence."]
+        )
+    shown.toggle_side_panel()
+    shown.side_panel.tabs.setCurrentIndex(tab)
+    lab.pump()
+    return shown
+
+
+def side_saved(lab: Lab) -> CaptionWindow:
+    return _side_panel(lab)
+
+
+def side_saved_empty(lab: Lab) -> CaptionWindow:
+    return _side_panel(lab, empty=True)
+
+
+def side_transcript_live(lab: Lab) -> CaptionWindow:
+    return _side_panel(lab, tab=1)
+
+
+def panel_transcript_scrolled_back(lab: Lab) -> CaptionWindow:
+    shown = _side_panel(lab, tab=1)
+    assert shown.side_panel is not None
+    shown.side_panel.transcript.scrollToTop()
+    return shown
+
+
+def end_kept(lab: Lab) -> QWidget:
+    shown = window(lab)
+    card = EndSessionCard(shown, 12, kept=True, delete=lambda: None)
+    card.show()
+    card.raise_()
+    lab.pump()
+    return shown
+
+
+def end_not_kept(lab: Lab) -> QWidget:
+    shown = window(lab)
+    card = EndSessionCard(shown, 12, kept=True, delete=lambda: None)
+    card.dont_keep()
+    card.show()
+    card.raise_()
+    lab.pump()
+    return shown
+
+
 STATES = [
     State(f"ui_next.w1_{name}", run, gated=True, scene=scene)
     for name, run, scene in (
         ("idle", idle, True),
+        ("bar", bar, True),
+        ("side_saved", side_saved, True),
+        ("side_saved_empty", side_saved_empty, True),
+        ("side_transcript_live", side_transcript_live, True),
         ("arriving", arriving, True),
         ("hovered", hovered_state, True),
         ("caption_hovered", caption_hovered, True),
@@ -1225,10 +1301,13 @@ STATES = [
         ("scrollbar", scrollbar, True),
         ("paused", paused, True),
         ("notice", notice, True),
+        ("notice_kept", notice_kept, True),
         ("notices", notices, True),
         ("maintenance_soon", maintenance_soon, True),
         ("maintenance_during", maintenance_during, True),
         ("empty", empty, True),
+        ("end_kept", end_kept, True),
+        ("end_not_kept", end_not_kept, True),
         ("everything_empty", everything_empty, True),
         ("new", new_window, True),
         ("my_speech", my_speech, True),
@@ -1268,3 +1347,12 @@ STATES = [
     for video in (False, True)
     for percent in (100, 200)
 ]
+
+STATES.append(
+    State(
+        "ui_next.transcript_scrolled_back",
+        panel_transcript_scrolled_back,
+        gated=True,
+        scene=True,
+    )
+)

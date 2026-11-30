@@ -155,6 +155,15 @@
         "rows": [],
         "sql": "CREATE TABLE lookups (\n            entry_id TEXT PRIMARY KEY,\n            pinned INTEGER NOT NULL,\n            hovered INTEGER NOT NULL,\n            last_at TEXT NOT NULL,\n            pinned_since_known INTEGER NOT NULL\n        ) WITHOUT ROWID"
       },
+      "saved_sentence_lines": {
+        "columns": [
+          "sentence_id",
+          "session_id",
+          "line_number"
+        ],
+        "rows": [],
+        "sql": "CREATE TABLE saved_sentence_lines (sentence_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, line_number INTEGER NOT NULL)"
+      },
       "saved_sentences": {
         "columns": [
           "id",
@@ -178,10 +187,12 @@
           "category_id",
           "source_sentence",
           "source_translation",
-          "saved_at"
+          "saved_at",
+          "note",
+          "note_edited_at"
         ],
         "rows": [],
-        "sql": "CREATE TABLE saved_words (\n            entry_id TEXT PRIMARY KEY,\n            headword TEXT NOT NULL,\n            traditional TEXT NOT NULL,\n            reading TEXT NOT NULL,\n            meaning TEXT NOT NULL,\n            category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,\n            source_sentence TEXT NOT NULL,\n            source_translation TEXT NOT NULL,\n            saved_at TEXT NOT NULL\n        ) WITHOUT ROWID"
+        "sql": "CREATE TABLE saved_words (\n            entry_id TEXT PRIMARY KEY,\n            headword TEXT NOT NULL,\n            traditional TEXT NOT NULL,\n            reading TEXT NOT NULL,\n            meaning TEXT NOT NULL,\n            category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,\n            source_sentence TEXT NOT NULL,\n            source_translation TEXT NOT NULL,\n            saved_at TEXT NOT NULL\n        , note TEXT NOT NULL DEFAULT '', note_edited_at TEXT) WITHOUT ROWID"
       },
       "set_words": {
         "columns": [
@@ -216,7 +227,7 @@
         "sql": "CREATE TABLE statuses (\n            entry_id TEXT PRIMARY KEY,\n            status TEXT NOT NULL,\n            source TEXT NOT NULL,\n            at TEXT NOT NULL\n        ) WITHOUT ROWID"
       }
     },
-    "user_version": 11
+    "user_version": 13
   },
   "level_copy": {
     "midpoint": 2.5,

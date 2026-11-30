@@ -150,3 +150,50 @@ def test_a_pending_draft_needs_review_and_the_exact_frozen_sense(
     ambiguous = replace(moved, meanings=("to promise", "to promise"))
     records, _, count = apply_reviews([ambiguous], tmp_path, "cedict", "zh", "en")
     assert records == [ambiguous] and count == 0
+
+
+def test_optional_sense_dialects_round_trip_and_stay_optional(tmp_path: Path) -> None:
+    path = tmp_path / "dialects.sqlite"
+    msa = EntryRecord(
+        "wiktar:1",
+        "مش",
+        "",
+        "mašš",
+        ("(verb) to suck marrow",),
+        sense_classes=((VERB,),),
+        sense_prefixes=(7,),
+    )
+    egy = EntryRecord(
+        "wiktar:2",
+        "مش",
+        "",
+        "miš",
+        ("(particle) not",),
+        sense_classes=((WordClass.PARTICLE,),),
+        sense_prefixes=(11,),
+        sense_dialects=("arz",),
+    )
+    write_dictionary(path, {}, [msa, egy], {"مش": [msa.entry_id, egy.entry_id]})
+    file = SqliteDictionary(path)
+    try:
+        records = file.records("مش")
+        assert [r.sense_dialects for r in records] == [(), ("arz",)]
+        senses = [s for r in records for s in entry_from_record(r).senses]
+        assert [(s.gloss, s.dialect) for s in senses] == [
+            ("to suck marrow", ""),
+            ("not", "arz"),
+        ]
+    finally:
+        file.close()
+
+    with sqlite3.connect(path) as db:
+        db.execute("DROP TABLE sense_dialects")
+    file = SqliteDictionary(path)
+    try:
+        assert [r.sense_dialects for r in file.records("مش")] == [(), ()]
+    finally:
+        file.close()
+
+    bad = replace(egy, sense_dialects=("arz", "ajp"))
+    with pytest.raises(ValueError, match="dialects must follow"):
+        write_dictionary(tmp_path / "bad_dialects.sqlite", {}, [bad], {})

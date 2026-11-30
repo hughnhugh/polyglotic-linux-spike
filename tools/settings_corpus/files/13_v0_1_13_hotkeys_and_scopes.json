@@ -1,4 +1,6 @@
 {
+  "audio_clip_mode": "recent",
+  "audio_clip_notice_seen": true,
   "built_ins": 7,
   "caption_mode_chosen": "steady",
   "changed": [
@@ -31,6 +33,7 @@
   "japanese_reading": "romaji",
   "last_respeak_key": "ctrl+alt+comma",
   "learning": "zh",
+  "marks_off": false,
   "opacity": 0.8,
   "preset": "everyday",
   "respeak_key": "media_play",

@@ -37,7 +37,10 @@ Two ways to deliver it:
   dictionary only while the learner learns its language: at the daily
   check (2 minutes after the start, then daily), and when the language is
   added on Learning. It fetches them quietly, as a pack's update, and never
-  on a metered connection. They go in the packs' folder, and a newer one
+  on a metered connection. **Amended 2026-11-29 (Claude, project 1126):** if
+  that first fetch fails, it is retried after 2, 10 and 30 minutes; after a
+  success those retries stop, and after the last failure the daily check
+  remains the fallback. They go in the packs' folder, and a newer one
   replaces the older one, as a pack's rider does.
 - The app opens a built-in dictionary's recorded words from the packs'
   folder or from the installer's dictionaries folder. So shipping them in

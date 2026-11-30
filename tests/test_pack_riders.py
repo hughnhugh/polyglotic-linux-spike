@@ -55,6 +55,7 @@ def recorded(folder: Path, dictionary: str = "wiktru") -> Path:
             "voice_language": "ru-RU",
             "voice": "Kokoro-82M v1.0, rf_test (espeak-ng G2P)",
             "licence": "Apache-2.0; its voice's data CC BY 4.0 (its authors)",
+            "generated": "false",
         },
         OGG_HEAD,
         [("дом", b"OggS-the-word")],
@@ -169,6 +170,7 @@ def test_publishing_names_the_recordings_in_each_of_the_packs_entries(
             ("audio", publish_packs.RIDER_MIN_APP, f"wiktru-{VERSION}.audio")
         ]
         assert offer.min_app == publish_packs.MIN_APP  # the pack's own stays
+        assert not offer.riders[0].generated  # this fixture is a human recording
     (rider,) = listed(bucket).riders
     packed = bucket / "packs" / "files" / rider.download
     assert packed.stat().st_size == rider.gz_size and rider.format == "1"
@@ -260,6 +262,20 @@ def test_a_rider_the_list_gets_wrong_is_left_out_and_the_pack_stays(
     whole["packs"][0]["riders"] = "nonsense"
     offers, _ = read_pack_list(json.dumps(whole).encode())
     assert offers[0].riders == ()
+
+
+def test_legacy_audio_riders_are_generated_unless_explicitly_human(
+    bucket: Path,
+) -> None:
+    _, data = split_signed_list((bucket / LIST).read_bytes())
+    whole = json.loads(data)
+    rider = whole["packs"][0]["riders"][0]
+    rider.pop("generated")
+    offers, _ = read_pack_list(json.dumps(whole).encode())
+    assert offers[0].riders[0].generated
+    rider["generated"] = False
+    offers, _ = read_pack_list(json.dumps(whole).encode())
+    assert not offers[0].riders[0].generated
     del whole["packs"][0]["riders"]  # a list from before riders
     offers, _ = read_pack_list(json.dumps(whole).encode())
     assert offers[0].riders == ()

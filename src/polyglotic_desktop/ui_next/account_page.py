@@ -31,9 +31,11 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QPushButton
 
 from polyglotic_desktop.core.shared.open_beta import Account
 from polyglotic_desktop.core.shared.papers import (
+    CANCEL_SUBSCRIPTION,
     PLUS,
     PRIVACY_NOTICE,
     TESTER_AGREEMENT,
+    WITHDRAW_PURCHASE,
 )
 from polyglotic_desktop.ui_next.controls import (
     Card,
@@ -179,9 +181,30 @@ class AccountPage(Page):
             )
         )
         self.content.addWidget(papers)
+        self.purchase_rights = Card(_tr("Your purchase"))
+        self.purchase_rights.add(
+            right_row(
+                page_button(
+                    _tr("Cancel your subscription"),
+                    CANCEL_SUBSCRIPTION,
+                    "account.cancel_subscription",
+                ),
+                page_button(
+                    _tr("Withdraw from a purchase"),
+                    WITHDRAW_PURCHASE,
+                    "account.withdraw_purchase",
+                ),
+            )
+        )
+        self.purchase_rights.hide()
+        self.content.addWidget(self.purchase_rights)
         self.content.addStretch(1)
         self._email_sign_in = True
         self.set_signed_in(False)
+
+    def set_market(self, country: str) -> None:
+        """Show statutory purchase routes in markets where they apply."""
+        self.purchase_rights.setVisible(country.upper() in WITHDRAWAL_MARKETS)
 
     def _action(self, name: str, text: str) -> QAction:
         action = QAction(text, self)
@@ -277,3 +300,41 @@ class AccountPage(Page):
             ).format(id=account_id[:SHORT_ID])
         )
         self.account_id.setHidden(False)
+
+
+WITHDRAWAL_MARKETS = frozenset(
+    {
+        "AT",
+        "BE",
+        "BG",
+        "CH",
+        "CY",
+        "CZ",
+        "DE",
+        "DK",
+        "EE",
+        "ES",
+        "FI",
+        "FR",
+        "GB",
+        "GR",
+        "HR",
+        "HU",
+        "IE",
+        "IS",
+        "IT",
+        "LI",
+        "LT",
+        "LU",
+        "LV",
+        "MT",
+        "NL",
+        "NO",
+        "PL",
+        "PT",
+        "RO",
+        "SE",
+        "SI",
+        "SK",
+    }
+)

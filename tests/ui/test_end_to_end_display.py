@@ -150,6 +150,7 @@ def test_untimed_finished_speech_reaches_the_pace_label(
     wire_caption_windows(windows, desktop, lambda: None)
     windows.set_captioned([("Video Player", APP)])
     shown = windows.windows["Video Player"]
+    shown.set_show_pace(True)  # off until the learner turns it on (1010)
     listener = QtListener(desktop, None)
     connection = caption_connection(
         server.url,

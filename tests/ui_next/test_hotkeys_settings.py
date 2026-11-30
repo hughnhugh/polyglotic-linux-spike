@@ -6,19 +6,28 @@ customisation section").
 Nothing here presses a key on the PC: the key boxes get Qt's events, and
 the OS's hotkeys are a fake made with what the app would register."""
 
+import re
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from typing import ClassVar
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QAction, QGuiApplication, QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLineEdit, QPushButton
+from PySide6.QtWidgets import (
+    QApplication,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QTextEdit,
+    QWidget,
+)
 from tests.ui.fakes import FakeAppList, MemorySettingsStore
 from tests.ui_next.test_caption_window import window_of
 from tests.ui_next.test_lock_says_how_to_unlock import wired  # noqa: F401 - fixture
+from tests.ui_next.test_transcript_window import DISCORD, made_up
 
 from polyglotic_desktop.core.listening.captions import (
     CaptionKind,
@@ -38,16 +47,20 @@ from polyglotic_desktop.main import (
     AppHotkeys,
     LocalDictationKey,
     LocalHotkeys,
+    shortcut_text,
     type_in_app,
 )
 from polyglotic_desktop.ui.app import DesktopApp, key_sequence
 from polyglotic_desktop.ui.recorded_captions import APP
-from polyglotic_desktop.ui_next.caption_window import live_tip
+from polyglotic_desktop.ui_next import style
+from polyglotic_desktop.ui_next.caption_window import LivePill, live_tip, pill_style
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.hotkeys_card import HotkeysCard
+from polyglotic_desktop.ui_next.joined_window import JoinedWindow
 from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux, pc_or_mac
 from polyglotic_desktop.ui_next.settings_page import SECTIONS, SettingsPage
-from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
+from polyglotic_desktop.ui_next.transcript_window import TranscriptWindow
+from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, JoinedChoices
 from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
@@ -56,6 +69,7 @@ from polyglotic_desktop.ui_next.views.panels import (
     TimingView,
 )
 from polyglotic_desktop.ui_next.views.scroll import Anchor
+from polyglotic_desktop.ui_next.views.transcript import TranscriptChoices
 
 LINUX = sys.platform.startswith("linux")
 OWN = pc_mac_or_linux("ctrl+alt", "ctrl+win", "ctrl+alt+shift")
@@ -88,6 +102,43 @@ CTRL_ALT = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
 def card(qapp: QApplication) -> Iterator[HotkeysCard]:
     made = HotkeysCard()
     yield made
+    shiboken6.delete(made)
+
+
+def test_scope_controls_are_deferred_until_hotkeys_are_shown(
+    qapp: QApplication,
+) -> None:
+    """1120: hidden scope button groups do not tax Settings' first show."""
+    made = HotkeysCard()
+    assert all(line._scope is None for line in made.lines.values())
+
+    made.show()
+    qapp.processEvents()
+
+    assert all(line._scope is not None for line in made.lines.values())
+    shiboken6.delete(made)
+
+
+def test_first_show_uses_the_saved_scope_visibility_and_choice(
+    qapp: QApplication,
+) -> None:
+    """A prompt in a key box cannot override the model's scope visibility."""
+    made = HotkeysCard()
+    no_key = made.lines["copy"]
+    with_key = made.lines["live"]
+    made.show_keys(
+        {"copy": "", "live": "space"},
+        (),
+        scopes={"live": HotkeyScope.APP.value},
+    )
+    no_key.box.setText("Choose a key")
+
+    made.show()
+    qapp.processEvents()
+
+    assert not no_key.scope.isVisible()
+    assert with_key.scope.isVisible()
+    assert with_key.scope.buttons[0].isChecked()
     shiboken6.delete(made)
 
 
@@ -546,6 +597,13 @@ def test_local_hotkeys_fire_for_any_app_scoped_key_and_leave_edits_alone(
         assert fired == ["copy", "pause"]  # typing key left alone in QLineEdit
         QTest.keyClick(line, Qt.Key.Key_F9)
         assert fired == ["copy", "pause", "pause"]  # non-typing key still fires
+
+        for read_only in (QLineEdit(window), QPlainTextEdit(window), QTextEdit(window)):
+            read_only.setReadOnly(True)
+            read_only.show()
+            read_only.setFocus()
+            QTest.keyClick(read_only, Qt.Key.Key_A)
+        assert fired == ["copy", "pause", "pause", "copy", "copy", "copy"]
     finally:
         qapp.removeEventFilter(local)
         local.deleteLater()
@@ -632,9 +690,24 @@ def test_back_to_live_from_anywhere_and_its_tip_names_the_key(
     assert window.pill.toolTip() == live_tip("Space")
     desktop.set_hotkeys(hotkey_keys({"live": "f9"}))
     assert window.pill.toolTip() == "Back to the newest captions (F9)"
+    for number in range(15):
+        desktop.feed.apply(
+            CaptionUpdate(
+                CaptionId(f"live-key-{number}"),
+                APP,
+                CaptionKind.FINISHED,
+                (Clause(f"Caption {number}"),),
+            )
+        )
+    window.canvas.scroll_by(400)
+    window._refresh()
+    assert window.pill.text() == "Back to live"
+    assert window.pill.keycap.text() == "F9" and window.pill.keycap.isVisible()
     desktop.set_hotkeys(hotkey_keys({"live": ""}))
     assert window.pill.toolTip() == "Back to the newest captions"
-    window.view.scroll.anchor = Anchor(1, 0.0)  # scrolled back, reading
+    assert window.pill.text() == "Back to live"
+    assert window.pill.keycap.isHidden()
+    window.view.scroll.anchor = Anchor(1, 0.0)  # still scrolled back, reading
     assert not window.view.scroll.following
     desktop.go_live.trigger()
     assert window.view.scroll.following
@@ -672,6 +745,105 @@ def test_a_window_opened_later_has_back_to_live_s_key_too(qapp: QApplication) ->
         window.close()
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="Qt's NativeText follows macOS")
+def test_back_to_live_uses_the_mac_s_native_key_names(qapp: QApplication) -> None:
+    action = QAction()
+    action.setShortcut(key_sequence(DictationKey.parse("ctrl+win+l")))
+    native = shortcut_text(action)
+    window = window_of(qapp)
+    try:
+        window.set_live_keys(native)
+        assert native == "⌃⌘L"
+        assert window.pill.keycap.text() == "⌃⌘L"
+    finally:
+        window.close()
+
+
+@pytest.mark.parametrize("text_scale", [1.0, 2.0], ids=["100%", "200%"])
+def test_back_to_live_keycap_fits_or_drops_at_the_least_width(
+    qapp: QApplication, text_scale: float
+) -> None:
+    style.use_text_scale(text_scale)
+    window = window_of(qapp, captions=25)
+    try:
+        window.canvas.scroll_by(400)
+        window._refresh()
+        window.resize(window._minimum().width, window.height())
+        window.set_live_keys("Space")
+        window._place_overlays()
+        qapp.processEvents()
+        assert window.pill.keycap.isVisible()
+        assert window.pill.words.text() == "Back to live"
+        assert window.pill.words.width() >= window.pill.words.sizeHint().width()
+        # 1010's Saved sentences button deliberately makes the
+        # caption window's least width wider. Use a binding which still cannot
+        # fit there, so this proves that the optional keycap yields to the
+        # useful action words rather than pinning the old least width.
+        window.set_live_keys(
+            "Control+Option+Command+Shift+Page Down, "
+            "Control+Option+Command+Shift+Page Down"
+        )
+        window._place_overlays()
+        qapp.processEvents()
+        assert window.pill.text() == "Back to live"
+        assert window.pill.keycap.isHidden()
+        assert window.pill.words.text() == "Back to live"
+        assert window.pill.words.width() >= window.pill.words.sizeHint().width()
+        assert window.pill.x() >= 0
+        assert window.pill.x() + window.pill.width() <= window.width()
+    finally:
+        window.close()
+        style.use_text_scale(1.0)
+
+
+@pytest.mark.parametrize(
+    ("hotkeys_factory", "working"),
+    [
+        pytest.param(
+            lambda bindings: FakeHotkeys(bindings, ("f9",)),
+            False,
+            id="taken-by-another-app",
+        ),
+        pytest.param(
+            lambda bindings: FakeHotkeys(bindings, ("f9",), hooked=("f9",)),
+            True,
+            id="shared-by-the-fallback-hook",
+        ),
+    ],
+)
+def test_back_to_live_follows_the_real_global_binding_result(
+    wired: tuple[DesktopApp, CaptionWindows],  # noqa: F811
+    hotkeys_factory: Callable[[Mapping[str, Callable[[], None]]], FakeHotkeys],
+    working: bool,
+) -> None:
+    desktop, windows = wired
+    (window,) = windows.windows.values()
+    keys = hotkey_keys({"live": "f9"})
+    scopes = hotkey_scopes(keys, {"live": "everywhere"})
+    held = AppHotkeys(hotkeys_factory, lambda _name: None)
+    held.follow(keys, scopes=scopes)
+    desktop.set_hotkeys(keys)
+    desktop.hotkeys_not_working(held.not_working(desktop.hotkeys))
+    assert (window.pill.keycap.text() == "F9") is working
+
+
+def test_back_to_live_hides_a_key_when_global_keys_are_unavailable(
+    wired: tuple[DesktopApp, CaptionWindows],  # noqa: F811
+) -> None:
+    from polyglotic_desktop.platform.linux.hotkeys import NoHotkeys
+
+    desktop, windows = wired
+    (window,) = windows.windows.values()
+    keys = hotkey_keys({"live": "f9"})
+    scopes = hotkey_scopes(keys, {"live": "everywhere"})
+    held = AppHotkeys(NoHotkeys, lambda _name: None)
+    held.follow(keys, scopes=scopes)
+    assert not held.available
+    desktop.set_hotkeys(keys)
+    desktop.hotkeys_not_working(held.not_working(desktop.hotkeys))
+    assert window.pill.keycap.text() == ""
+
+
 def test_space_goes_live_but_a_focused_edit_keeps_it(qapp: QApplication) -> None:
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QLineEdit
@@ -704,3 +876,266 @@ def test_space_goes_live_but_a_focused_edit_keeps_it(qapp: QApplication) -> None
         qapp.removeEventFilter(shortcut)
         shortcut.deleteLater()
         window.close()
+
+
+@pytest.mark.parametrize("kind", ["caption", "transcript", "joined"])
+def test_space_still_goes_live_after_clicking_back_on_window_text(
+    qapp: QApplication, kind: str
+) -> None:
+    """A click back on displayed text must not turn Space into typing."""
+    captions = [window_of(qapp, captions=25)]
+    window: QWidget
+    text: QWidget
+    click_at: QPoint
+    if kind == "caption":
+        window = captions[0]
+        text = window
+        click_at = captions[0].canvas.geometry().center()
+    elif kind == "transcript":
+        window = TranscriptWindow(
+            "Discord.exe", made_up(), DISCORD, TranscriptChoices()
+        )
+        text = window.list
+        click_at = text.rect().center()
+    else:
+        window = JoinedWindow(JoinedChoices())
+        window.set_columns(captions)
+        text = captions[0]
+        click_at = captions[0].canvas.geometry().center()
+    away = QLineEdit()
+    desktop = DesktopApp(MemorySettingsStore({}), None, FakeAppList())
+    calls: list[bool] = []
+    desktop.go_live.triggered.connect(lambda: calls.append(True))
+    hotkeys = AppHotkeys(FakeHotkeys, desktop.hotkey_pressed.emit)
+    local = LocalHotkeys(qapp, desktop.hotkey_pressed.emit)
+    keys = hotkey_keys({})
+    hotkeys.follow(keys, scopes=hotkey_scopes(keys, {}))
+    local.set_bindings(hotkeys.local_bound)
+    desktop.set_hotkeys(keys)
+    try:
+        window.show()
+        qapp.processEvents()
+        QTest.mouseClick(text, Qt.MouseButton.LeftButton, pos=click_at)
+        assert qapp.activeWindow() is window
+        assert qapp.focusWidget() is text
+        QTest.keyClick(text, Qt.Key.Key_Space)
+        qapp.processEvents()
+        assert calls == [True]
+
+        away.show()
+        away.activateWindow()
+        away.setFocus()
+        qapp.processEvents()
+        assert qapp.focusWidget() is away
+        QTest.mouseClick(text, Qt.MouseButton.LeftButton, pos=click_at)
+        assert qapp.activeWindow() is window
+        assert qapp.focusWidget() is text
+        QTest.keyClick(text, Qt.Key.Key_Space)
+        qapp.processEvents()
+        assert calls == [True, True]
+    finally:
+        qapp.removeEventFilter(local)
+        local.deleteLater()
+        hotkeys.stop()
+        away.close()
+        window.close()
+        for caption in captions:
+            caption.close()
+        desktop.close()
+
+
+LONGEST_LIVE_WORDS = [
+    pytest.param("Revenir au direct · 10 nouveaux", "Revenir au direct", id="fr"),
+    pytest.param("К новым субтитрам · 10", "К новым субтитрам", id="ru"),
+]
+"""The longest Back to live words the UI lab's languages found clipped
+(the 0.1.14 train, 2026-11-29), with their count and without it."""
+
+
+def pill_findings(window: QWidget) -> list[str]:
+    """The UI lab's own clipped-text, accessible-name and contrast findings
+    on Back to live, as the languages run judges them."""
+    from tools.ui_lab import checks, lab
+
+    QApplication.processEvents()
+    found = checks.inspect(
+        "ui_next.test", window, lambda w: lab.photograph(w, False), windows=[window]
+    ).findings
+    return [
+        f"{f.check}: {f.where}: {f.detail}"
+        for f in found
+        if f.check in ("clipped_text", "accessible_name", "contrast")
+        and ("live_pill" in f.where or "back_to_live" in f.where)
+    ]
+
+
+@pytest.mark.parametrize(("full", "short"), LONGEST_LIVE_WORDS)
+@pytest.mark.parametrize("least", [False, True], ids=["usual-width", "least-width"])
+def test_back_to_live_says_less_rather_than_clip_and_keeps_its_name(
+    qapp: QApplication,
+    full: str,
+    short: str,
+    least: bool,
+) -> None:
+    """Long words with the key never run past the pill: it drops the key,
+    then the count, then cuts the words with "…" - and a screen reader and
+    the tip still have all of it."""
+    window = window_of(qapp, captions=25)
+    try:
+        window.canvas.scroll_by(400)
+        window._refresh()
+        if least:
+            window.resize(window._minimum().width, window.height())
+        window.set_live_keys("Space")
+        window._live_text, window._live_short = full, short
+        window._place_overlays()
+        assert not window.pill.isHidden()
+        assert pill_findings(window) == []
+        assert window.pill.accessibleName() == f"{full} (Space)"
+        assert window.pill.x() >= 0
+        assert window.pill.x() + window.pill.width() <= window.width()
+        if window.pill.words.text() != full or window.pill.keycap.isHidden():
+            assert full in window.pill.toolTip()
+        # the count changes: so does the name
+        window._live_text, window._live_short = "Back to live · 3 new", "Back to live"
+        window._place_overlays()
+        assert window.pill.accessibleName() == "Back to live · 3 new (Space)"
+        if not least:  # the key shows: its ink is readable on the pill
+            assert window.pill.keycap.isVisible()
+            assert pill_findings(window) == []
+        window.set_live_keys("")
+        assert window.pill.accessibleName() == "Back to live · 3 new"
+    finally:
+        window.close()
+
+
+@pytest.mark.parametrize(("full", "short"), LONGEST_LIVE_WORDS)
+@pytest.mark.parametrize("least", [False, True], ids=["usual-width", "least-width"])
+def test_the_transcript_s_back_to_live_says_less_rather_than_clip(
+    qapp: QApplication,
+    full: str,
+    short: str,
+    least: bool,
+) -> None:
+    from polyglotic_desktop.ui_next.transcript_window import TranscriptWindow
+    from polyglotic_desktop.ui_next.views.transcript import TranscriptChoices
+
+    shown = TranscriptWindow("Discord.exe", made_up(), DISCORD, TranscriptChoices())
+    shown.show()
+    try:
+        shown.list.scroll_by(400)
+        shown.refresh()
+        if least:
+            shown.resize(shown.minimumWidth(), shown.height())
+        shown.set_live_keys("Space")
+        shown._live_text, shown._live_short = full, short
+        shown._place_overlays()
+        assert not shown.pill.isHidden()
+        assert pill_findings(shown) == []
+        assert shown.pill.accessibleName() == f"{full} (Space)"
+        assert shown.pill.x() >= 0
+        assert shown.pill.x() + shown.pill.width() <= shown.list.width()
+        if shown.pill.words.text() != full or shown.pill.keycap.isHidden():
+            assert full in shown.pill.toolTip()
+    finally:
+        shown.close()
+
+
+def pill_design_findings(window: QWidget) -> list[str]:
+    """The UI lab's own type-scale and corner-radius findings on Back to
+    live and its keycap, as the gate judges them (`tools.ui_lab.design`)."""
+    from tools.ui_lab import design, lab
+
+    QApplication.processEvents()
+    found = design.inspect(window, lambda w: lab.photograph(w, False), windows=[window])
+    return [
+        f"{f.check}: {f.where}: {f.detail}"
+        for f in found
+        if f.check in ("type_scale", "corner_radius")
+        and ("live_pill" in f.where or "back_to_live" in f.where)
+    ]
+
+
+def test_back_to_live_s_keycap_is_on_the_type_and_corner_scales(
+    qapp: QApplication,
+) -> None:
+    """polyglotic-hq 1097: the 0.1.14 train's UI lab found the keycap's
+    text 14 px at Normal, off the type scale, and its 4 px corners off the
+    radius scale, in both windows. Its size and corners are the scales'
+    (`LivePill.KEY_TEXT_PX`, `KEY_RADIUS_PX`)."""
+    from polyglotic_desktop.ui_next.transcript_window import TranscriptWindow
+    from polyglotic_desktop.ui_next.views.transcript import TranscriptChoices
+
+    window = window_of(qapp, captions=25)
+    shown = TranscriptWindow("Discord.exe", made_up(), DISCORD, TranscriptChoices())
+    shown.show()
+    try:
+        window.canvas.scroll_by(400)
+        window._refresh()
+        window.set_live_keys("Space")
+        window._place_overlays()
+        assert window.pill.keycap.isVisible()
+        assert pill_design_findings(window) == []
+        shown.list.scroll_by(400)
+        shown.refresh()
+        shown.set_live_keys("Space")
+        shown._place_overlays()
+        assert shown.pill.keycap.isVisible()
+        assert pill_design_findings(shown) == []
+    finally:
+        shown.close()
+        window.close()
+
+
+def pill_facts(window: QWidget, pill: LivePill) -> str:
+    """Where Back to live stands and what it holds, for a failure's message."""
+    labels = [
+        f"{label.objectName()} {label.geometry().getRect()} hint {label.sizeHint().height()}"
+        for label in (pill.words, pill.keycap)
+        if label.isVisibleTo(pill)
+    ]
+    return (
+        f"window {window.width()}x{window.height()}, pill {pill.geometry().getRect()}"
+        f" hint {pill.sizeHint().height()}, {'; '.join(labels)}"
+    )
+
+
+@pytest.mark.parametrize("size", ["normal", "largest"])
+@pytest.mark.parametrize("least", [False, True], ids=["default-size", "least-size"])
+def test_back_to_live_stands_whole_in_the_caption_window(
+    qapp: QApplication, size: str, least: bool
+) -> None:
+    """Scrolled back, Back to live is whole: as tall as its words and key
+    need, tall enough for its rounded corners, inside the window and clear
+    of its bottom edge - at the default and least sizes, at the app's
+    Normal and Largest text (polyglotic-hq 1100: #1352's fit left it a
+    16 px strip, its words cut and its corners square)."""
+    style.use_app_text_size(size)
+    window = window_of(qapp, captions=25)
+    try:
+        if least:
+            least_size = window._minimum()
+            window.resize(least_size.width, least_size.height)
+        window.set_live_keys("Space")
+        window.canvas.scroll_by(400)
+        window._refresh()
+        qapp.processEvents()
+        pill = window.pill
+        assert not pill.isHidden()
+        facts = pill_facts(window, pill)
+        assert window.rect().contains(pill.geometry()), facts
+        assert pill.height() >= pill.sizeHint().height(), facts
+        assert pill.geometry().bottom() < window.rect().bottom(), facts
+        radius = re.search(r"QPushButton \{[^}]*border-radius: (\d+)px", pill_style())
+        assert radius is not None
+        assert pill.height() >= 2 * int(radius.group(1)), facts  # else drawn square
+        shown = [
+            label for label in (pill.words, pill.keycap) if label.isVisibleTo(pill)
+        ]
+        assert pill.keycap in shown or least, facts  # the key shows where there's room
+        for label in shown:
+            assert pill.rect().contains(label.geometry()), facts
+            assert label.height() >= label.sizeHint().height(), facts
+    finally:
+        window.close()
+        style.use_app_text_size("normal")

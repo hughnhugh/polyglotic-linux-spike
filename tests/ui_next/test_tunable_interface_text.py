@@ -24,7 +24,6 @@ def test_help_shows_the_live_limits(
     monkeypatch.setattr(os_words, "on_a_mac", lambda: is_mac)
     monkeypatch.setattr(help_page, "SOUND_WINDOW", 1)
     monkeypatch.setattr(help_page, "LIMIT", 8)
-    monkeypatch.setattr(help_page, "HOLD_MINUTES", 1)
     monkeypatch.setattr(help_page, "MAX_WAIT_FOR_TEXT_SEC", 5)
     assert help_page.words(Link(Step.SOUND, Status.OK, source="Film"), False)[0] == (
         "Sound from Film in the last 1 second"
@@ -38,7 +37,11 @@ def test_help_shows_the_live_limits(
     assert "up to 8" in help_page.problem(Problem.NOTHING_TICKED, "")[1]
     assert "add up to 8 apps" in help_page.set_up()[0][1]
     questions = dict(help_page.questions())
-    assert "last 1 minute" in questions["What we keep"]
+    computer = "Mac" if is_mac else "PC"
+    assert (
+        f"Your transcript stays on this {computer} until you quit"
+        in questions["What we keep"]
+    )
     assert "5 seconds by default" in questions["When do captions appear?"]
     monkeypatch.setattr(help_page, "MAX_WAIT_FOR_TEXT_SEC", 2.5)
     assert "2.5 s by default" in dict(help_page.questions())["When do captions appear?"]

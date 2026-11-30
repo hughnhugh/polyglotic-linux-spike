@@ -23,10 +23,12 @@ from polyglotic_desktop.core.listening.captions import (
 from polyglotic_desktop.core.listening.recheck import RecheckOutcome, RecheckResult
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.core.listening.timing import CaptionId, CaptionMode
+from polyglotic_desktop.ports.speaker import Voice
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.languages import show_mandarin_in_traditional
+from polyglotic_desktop.ui_next.line_actions import LineSpeaker
 from polyglotic_desktop.ui_next.panels import LanguagesPanel, TimingPanel
 from polyglotic_desktop.ui_next.transcript_window import (
     FOLD_BELOW,
@@ -101,6 +103,65 @@ def test_its_title_and_foot(window: TranscriptWindow) -> None:
     assert window.list.shown > 0
 
 
+def test_listen_menu_uses_the_main_wired_speaker_port(
+    both: tuple[CaptionWindows, Transcripts, object],
+) -> None:
+    class SpeakerFake:
+        def __init__(self) -> None:
+            self.said: list[tuple[str, str]] = []
+            self.ended = None
+            self.stops = 0
+
+        def say(self, text, voice, rate, sounding, ended) -> None:
+            self.said.append((text, voice.language))
+            self.ended = ended
+
+        def stop(self) -> None:
+            self.stops += 1
+
+        def voices(self) -> tuple[Voice, ...]:
+            return (Voice("made-up", "Made-up voice", "zh"),)
+
+    speaker = SpeakerFake()
+    _, transcripts, _ = both
+    transcripts.line_speaker = LineSpeaker(
+        speaker, lambda _language: speaker.voices()[0]
+    )
+    transcripts.apply(finished_updates(1)[0])
+    transcripts.show("Discord.exe")
+    window = transcripts.shown["Discord.exe"]
+    line = window.transcript.lines[-1]
+    original = next(row for row in line.rows if row.kind.value == "original")
+    menu = window.list.line_menu(line)
+    next(action for action in menu.actions() if action.text() == "Listen").trigger()
+    assert speaker.said == [(original.text, original.language)]
+    menu = window.list.line_menu(line)
+    next(action for action in menu.actions() if action.text() == "Stop").trigger()
+    assert speaker.stops >= 2
+
+
+def test_show_saved_line_tints_steps_wraps_marks_and_returns(
+    window: TranscriptWindow,
+) -> None:
+    keys = tuple(line.key for line in window.transcript.lines[:3])
+    returned: list[tuple[str, int]] = []
+    window.back_wanted.connect(lambda row, offset: returned.append((row, offset)))
+    assert window.show_saved_line(keys[1], keys, row_id="sentence-7", offset=91)
+    assert window.list.focused_line == keys[1]
+    assert window.line_navigation.isVisible()
+    assert window.list.bar.property("savedMarks") == (0, 1, 2)
+    window.line_next.click()
+    assert window.list.focused_line == keys[2]
+    window.line_next.click()
+    assert window.list.focused_line == keys[0]
+    window.line_previous.click()
+    assert window.list.focused_line == keys[2]
+    window.line_find.click()
+    assert window.search.hasFocus()
+    window.line_back.click()
+    assert returned == [("sentence-7", 91)]
+
+
 def test_the_foot_says_the_transcript_lasts_this_session_only(
     window: TranscriptWindow,
 ) -> None:
@@ -152,6 +213,45 @@ def test_scrolled_back_new_lines_are_counted_until_back_to_live(
     window.pill.click()
     assert not window.pill.isVisible()
     assert window.transcript.scroll.following
+
+
+def test_back_to_live_keycap_follows_its_key_and_none(window: TranscriptWindow) -> None:
+    window.list.scroll_by(400)
+    window.refresh()
+    window.set_live_keys("F9")
+    assert window.pill.keycap.text() == "F9" and window.pill.keycap.isVisible()
+    window.set_live_keys("")
+    assert window.pill.keycap.isHidden()
+
+
+@pytest.mark.parametrize("text_scale", [1.0, 2.0], ids=["100%", "200%"])
+def test_back_to_live_keycap_fits_or_drops_at_the_least_width(
+    qapp: QApplication, text_scale: float
+) -> None:
+    style.use_text_scale(text_scale)
+    shown = TranscriptWindow("Discord.exe", made_up(), DISCORD, TranscriptChoices())
+    shown.show()
+    try:
+        shown.list.scroll_by(400)
+        shown.refresh()
+        shown.resize(shown.minimumWidth(), shown.height())
+        shown.set_live_keys("Space")
+        shown._place_overlays()
+        qapp.processEvents()
+        assert shown.pill.keycap.isVisible()
+        assert shown.pill.words.text() == "Back to live"
+        assert shown.pill.words.width() >= shown.pill.words.sizeHint().width()
+        shown.set_live_keys("Control+" * 20 + "Page Down")
+        shown._place_overlays()
+        qapp.processEvents()
+        assert shown.pill.keycap.isHidden()
+        assert shown.pill.words.text() == "Back to live"
+        assert shown.pill.words.width() >= shown.pill.words.sizeHint().width()
+        assert shown.pill.x() >= 0
+        assert shown.pill.x() + shown.pill.width() <= shown.list.width()
+    finally:
+        shown.close()
+        style.use_text_scale(1.0)
 
 
 def test_search_counts_matches_and_says_when_there_are_none(

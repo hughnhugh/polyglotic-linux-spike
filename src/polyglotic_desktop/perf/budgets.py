@@ -36,6 +36,11 @@ FRAME = Budget(
     "frame", 8.0, "one frame while resizing, moving or scrolling (120 fps-capable)"
 )
 NEW_CAPTION = Budget("new_caption", 4.0, "a new caption applied and drawn")
+CAPTION_HISTORY_UPDATE = Budget(
+    "caption_history_update",
+    0.2,
+    "one core-only update to an indexed caption history",
+)
 NEW_CAPTION_WITH_TRANSCRIPT = Budget(
     "new_caption_with_transcript",
     8.0,
@@ -46,6 +51,22 @@ LOOKUP_HOVER = Budget("lookup_hover", 30.0, "a lookup shown, after the hover del
 LOOKUP_PINNED = Budget("lookup_pinned", 30.0, "a lookup pinned open by a click")
 PAGE_SWITCH_COLD = Budget("page_switch_cold", 50.0, "a page shown for the first time")
 PAGE_SWITCH_WARM = Budget("page_switch_warm", 8.0, "a page shown again")
+HISTORY_SESSION_FIRST_PAINT = Budget(
+    "history_session_first_paint",
+    100.0,
+    "a 4,000-line kept session shown for the first time, with every line present",
+)
+HISTORY_LIVE_LINE_OPEN = Budget(
+    "history_live_line_open",
+    50.0,
+    "a line in the already-open live session selected, scrolled to and tinted",
+)
+HISTORY_SAVED_STEP = Budget(
+    "history_saved_step",
+    16.0,
+    "the previous or next saved line selected, scrolled to and tinted",
+)
+WORDS_TAB_WARM = Budget("words_tab_warm", 16.0, "a built Words tab opened again")
 DISPLAY_CHANGE = Budget(
     "display_change", 16.0, "a text size, language or display change"
 )
@@ -71,12 +92,17 @@ IDLE_TIMER = Budget(
 ALL = (
     FRAME,
     NEW_CAPTION,
+    CAPTION_HISTORY_UPDATE,
     NEW_CAPTION_WITH_TRANSCRIPT,
     CLICK,
     LOOKUP_HOVER,
     LOOKUP_PINNED,
     PAGE_SWITCH_COLD,
     PAGE_SWITCH_WARM,
+    HISTORY_SESSION_FIRST_PAINT,
+    HISTORY_LIVE_LINE_OPEN,
+    HISTORY_SAVED_STEP,
+    WORDS_TAB_WARM,
     DISPLAY_CHANGE,
     PACE_READOUT,
     THEME,

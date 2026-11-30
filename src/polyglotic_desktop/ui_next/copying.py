@@ -382,19 +382,21 @@ TYPING = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
 """Widgets a key typed into is text."""
 
 
-def copy_key_is_ours(event: QKeyEvent) -> bool:
+def copy_key_is_ours(event: QKeyEvent, selection_window: QWidget | None = None) -> bool:
     """`event` is Ctrl+C for a window that never has the keyboard (a
     caption window's selection): pressed while one of this app's windows
     has it, but not into a text field, nor where words are selected of
     their own (a label, a transcript: `hasSelectedText`) - Ctrl+C there
-    copies those."""
+    copies those. The caption's own `hasSelectedText` describes the painted
+    selection passed as `selection_window`, so it remains ours after that
+    window takes focus."""
     if not event.matches(QKeySequence.StandardKey.Copy) or event.isAutoRepeat():
         return False
     focus = QApplication.focusWidget()
     if isinstance(focus, TYPING):
         return False
     own = getattr(focus, "hasSelectedText", None)
-    return not (callable(own) and own())
+    return focus is selection_window or not (callable(own) and own())
 
 
 def _x(line: QTextLine, at: int) -> float:

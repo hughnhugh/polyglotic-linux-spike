@@ -19,6 +19,12 @@
   ],
   [
     "Account",
+    "Cancel your subscription",
+    "",
+    false
+  ],
+  [
+    "Account",
     "Choose shared data",
     "",
     false
@@ -163,6 +169,12 @@
   ],
   [
     "Account",
+    "Withdraw from a purchase",
+    "",
+    false
+  ],
+  [
+    "Account",
     "Your learning data",
     "",
     false
@@ -174,14 +186,92 @@
     false
   ],
   [
-    "CallNotice",
-    "Got it",
+    "Account",
+    "Your purchase",
     "",
     false
   ],
   [
-    "CallNotice",
-    "In some places everyone on a call has to agree before it's captioned. Tell the people you're talking with.",
+    "AudioClips",
+    "Audio clips",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Clip the last %n minute(s)",
+    "",
+    true
+  ],
+  [
+    "AudioClips",
+    "Delete all audio",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Delete all saved audio?",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Delete session audio",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Delete this session's audio?",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Last %n minute(s)",
+    "",
+    true
+  ],
+  [
+    "AudioClips",
+    "Record audio",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Recording stopped.",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Recordings stay on this Mac.",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Recordings stay on this PC.",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Saved audio",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Saved sentences",
+    "",
+    false
+  ],
+  [
+    "AudioClips",
+    "Whole session",
     "",
     false
   ],
@@ -256,6 +346,12 @@
     "Use these choices for new caption windows and skip this card",
     "",
     false
+  ],
+  [
+    "CaptionWindow",
+    "%n saved sentence(s)",
+    "",
+    true
   ],
   [
     "CaptionWindow",
@@ -349,7 +445,19 @@
   ],
   [
     "CaptionWindow",
+    "Caption unsaved — Undo",
+    "",
+    false
+  ],
+  [
+    "CaptionWindow",
     "Captions singing in music players whose spoken language is Detect. Their sound is sent even without speech, a few seconds at a time. Off: only speech is sent",
+    "",
+    false
+  ],
+  [
+    "CaptionWindow",
+    "Change",
     "",
     false
   ],
@@ -415,13 +523,19 @@
   ],
   [
     "CaptionWindow",
+    "Copy",
+    "",
+    false
+  ],
+  [
+    "CaptionWindow",
     "Copy all captions",
     "",
     false
   ],
   [
     "CaptionWindow",
-    "Copy caption",
+    "Copy with time and language",
     "",
     false
   ],
@@ -673,6 +787,12 @@
   ],
   [
     "CaptionWindow",
+    "OK",
+    "",
+    false
+  ],
+  [
+    "CaptionWindow",
     "Offline - trying again in {n} s",
     "",
     false
@@ -823,7 +943,7 @@
   ],
   [
     "CaptionWindow",
-    "Save caption",
+    "Saved sentences",
     "",
     false
   ],
@@ -836,6 +956,18 @@
   [
     "CaptionWindow",
     "Scrolling",
+    "",
+    false
+  ],
+  [
+    "CaptionWindow",
+    "Sessions are kept on this Mac until you delete them.",
+    "",
+    false
+  ],
+  [
+    "CaptionWindow",
+    "Sessions are kept on this PC until you delete them.",
     "",
     false
   ],
@@ -872,6 +1004,12 @@
   [
     "CaptionWindow",
     "Show original",
+    "",
+    false
+  ],
+  [
+    "CaptionWindow",
+    "Show saved sentences beside this caption window",
     "",
     false
   ],
@@ -1333,13 +1471,13 @@
   ],
   [
     "ColourControls",
-    "Dark ink on cream, a little crisper, readings in grey, Chinese in a textbook's handwriting: for bright rooms, light apps and calls.",
+    "Dark ink on cream, a little crisper, readings in grey, Chinese in a textbook's handwriting: for bright rooms, light apps and documents.",
     "",
     false
   ],
   [
     "ColourControls",
-    "Dark text on cream: for bright rooms, light apps, documents and calls.",
+    "Dark text on cream: for bright rooms, light apps and documents.",
     "",
     false
   ],
@@ -1603,7 +1741,13 @@
   ],
   [
     "ConsentDialog",
-    "How you use the app: how long you listen, how quickly captions appear, how many words you look up, and which well-known app you listen to most (like Discord, Zoom or Chrome). Never the words themselves, never audio, never the name of any other app.",
+    "Help improve the dictionaries",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
+    "How you use the app: how long you listen, how quickly captions appear, how many words you look up, and which well-known app you listen to most (like Chrome, Spotify or Steam). Never the words themselves, never audio, never the name of any other app.",
     "",
     false
   ],
@@ -1615,7 +1759,31 @@
   ],
   [
     "ConsentDialog",
+    "Kept by Polyglotic",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
+    "Kept on this Mac",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
+    "Kept on this PC",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
     "Quit Polyglotic",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
+    "Rare words we miss. No names, numbers or links, never tied to you.",
     "",
     false
   ],
@@ -1633,6 +1801,12 @@
   ],
   [
     "ConsentDialog",
+    "Sent to caption",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
     "Share how often you hear words",
     "",
     false
@@ -1645,13 +1819,7 @@
   ],
   [
     "ConsentDialog",
-    "To caption what you hear, Polyglotic sends the speech it detects to our server. Audio and captions are used only to caption it for you - never stored. To run the service we keep your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another PC; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren't optional: without them there's no service.",
-    "",
-    false
-  ],
-  [
-    "ConsentDialog",
-    "To caption what you hear, Polyglotic sends the speech it detects to our server. Audio and captions are used only to caption it for you - never stored. To run the service we keep your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another computer; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren't optional: without them there's no service.",
+    "To caption what you hear, Polyglotic sends the speech it detects to our server. It is used only to make captions and translations for you, and is never stored there.",
     "",
     false
   ],
@@ -1687,7 +1855,7 @@
   ],
   [
     "ConsentDialog",
-    "You choose - each stays off unless you turn it on:",
+    "You choose what to share",
     "",
     false
   ],
@@ -1699,7 +1867,25 @@
   ],
   [
     "ConsentDialog",
+    "Your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another PC; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren't optional: without them there's no service.",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
+    "Your account, the minutes you listen, connection details (app version, the country you connect from, the kind of app you listen to - never its name) and your learning data: the dictionary words you look up, save or mark, and when - never the sentence around them. Your saved words and word statuses follow you to another computer; your lookups show us how people learn and what the dictionaries miss. You can delete your learning data any time. These aren't optional: without them there's no service.",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
     "Your data",
+    "",
+    false
+  ],
+  [
+    "ConsentDialog",
+    "Your sessions' captions and translations, until you delete them. Audio only from clips you record. You can change this in Settings.",
     "",
     false
   ],
@@ -1730,6 +1916,42 @@
   [
     "Copying",
     "Select all",
+    "",
+    false
+  ],
+  [
+    "CrashOffer",
+    "Don't send",
+    "",
+    false
+  ],
+  [
+    "CrashOffer",
+    "Hide what's sent",
+    "",
+    false
+  ],
+  [
+    "CrashOffer",
+    "Polyglotic closed unexpectedly",
+    "",
+    false
+  ],
+  [
+    "CrashOffer",
+    "Polyglotic closed unexpectedly last time. Send the crash details to help fix it?",
+    "",
+    false
+  ],
+  [
+    "CrashOffer",
+    "See what's sent",
+    "",
+    false
+  ],
+  [
+    "CrashOffer",
+    "Send",
     "",
     false
   ],
@@ -2688,6 +2910,54 @@
     false
   ],
   [
+    "EndSessionCard",
+    "%n caption(s)",
+    "",
+    true
+  ],
+  [
+    "EndSessionCard",
+    "Don't keep",
+    "",
+    false
+  ],
+  [
+    "EndSessionCard",
+    "History keeps this game's captions.",
+    "",
+    false
+  ],
+  [
+    "EndSessionCard",
+    "Never keep this game",
+    "",
+    false
+  ],
+  [
+    "EndSessionCard",
+    "Not kept",
+    "",
+    false
+  ],
+  [
+    "EndSessionCard",
+    "Not kept: this app is on your never-keep list",
+    "",
+    false
+  ],
+  [
+    "EndSessionCard",
+    "Session kept in History",
+    "",
+    false
+  ],
+  [
+    "EndSessionCard",
+    "Undo",
+    "",
+    false
+  ],
+  [
     "FaceRows",
     "A font for each language's captions.",
     "",
@@ -2964,6 +3234,12 @@
     false
   ],
   [
+    "FirstRun",
+    "Step {number} of 3",
+    "",
+    false
+  ],
+  [
     "Help",
     "%Ln second(s)",
     "",
@@ -3038,12 +3314,6 @@
   [
     "Help",
     "Caption your own microphone",
-    "",
-    false
-  ],
-  [
-    "Help",
-    "Captioning a call",
     "",
     false
   ],
@@ -3265,12 +3535,6 @@
   ],
   [
     "Help",
-    "In some places everyone on a call has to agree before it's captioned. Tell the people you're talking with.",
-    "",
-    false
-  ],
-  [
-    "Help",
     "Instant, the default: words appear as they're said and may change until the sentence ends. Whole captions shows each finished sentence at once. Steady follows the speaker's pace with a short delay. Calm waits for words the speech model is sure of. Choose a mode in Settings > Timing or from the caption bar. The longest wait for text is {wait} by default.",
     "",
     false
@@ -3403,15 +3667,15 @@
   ],
   [
     "Help",
-    "Only speech leaves this Mac: our server turns it into captions and translations, and never stores the audio, the captions or the translations. This Mac holds the last %Ln minute(s) of each app's finished speech in memory, and sends it again only when you ask. Your transcript never leaves this Mac, and it's gone when you quit Polyglotic unless you save it. We keep your account, your minutes, a record of each session (never what was said or the app's name) and the dictionary words you look up, save or mark - never the sentence around them. Usage statistics and word counts are shared only if you turn them on (Account > Choose what to share), and you can delete your learning data on Account. The privacy notice, below, says it all.",
+    "Only speech leaves this Mac. Our server turns it into captions and translations and doesn't store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account > Choose what to share). The privacy notice has the rest.",
     "",
-    true
+    false
   ],
   [
     "Help",
-    "Only speech leaves this PC: our server turns it into captions and translations, and never stores the audio, the captions or the translations. This PC holds the last %Ln minute(s) of each app's finished speech in memory, and sends it again only when you ask. Your transcript never leaves this PC, and it's gone when you quit Polyglotic unless you save it. We keep your account, your minutes, a record of each session (never what was said or the app's name) and the dictionary words you look up, save or mark - never the sentence around them. Usage statistics and word counts are shared only if you turn them on (Account > Choose what to share), and you can delete your learning data on Account. The privacy notice, below, says it all.",
+    "Only speech leaves this PC. Our server turns it into captions and translations and doesn't store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account > Choose what to share). The privacy notice has the rest.",
     "",
-    true
+    false
   ],
   [
     "Help",
@@ -3769,19 +4033,19 @@
   ],
   [
     "Help",
-    "With one app added on Home, turn on Also caption everything else the Mac plays: everything except that app gets a caption window of its own, labelled Everything else - a call in one window, the game or video in the other, nothing in both. It's there with one app at a time.",
+    "With one app added on Home, turn on Also caption everything else the Mac plays: everything except that app gets a caption window of its own, labelled Everything else - a conversation in one window, the game or video in the other, nothing in both. It's there with one app at a time.",
     "",
     false
   ],
   [
     "Help",
-    "With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a call in one window, the game or video in the other, nothing in both. It's there with one app at a time.",
+    "With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a conversation in one window, the game or video in the other, nothing in both. It's there with one app at a time.",
     "",
     false
   ],
   [
     "Help",
-    "With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a call in one window, the game or video in the other, nothing in both. Windows can leave out only one app, so it's there with one app at a time (Windows 11).",
+    "With one app added on Home, turn on Also caption everything else the PC plays: everything except that app gets a caption window of its own, labelled Everything else - a conversation in one window, the game or video in the other, nothing in both. Windows can leave out only one app, so it's there with one app at a time (Windows 11).",
     "",
     false
   ],
@@ -3866,6 +4130,186 @@
   [
     "Help",
     "{seconds} s",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "%n days",
+    "",
+    true
+  ],
+  [
+    "HistoryPage",
+    "%n new word(s)",
+    "",
+    true
+  ],
+  [
+    "HistoryPage",
+    "%n saved",
+    "",
+    true
+  ],
+  [
+    "HistoryPage",
+    "At the same time",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Change",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Delete",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Delete the sessions already kept?",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Delete them",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Don't keep",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "History",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "History uses {size} on this PC",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "In the fix",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "In the line as heard",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "In the line as heard and the fix",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Keep",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Keep them",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Kept until you delete them",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Rename",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Search history",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Search names, notes, key words and transcript",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Session deleted — Undo",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Session name",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Sessions",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Start captioning",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Today",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Until you delete them",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Untitled",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Yesterday",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "Your captioned sessions will appear here.",
+    "",
+    false
+  ],
+  [
+    "HistoryPage",
+    "{minutes} min",
     "",
     false
   ],
@@ -4045,13 +4489,13 @@
   ],
   [
     "Home",
-    "Everything the Mac plays is captioned - a call's voices too.",
+    "Everything the Mac plays is captioned.",
     "",
     false
   ],
   [
     "Home",
-    "Everything the Mac plays is captioned - a call's voices too. To caption one app instead, choose it below.",
+    "Everything the Mac plays is captioned. To caption one app instead, choose it below.",
     "",
     false
   ],
@@ -4069,13 +4513,13 @@
   ],
   [
     "Home",
-    "Everything the PC plays is captioned - a call's voices too.",
+    "Everything the PC plays is captioned.",
     "",
     false
   ],
   [
     "Home",
-    "Everything the PC plays is captioned - a call's voices too. To caption one app instead, choose it below.",
+    "Everything the PC plays is captioned. To caption one app instead, choose it below.",
     "",
     false
   ],
@@ -5719,6 +6163,12 @@
   ],
   [
     "Lab",
+    "A few per caption",
+    "",
+    false
+  ],
+  [
+    "Lab",
     "A line of your label's colour at the side of what you say.",
     "",
     false
@@ -5875,6 +6325,12 @@
   ],
   [
     "Lab",
+    "Every new word",
+    "",
+    false
+  ],
+  [
+    "Lab",
     "Every word in a colour by how well you know it: red, never met or far past what you know; the colours between, words you have heard or partly know; green, mastered. In place of the marks under new words.",
     "",
     false
@@ -5900,6 +6356,12 @@
   [
     "Lab",
     "Gradually",
+    "",
+    false
+  ],
+  [
+    "Lab",
+    "Highlight likely new words in finished captions.",
     "",
     false
   ],
@@ -6164,6 +6626,12 @@
   [
     "Lab",
     "With Fill the width: an ellipsis where one clause ends and the next begins, one at the end of every line that runs on as well, or only a space. Choosing one while Fill the width is Off sets it to Translation below.",
+    "",
+    false
+  ],
+  [
+    "Lab",
+    "Word introductions (experimental)",
     "",
     false
   ],
@@ -6535,13 +7003,13 @@
   ],
   [
     "Learning",
-    "A few",
+    "A newer version ({size}) waits for a connection that isn't metered.",
     "",
     false
   ],
   [
     "Learning",
-    "A newer version ({size}) waits for a connection that isn't metered.",
+    "AI voice",
     "",
     false
   ],
@@ -6565,12 +7033,6 @@
   ],
   [
     "Learning",
-    "After you hear a word a few times, it appears under Repeated words on the Words page. Add it to your deck there or from its lookup to include it in your next Anki export.",
-    "",
-    false
-  ],
-  [
-    "Learning",
     "Another number…",
     "",
     false
@@ -6589,7 +7051,7 @@
   ],
   [
     "Learning",
-    "CC-CEDICT, with pinyin. Lookups, your level, word introductions, the words you hear and save, and an Anki deck.",
+    "CC-CEDICT, with pinyin. Lookups, your level, the words you hear and save, and an Anki deck.",
     "",
     false
   ],
@@ -6607,7 +7069,7 @@
   ],
   [
     "Learning",
-    "Captions and translation work; there are no lookups or word introductions yet. We'll add a dictionary when one passes our check.",
+    "Captions and translation work; there are no lookups yet. We'll add a dictionary when one passes our check.",
     "",
     false
   ],
@@ -6637,13 +7099,7 @@
   ],
   [
     "Learning",
-    "Choose how many likely new words captions highlight. Your level provides the estimate; click a word to correct it.",
-    "",
-    false
-  ],
-  [
-    "Learning",
-    "Choose what you're learning and which new words captions highlight. Your level estimates the words you know. Captions and translation work in every language without these choices.",
+    "Choose what you're learning and set your level. Your level estimates the words you know. Captions and translation work in every language without these choices.",
     "",
     false
   ],
@@ -6673,12 +7129,6 @@
   ],
   [
     "Learning",
-    "Dotted yellow marks a new word; dashed green marks one in your deck. A saved word uses its category's colour. Marks appear only on finished captions in a language you're learning.",
-    "",
-    false
-  ],
-  [
-    "Learning",
     "Download",
     "",
     false
@@ -6703,13 +7153,7 @@
   ],
   [
     "Learning",
-    "ECDICT, with meanings in Chinese. Lookups, your level, word introductions, the words you hear and save, and an Anki deck.",
-    "",
-    false
-  ],
-  [
-    "Learning",
-    "Every new word",
+    "ECDICT, with meanings in Chinese. Lookups, your level, the words you hear and save, and an Anki deck.",
     "",
     false
   ],
@@ -6739,7 +7183,7 @@
   ],
   [
     "Learning",
-    "From open data, meanings not checked by a person. Lookups, your level, word introductions, the words you hear and save, and an Anki deck.",
+    "From open data, meanings not checked by a person. Lookups, your level, the words you hear and save, and an Anki deck.",
     "",
     false
   ],
@@ -6925,7 +7369,7 @@
   ],
   [
     "Learning",
-    "None yet. Pick one above for lookups, your level and word introductions.",
+    "None yet. Pick one above for lookups and your level.",
     "",
     false
   ],
@@ -7160,12 +7604,6 @@
   [
     "Learning",
     "Waiting for another dictionary to finish.",
-    "",
-    false
-  ],
-  [
-    "Learning",
-    "Word introductions",
     "",
     false
   ],
@@ -7548,10 +7986,82 @@
     false
   ],
   [
+    "LineActions",
+    "Copy",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Edit",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Edited",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Listen",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Save caption",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Saved before transcripts were kept",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Show in transcript",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Stop",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "This caption isn't in the current listening session",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "This session wasn't kept",
+    "",
+    false
+  ],
+  [
+    "LineActions",
+    "Unsave caption",
+    "",
+    false
+  ],
+  [
     "LookupCard",
     "+%Ln more reading(s)",
     "",
     true
+  ],
+  [
+    "LookupCard",
+    "AI voice",
+    "",
+    false
   ],
   [
     "LookupCard",
@@ -7627,6 +8137,12 @@
   ],
   [
     "LookupCard",
+    "Egyptian",
+    "",
+    false
+  ],
+  [
+    "LookupCard",
     "From the {language} dictionary",
     "",
     false
@@ -7645,6 +8161,12 @@
   ],
   [
     "LookupCard",
+    "Gulf",
+    "",
+    false
+  ],
+  [
+    "LookupCard",
     "Heard in %Ln caption(s)",
     "",
     true
@@ -7652,6 +8174,12 @@
   [
     "LookupCard",
     "Here: {words}",
+    "",
+    false
+  ],
+  [
+    "LookupCard",
+    "Hijazi",
     "",
     false
   ],
@@ -7681,6 +8209,12 @@
   ],
   [
     "LookupCard",
+    "Levantine",
+    "",
+    false
+  ],
+  [
+    "LookupCard",
     "Look up {word}",
     "",
     false
@@ -7688,6 +8222,12 @@
   [
     "LookupCard",
     "Measure word: {words}",
+    "",
+    false
+  ],
+  [
+    "LookupCard",
+    "Moroccan",
     "",
     false
   ],
@@ -7825,6 +8365,12 @@
   ],
   [
     "LookupCard",
+    "Saying {word}",
+    "",
+    false
+  ],
+  [
+    "LookupCard",
     "Stop (R)",
     "",
     false
@@ -7892,6 +8438,12 @@
   [
     "LookupCard",
     "Translated by a machine, not yet checked by a person",
+    "",
+    false
+  ],
+  [
+    "LookupCard",
+    "Tunisian",
     "",
     false
   ],
@@ -7976,6 +8528,12 @@
   [
     "MainWindow",
     "Help",
+    "",
+    false
+  ],
+  [
+    "MainWindow",
+    "History",
     "",
     false
   ],
@@ -8209,6 +8767,12 @@
   ],
   [
     "OpenBeta",
+    "I confirm that I am at least {age} years old.",
+    "",
+    false
+  ],
+  [
+    "OpenBeta",
     "Polyglotic couldn’t complete that request. Please try again.",
     "",
     false
@@ -8365,7 +8929,7 @@
   ],
   [
     "Panels",
-    "A small syllable over each Cantonese character, its tone as a raised number (hai⁶), from the Cantonese dictionary - once you learn Cantonese and its dictionary is here.",
+    "A small syllable over each Cantonese character, its tone as a raised number (hai⁶), from the Cantonese dictionary - once its dictionary is here.",
     "",
     false
   ],
@@ -8389,7 +8953,7 @@
   ],
   [
     "Panels",
-    "An accent over the stressed vowel of each Russian word (молоко́), from the Russian dictionary - none where the dictionary has a word stressed two ways (ру́ки, руки́): its card shows both. Once you learn Russian and its dictionary is here.",
+    "An accent over the stressed vowel of each Russian word (молоко́), from the Russian dictionary - none where the dictionary has a word stressed two ways (ру́ки, руки́): its card shows both. Shows once the Russian dictionary is here.",
     "",
     false
   ],
@@ -8414,6 +8978,12 @@
   [
     "Panels",
     "Behaviour",
+    "",
+    false
+  ],
+  [
+    "Panels",
+    "Blurs what's behind the panel and its menus. Your colour stays on top.",
     "",
     false
   ],
@@ -8630,6 +9200,12 @@
   [
     "Panels",
     "For windows translating into {language}, translate {language} lines into:",
+    "",
+    false
+  ],
+  [
+    "Panels",
+    "Frosted",
     "",
     false
   ],
@@ -9397,6 +9973,12 @@
   ],
   [
     "Panels",
+    "Your system doesn't blur behind windows, so this is a plain tint.",
+    "",
+    false
+  ],
+  [
+    "Panels",
     "Zhuyin",
     "",
     false
@@ -9553,12 +10135,6 @@
   ],
   [
     "Presets",
-    "Calls and chats: your speech too",
-    "",
-    false
-  ],
-  [
-    "Presets",
     "Calm",
     "",
     false
@@ -9596,6 +10172,12 @@
   [
     "Presets",
     "Conversation",
+    "",
+    false
+  ],
+  [
+    "Presets",
+    "Conversations: your speech too",
     "",
     false
   ],
@@ -10393,6 +10975,12 @@
   ],
   [
     "SavedSentences",
+    "As heard: {sentence}",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
     "Clear search",
     "",
     false
@@ -10411,7 +10999,25 @@
   ],
   [
     "SavedSentences",
+    "Heard in",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
     "Move to…",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
+    "Newest first",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
+    "No saved sentences with this word yet",
     "",
     false
   ],
@@ -10423,7 +11029,31 @@
   ],
   [
     "SavedSentences",
+    "Oldest first",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
+    "Play",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
+    "Play saved sentence aloud",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
     "Remove",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
+    "Restore as heard",
     "",
     false
   ],
@@ -10441,13 +11071,37 @@
   ],
   [
     "SavedSentences",
+    "Sentence",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
     "Show more",
     "",
     false
   ],
   [
     "SavedSentences",
+    "Stop",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
+    "Stop saved sentence",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
     "Text you selected and saved from captions, with its translation. Search either language.",
+    "",
+    false
+  ],
+  [
+    "SavedSentences",
+    "Translation",
     "",
     false
   ],
@@ -10508,6 +11162,144 @@
   [
     "SentenceCard",
     "Stop",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    " · edited copy",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Add a note",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Also fix it in the transcript",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "As heard: {line}",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Edit",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Find in transcript",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Fixed line",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Fixed translation",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Keep key word",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Key words",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Line as heard: {line}",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "New words from this session",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Save edit",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Saved from this session",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Session name",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Session note",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Show as heard",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Show the fix",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "The saved copy was edited; the transcript stays as heard.",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "This session wasn't kept",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "Transcript",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "{count} lines",
+    "",
+    false
+  ],
+  [
+    "SessionPage",
+    "{count} lines · in the line as heard",
     "",
     false
   ],
@@ -11328,6 +12120,60 @@
     false
   ],
   [
+    "SidePanel",
+    "All",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "Close panel",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "Find in transcript",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "Open in Polyglotic",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "Pop out",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "Save a caption to keep it here",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "Saved",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "This session",
+    "",
+    false
+  ],
+  [
+    "SidePanel",
+    "Transcript",
+    "",
+    false
+  ],
+  [
     "SignInDialog",
     "Captions stop until you sign in again. Your saved words and learning data stay, on this Mac and on our server.",
     "",
@@ -11653,6 +12499,12 @@
   ],
   [
     "TranscriptWindow",
+    "Back",
+    "",
+    false
+  ],
+  [
+    "TranscriptWindow",
     "Back to live",
     "",
     false
@@ -11678,12 +12530,6 @@
   [
     "TranscriptWindow",
     "Clear the search",
-    "",
-    false
-  ],
-  [
-    "TranscriptWindow",
-    "Copy",
     "",
     false
   ],
@@ -11719,7 +12565,19 @@
   ],
   [
     "TranscriptWindow",
+    "Find",
+    "",
+    false
+  ],
+  [
+    "TranscriptWindow",
     "More: Copy all, Save transcript as…",
+    "",
+    false
+  ],
+  [
+    "TranscriptWindow",
+    "Next saved line",
     "",
     false
   ],
@@ -11755,6 +12613,12 @@
   ],
   [
     "TranscriptWindow",
+    "Previous saved line",
+    "",
+    false
+  ],
+  [
+    "TranscriptWindow",
     "Save the finished captions as text, subtitles (SRT) or CSV",
     "",
     false
@@ -11768,6 +12632,12 @@
   [
     "TranscriptWindow",
     "Save transcript as…",
+    "",
+    false
+  ],
+  [
+    "TranscriptWindow",
+    "Saved line marks: {count}",
     "",
     false
   ],
@@ -11977,7 +12847,31 @@
   ],
   [
     "Upgrade",
+    "Captions can reach our server from here.",
+    "",
+    false
+  ],
+  [
+    "Upgrade",
+    "Captions can’t reach our server from here.",
+    "",
+    false
+  ],
+  [
+    "Upgrade",
     "Changing your plan…",
+    "",
+    false
+  ],
+  [
+    "Upgrade",
+    "Check connection",
+    "",
+    false
+  ],
+  [
+    "Upgrade",
+    "Checking the caption connection…",
     "",
     false
   ],
@@ -12973,6 +13867,24 @@
   ],
   [
     "Words",
+    "Play",
+    "",
+    false
+  ],
+  [
+    "Words",
+    "Play aloud",
+    "",
+    false
+  ],
+  [
+    "Words",
+    "Progress",
+    "",
+    false
+  ],
+  [
+    "Words",
     "Rarer",
     "",
     false
@@ -12998,6 +13910,12 @@
   [
     "Words",
     "Remove saved words",
+    "",
+    false
+  ],
+  [
+    "Words",
+    "Repeated",
     "",
     false
   ],
@@ -13045,6 +13963,12 @@
   ],
   [
     "Words",
+    "Sentences",
+    "",
+    false
+  ],
+  [
+    "Words",
     "Show all ({count})",
     "",
     false
@@ -13066,6 +13990,12 @@
     "Shows once you've heard %Ln word(s) {period}, so one short session doesn't swing it.",
     "",
     true
+  ],
+  [
+    "Words",
+    "Stop",
+    "",
+    false
   ],
   [
     "Words",
@@ -13129,7 +14059,19 @@
   ],
   [
     "Words",
+    "Words sections",
+    "",
+    false
+  ],
+  [
+    "Words",
     "Your level",
+    "",
+    false
+  ],
+  [
+    "Words",
+    "Your note",
     "",
     false
   ],
@@ -13306,5 +14248,11 @@
     "{time} in the last %Ln day(s)",
     "",
     true
+  ],
+  [
+    "main",
+    "Polyglotic couldn't start because upgrading your learning data would have changed information already saved there. Nothing was written. Please contact us before trying again.",
+    "",
+    false
   ]
 ]

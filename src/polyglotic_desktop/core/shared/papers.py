@@ -23,12 +23,17 @@ Plain values only: no logic, no Qt.
 SITE = "https://polyglotic.io"
 """The website (the domain since 2026-11-09)."""
 
+CONTACT_EMAIL = "hello@polyglotic.io"
+"""The public contact named by the site's site.toml."""
+
 PRIVACY_NOTICE = f"{SITE}/privacy/"
 """The privacy notice, version 2 (polyglotic-hq 040's PRIVACY.md)."""
 
 MAINLAND_PRIVACY_NOTICE = f"{SITE}/zh-hans/privacy/"
 TERMS = f"{SITE}/terms/"
 AUTO_RENEWAL_TERMS = f"{TERMS}#auto-renewal"
+CANCEL_SUBSCRIPTION = f"{SITE}/refunds/#cancel"
+WITHDRAW_PURCHASE = f"{SITE}/refunds/"
 
 TESTER_AGREEMENT = f"{SITE}/tester-agreement/"
 """The alpha's tester agreement (polyglotic-hq 040's
@@ -57,3 +62,52 @@ own minimum is higher: the age is the highest of this and the country's
 (the site's content/minimum_ages.json has each country's; the privacy
 notice, section 9, names them; the tester agreement, clause 1). The papers
 say it; no screen does (the user, 2026-11-11: "I'd prefer it to be 13")."""
+
+COUNTRY_MINIMUM_AGES = {
+    "AT": 14,
+    "AW": 16,
+    "BG": 14,
+    "BQ": 16,
+    "BR": 18,
+    "CA": 14,
+    "CL": 14,
+    "CN": 14,
+    "CO": 14,
+    "CW": 16,
+    "CY": 14,
+    "CZ": 15,
+    "DE": 16,
+    "ES": 14,
+    "FR": 15,
+    "GR": 15,
+    "HR": 16,
+    "HU": 16,
+    "IE": 16,
+    "IT": 14,
+    "JP": 15,
+    "KR": 14,
+    "LI": 16,
+    "LT": 14,
+    "LU": 16,
+    "NL": 16,
+    "PE": 14,
+    "PL": 16,
+    "RO": 16,
+    "RS": 15,
+    "SI": 16,
+    "SK": 16,
+    "SM": 16,
+    "SX": 16,
+    "VE": 14,
+    "VN": 15,
+}
+"""Floors above 13 from the site's ``content/minimum_ages.json``.
+
+Copied on 2026-11-11, taking the highest of each entry's ``minimum_age``,
+``law`` and ``discord`` values; Brazil's 18 was added by site PR #131.
+"""
+
+
+def minimum_age(country: str) -> int:
+    """The app-wide floor or the country's higher floor, whichever is older."""
+    return max(MINIMUM_AGE, COUNTRY_MINIMUM_AGES.get(country.upper(), MINIMUM_AGE))

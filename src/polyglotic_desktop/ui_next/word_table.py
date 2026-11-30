@@ -118,13 +118,21 @@ class Column(StrEnum):
     KNOWN = "known"  # Known
     STATUS = "status"  # the word's status: a menu of the others
     CATEGORY = "category"  # a saved word's category: a menu of the others
+    PLAY = "play"  # say a saved word aloud
     REMOVE = "remove"  # remove from the saved words
 
 
 ROOT = QModelIndex()
 """A table's rows have no parent: the model's root."""
 
-ACTIONS = (Column.ADD, Column.KNOWN, Column.STATUS, Column.CATEGORY, Column.REMOVE)
+ACTIONS = (
+    Column.ADD,
+    Column.KNOWN,
+    Column.STATUS,
+    Column.CATEGORY,
+    Column.PLAY,
+    Column.REMOVE,
+)
 
 
 def status_name(status: WordStatus) -> str:
@@ -149,6 +157,7 @@ class Item:
     own: bool = True
     category: Category | None = None
     sentence: str = ""
+    note: str = ""
 
 
 class WordModel(QAbstractTableModel):
@@ -160,6 +169,7 @@ class WordModel(QAbstractTableModel):
         self.columns = tuple(columns)
         self.words = rows
         self.items: list[Item] = []
+        self.playing: EntryId | None = None
 
     def set_items(self, items: list[Item]) -> None:
         self.beginResetModel()
@@ -207,6 +217,8 @@ class WordModel(QAbstractTableModel):
             return status_name(item.status)
         if column is Column.CATEGORY:
             return item.category.name if item.category else ""
+        if column is Column.PLAY:
+            return _tr("Stop") if item.entry_id == self.playing else _tr("Play")
         if column is Column.REMOVE:
             return _tr("Remove")
         return ""
@@ -227,6 +239,8 @@ class WordModel(QAbstractTableModel):
             )
         if column is Column.CATEGORY:
             return _tr("Move to another category")
+        if column is Column.PLAY:
+            return _tr("Stop") if item.entry_id == self.playing else _tr("Play aloud")
         if column is Column.REMOVE:
             return _tr("Remove from saved words")
         return ""
@@ -279,7 +293,7 @@ class WordDelegate(QStyledItemDelegate):
         else:
             text = model.text(index)
             meaning = text.meaning if text else ""
-            self._two_lines(painter, rect, meaning, item.details, base)
+            self._lines(painter, rect, [item.note, meaning, item.details], base)
         painter.restore()
 
     def _word(
@@ -330,22 +344,20 @@ class WordDelegate(QStyledItemDelegate):
             small.elidedText(text.reading, Qt.TextElideMode.ElideRight, width),
         )
 
-    def _two_lines(
-        self,
-        painter: QPainter,
-        rect: QRect,
-        first: str,
-        second: str,
-        base: QFont,
+    def _lines(
+        self, painter: QPainter, rect: QRect, texts: Sequence[str], base: QFont
     ) -> None:
-        """`first` in the text's colour over `second`, smaller and fainter,
-        centred in the row."""
+        """A learner note above the meaning, then faint row details."""
         theme = style.current()
         inner = rect.adjusted(PAD, 4, -PAD, -4)
         width = inner.width()
-        lines = [(first, _font(base, 13), theme["TEXT"])]
-        if second:
-            lines.append((second, _font(base, 12), theme["TEXT_FAINT"]))
+        note, meaning, details = texts
+        lines = []
+        if note:
+            lines.append((note, _font(base, 12), theme["TEXT"]))
+        lines.append((meaning, _font(base, 13), theme["TEXT"]))
+        if details:
+            lines.append((details, _font(base, 12), theme["TEXT_FAINT"]))
         height = sum(QFontMetrics(f).height() for _, f, _c in lines)
         y = inner.top() + max(0, (inner.height() - height) // 2)
         for text, font, ink in lines:
@@ -471,6 +483,7 @@ class WordTable(QTableView):
         # rows picked together (342): Shift and Ctrl, by mouse or keyboard
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setTabKeyNavigation(False)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -496,6 +509,20 @@ class WordTable(QTableView):
         self.clicked.connect(self._clicked)
         self.selectionModel().selectionChanged.connect(self._picking)
         self.fit()
+
+    def set_playing(self, entry_id: EntryId | None) -> None:
+        """Update the saved-word action whose accessible state changed."""
+        if self.words.playing == entry_id:
+            return
+        self.words.playing = entry_id
+        if Column.PLAY not in self.words.columns or not self.words.items:
+            return
+        column = self.words.columns.index(Column.PLAY)
+        self.words.dataChanged.emit(
+            self.words.index(0, column),
+            self.words.index(len(self.words.items) - 1, column),
+            [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole],
+        )
 
     def _size_columns(self) -> None:
         """Each action column as wide as its words in the font the window's
@@ -544,6 +571,8 @@ class WordTable(QTableView):
             return _action_width([status_name(s) for s in WordStatus], font, "  ▾ ")
         if column is Column.CATEGORY:
             return style.px(150)
+        if column is Column.PLAY:
+            return _action_width([_tr("Play")], font)
         return style.px(48)  # Remove: ✕
 
     def set_items(self, items: list[Item]) -> None:
@@ -624,7 +653,8 @@ class WordTable(QTableView):
             return
         column = self.words.column(index)
         if column is Column.MEANING:
-            column = Column.WORD  # the whole word is the lookup's
+            # Keep the meaning action distinct: saved words edit their note,
+            # while WordsPage still opens the lookup for every other table.
             index = index.siblingAtColumn(self.words.columns.index(Column.WORD))
         cell = self.visualRect(index)
         on_screen = QRect(self.viewport().mapToGlobal(cell.topLeft()), cell.size())

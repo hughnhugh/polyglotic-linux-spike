@@ -52,6 +52,23 @@ def test_a_new_store_is_empty(tmp_path: Path) -> None:
     store.close()
 
 
+def test_saved_sentence_lines_are_distinct_and_in_transcript_order(
+    tmp_path: Path,
+) -> None:
+    store = SqliteLearningStore(tmp_path / "learning.sqlite")
+    store._db.executemany(
+        "INSERT INTO saved_sentence_lines VALUES (?, ?, ?)",
+        (
+            ("sentence-c", "session", 7),
+            ("sentence-a", "session", 2),
+            ("sentence-b", "session", 7),
+            ("elsewhere", "other", 1),
+        ),
+    )
+    assert store.saved_sentence_lines("session") == (2, 7)
+    store.close()
+
+
 def test_a_new_store_is_made_in_one_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -400,6 +417,8 @@ def test_a_version_1_file_gains_the_deck_tables(tmp_path: Path) -> None:
     path = tmp_path / "learning.sqlite"
     SqliteLearningStore(path).close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     db.execute("DROP TABLE load_words")
     db.execute("DROP TABLE deck_words")
     db.execute("DROP TABLE anki_exports")
@@ -446,6 +465,8 @@ def test_a_version_2_file_gains_the_coverage_table_and_keeps_its_data(
     store.save_status(StoredStatus("cedict:a", "known", "learner", AT))
     store.close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     db.execute("DROP TABLE load_words")
     db.execute("DROP TABLE daily_coverage")
     db.execute("DROP TABLE daily_listening")
@@ -491,6 +512,8 @@ def test_a_version_3_file_gains_the_listening_table(tmp_path: Path) -> None:
     path = tmp_path / "learning.sqlite"
     SqliteLearningStore(path).close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     db.execute("DROP TABLE load_words")
     db.execute("DROP TABLE daily_listening")
     db.execute("DROP TABLE handed_over_days")
@@ -538,6 +561,8 @@ def test_a_version_4_file_gains_first_heard_and_keeps_its_counts(
     path = tmp_path / "learning.sqlite"
     SqliteLearningStore(path).close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     db.execute("DROP TABLE load_words")
     db.execute("DROP TABLE handed_over_days")
     db.execute("ALTER TABLE exposures DROP COLUMN first_heard")
@@ -628,6 +653,8 @@ def test_a_version_5_file_gains_the_load_table_and_keeps_its_data(
     path = tmp_path / "learning.sqlite"
     SqliteLearningStore(path).close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     db.execute("DROP TABLE load_words")
     db.execute(
         "INSERT INTO exposures (entry_id, heard, heard_by_you, heard_in_deck,"
@@ -659,6 +686,8 @@ def test_a_version_10_file_counts_the_days_its_words_were_heard_on(
     path = tmp_path / "learning.sqlite"
     SqliteLearningStore(path).close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     for column in ("days_heard", "last_heard"):
         db.execute(f"ALTER TABLE exposures DROP COLUMN {column}")
     db.executemany(
@@ -715,6 +744,8 @@ def test_a_version_6_files_exports_are_remembered_by_both_kinds(
     path = tmp_path / "learning.sqlite"
     SqliteLearningStore(path).close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     db.execute("DROP TABLE anki_csv_exports")
     db.execute("DROP TABLE lookups")  # version 8's
     db.execute("DROP TABLE saved_sentences")  # version 9's
@@ -764,6 +795,8 @@ def test_a_version_7_file_keeps_its_pinned_lookups_as_lookups(tmp_path: Path) ->
     path = tmp_path / "learning.sqlite"
     SqliteLearningStore(path).close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
     db.execute("DROP TABLE lookups")
     db.execute("DROP TABLE saved_sentences")  # version 9's
     for table in ("curriculum_words", "status_history", "line_history", "set_words"):
@@ -802,8 +835,33 @@ def test_an_app_from_before_version_11_refuses_the_file(
     SqliteLearningStore(path).close()
     for older in (6, 7, 8, 9, 10):
         monkeypatch.setattr(sqlite_learning, "VERSION", older)
-        with pytest.raises(LearningStoreFormatError, match="version 11"):
+        with pytest.raises(LearningStoreFormatError, match="version 13"):
             SqliteLearningStore(path)
     db = sqlite3.connect(path)
     assert db.execute("PRAGMA user_version").fetchone() == (VERSION,)
     db.close()
+
+
+def test_a_saved_words_note_survives_reopening(tmp_path: Path) -> None:
+    path = tmp_path / "learning.sqlite"
+    store = SqliteLearningStore(path)
+    store.save_category(StoredCategory("saved", "Saved", "#6fc3ff", 0))
+    edited = AT.replace(minute=31)
+    word = StoredSavedWord(
+        "cedict:a",
+        "电脑",
+        "電腦",
+        "diàn nǎo",
+        "computer",
+        "saved",
+        "",
+        "",
+        AT,
+        "Remember the measure word",
+        edited,
+    )
+    store.save_word(word)
+    store.close()
+    again = SqliteLearningStore(path)
+    assert again.load().saved_words == [word]
+    again.close()

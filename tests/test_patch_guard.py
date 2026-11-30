@@ -15,7 +15,6 @@ from tools.facades import SPLITS
 TESTS = Path(__file__).parent
 
 SITES = {
-    # Today's sites (2026-11-27): main's and caption_window's are 859's 25 and 3, grown.
     "polyglotic_desktop.adapters.sqlite_learning.VERSION",
     "polyglotic_desktop.adapters.sqlite_learning._MIGRATIONS",
     "polyglotic_desktop.adapters.sqlite_learning.datetime",
@@ -37,6 +36,7 @@ SITES = {
     "polyglotic_desktop.main.start_interface_language",
     "polyglotic_desktop.main.tls_found",
     "polyglotic_desktop.ui.settings.default_caption_mode",
+    "polyglotic_desktop.ui_next.caption_layout._reading_colours",
     "polyglotic_desktop.ui_next.caption_layout.readable_through",
     "polyglotic_desktop.ui_next.caption_layout.romaji",
     "polyglotic_desktop.ui_next.caption_window.QGuiApplication",
@@ -57,6 +57,7 @@ SITES = {
     "polyglotic_desktop.ui_next.settings_page.ASK_FROM_LINES",
     "polyglotic_desktop.ui_next.settings_page.TRANSCRIPT_HOURS",
     "polyglotic_desktop.ui_next.settings_page.TRANSCRIPT_LINES",
+    # Today's sites (2026-11-27): main's and caption_window's are 859's 25 and 3, grown.
 }
 
 

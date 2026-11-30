@@ -44,6 +44,88 @@ def test_every_string_reaches_the_translation_files() -> None:
     assert i18n.problems() == []
 
 
+def test_public_copy_avoids_call_and_old_usage_examples() -> None:
+    """Project 1040's changed copy stays broad in English and every draft."""
+    changed = (
+        "everyone in a conversation",
+        "Captioning other people",
+        "a conversation in one window",
+        "Everything the PC plays is captioned.",
+        "Everything the Mac plays is captioned.",
+        "Conversations: your speech too",
+        "light apps and documents",
+        "Chrome, Spotify or Steam",
+        "Only speech leaves this PC.",
+        "Only speech leaves this Mac.",
+    )
+    messages = [
+        m for m in extract.read().messages if any(x in m.source for x in changed)
+    ]
+    # 13: Help's "Captioning other people" entry is gone (RULES #34, #60), and
+    # the 0.1.16 stack removed one more (the combined release, 2026-11-30)
+    assert len(messages) == 13
+    call_words = {
+        "cs": r"hovor",
+        "de": r"anruf",
+        "es": r"llamada",
+        "fil": r"tawag",
+        "fr": r"appel",
+        "hi": "\u0915\u0949\u0932",
+        "id": r"panggilan",
+        "it": r"chiamata",
+        "ja": "\u901a\u8a71",
+        "ko": "\ud1b5\ud654",
+        "ms": r"panggilan",
+        "nl": r"oproep",
+        "pl": "po\u0142\u0105czeni",
+        "pt_BR": r"chamada",
+        "ru": "\u0437\u0432\u043e\u043d\\w*",
+        "th": "\u0e01\u0e32\u0e23\u0e42\u0e17\u0e23",
+        "tr": r"arama\w*",
+        "uk": "\u0434\u0437\u0432\u0456\u043d\\w*",
+        "vi": "cu\u1ed9c g\u1ecdi",
+        "zh_CN": "\u901a\u8bdd",
+        "zh_TW": "\u901a\u8a71",
+    }
+    for language in i18n.LANGUAGES:
+        if language == "en":
+            continue
+        catalog = ts.read(i18n.ts_path(language))
+        for message in messages:
+            words = " ".join(catalog.translations[message.key].forms)
+            assert not re.search(
+                rf"Zoom|Discord|{call_words[language]}", words, re.IGNORECASE
+            ), (
+                language,
+                message.source,
+            )
+
+
+def test_public_copy_drafts_keep_their_shape() -> None:
+    """Project 1040's redrafts stay whole (r1040b planted two slips the call
+    check let through): the app example names each of its three apps once,
+    and no Spanish, Portuguese or Italian word ends in a doubled "s", which
+    none of those languages has (a slip like "documentoss")."""
+    messages = [
+        m
+        for m in extract.read().messages
+        if "Chrome, Spotify or Steam" in m.source
+        or "light apps and documents" in m.source
+    ]
+    assert messages
+    for language in i18n.LANGUAGES:
+        if language == "en":
+            continue
+        catalog = ts.read(i18n.ts_path(language))
+        for message in messages:
+            words = " ".join(catalog.translations[message.key].forms)
+            if "Chrome, Spotify or Steam" in message.source:
+                for app in ("Chrome", "Spotify", "Steam"):
+                    assert words.count(app) == 1, (language, app, words)
+            if language in ("es", "pt_BR", "it"):
+                assert not re.search(r"\w*ss\b", words), (language, words)
+
+
 def test_r1_refactors_keep_the_translation_lookup_contract() -> None:
     """Moving a call is harmless, but changing its Qt context, English source,
     disambiguation comment or plural, or moving it to a module that imports

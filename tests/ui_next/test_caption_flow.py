@@ -294,10 +294,11 @@ def a_chinese_face() -> None:
 
 
 def flow_window(
-    qapp: QApplication, lab: CaptionLab, captions: int = 30
+    qapp: QApplication, lab: CaptionLab, captions: int = 30, **choices: object
 ) -> CaptionWindow:
+    """`choices`: the window's own (`WindowChoices`), as `window_of`'s."""
     look = CaptionLook(lab=lab, arrival=Arrival.STEP, word_links=WordLinks.COLOURS)
-    window = window_of(qapp, captions=captions, look=look)
+    window = window_of(qapp, captions=captions, look=look, **choices)
     MADE.append(window)
     window.canvas.repaint()
     return window
@@ -504,7 +505,7 @@ def test_captions_run_on_in_a_window_and_fill_its_lines(qapp: QApplication) -> N
     window's lines stay short."""
     a_chinese_face()
     apart = flow_window(qapp, LABS["line by line"], captions=12)
-    together = flow_window(qapp, LABS["run on"], captions=12)
+    together = flow_window(qapp, LABS["run on"], captions=12, show_pace=True)
     for window in (apart, together):
         window.resize(1400, 420)
         window.set_pace(142, 135, 118, 110)

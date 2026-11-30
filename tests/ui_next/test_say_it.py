@@ -13,9 +13,9 @@ import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication, QLineEdit, QWidget
-from tests.ui_next.test_lookup_view import learner
+from tests.ui_next.test_lookup_view import learner, with_spanish
 
-from polyglotic_desktop.ports.speaker import Ended, Quality, Sounding, Voice
+from polyglotic_desktop.ports.speaker import RECORDED, Ended, Quality, Sounding, Voice
 from polyglotic_desktop.ui_next import glyphs
 from polyglotic_desktop.ui_next.lookup_card import LookupCard, better_voice_steps
 from polyglotic_desktop.ui_next.views.lookup import LookupContext, WordAt
@@ -31,6 +31,8 @@ AREA = Rect(0, 0, 1920, 1040)
 HUIHUI = Voice("zh-cn-1", "Microsoft Huihui", "zh-CN")
 HANHAN = Voice("zh-tw-1", "Microsoft Hanhan", "zh-TW")
 DAVID = Voice("en-us-1", "Microsoft David", "en-US")
+PABLO = Voice("es-es-1", "Microsoft Pablo", "es-ES")
+RECORDED_SPANISH = Voice(f"{RECORDED}es", "Kokoro", "es-ES")
 
 
 class Speaker:
@@ -128,6 +130,73 @@ def finish(qapp: QApplication, speaker: Speaker) -> None:
     assert speaker.ended is not None
     speaker.ended(True)
     qapp.processEvents()  # the queued signal
+
+
+@pytest.mark.parametrize(
+    ("recorded", "expected", "label"),
+    [
+        ({"supe", "saber"}, "supe", None),
+        ({"saber"}, "saber", "saber"),
+        (set(), "supe", None),
+    ],
+)
+def test_an_inflected_word_prefers_its_recording_then_the_lemmas_then_the_pc(
+    qapp: QApplication, recorded: set[str], expected: str, label: str | None
+) -> None:
+    speaker = Speaker((PABLO,))
+    speech = WordSpeech(
+        speaker,
+        recorded=lambda _voice, word: word in recorded,
+        recorded_voices=lambda: (RECORDED_SPANISH,),
+    )
+    try:
+        speech.toggle("supe", "es", ("supe", "saber"), "saber")
+        voice = RECORDED_SPANISH.id if recorded else PABLO.id
+        assert speaker.said == [(expected, voice, 1.0)]
+        assert speech.speaking_as == label
+        speech.stop()
+        assert speech.speaking_as is None
+    finally:
+        speech.deleteLater()
+        qapp.processEvents()
+
+
+def test_the_card_labels_a_lemma_recording(qapp: QApplication) -> None:
+    speaker = Speaker((PABLO,))
+    speech = WordSpeech(
+        speaker,
+        recorded=lambda _voice, word: word == "saber",
+        recorded_voices=lambda: (RECORDED_SPANISH,),
+    )
+    card = LookupCard(with_spanish())
+    card.use_speech(speech)
+    try:
+        at = Rect(900, 600, 40, 30)
+        card.pin(
+            WordAt(
+                "supe",
+                LookupContext("No lo supe."),
+                (6, 10),
+                at,
+                Rect(500, 600, 900, 30),
+                AREA,
+                (1, 0, 6, 10),
+                language="es",
+            )
+        )
+        card.do("say")
+        assert speaker.said == [("saber", RECORDED_SPANISH.id, 1.0)]
+        assert "Saying saber" in [block.layout.text() for block in card._painted.blocks]
+        finish(qapp, speaker)
+        assert "Saying saber" not in [
+            block.layout.text() for block in card._painted.blocks
+        ]
+    finally:
+        card.close_card()
+        card.close()
+        card.deleteLater()
+        speech.deleteLater()
+        qapp.processEvents()
 
 
 def test_a_pinned_card_says_its_word_and_a_hover_card_has_no_button(
@@ -471,8 +540,10 @@ def test_on_linux_the_basic_voice_says_so_and_that_recordings_are_natural(
         qapp.processEvents()
 
 
+@pytest.mark.parametrize("generated", [False, True])
 def test_recorded_word_does_not_wake_system_voices_until_needed(
     qapp: QApplication,
+    generated: bool,
 ) -> None:
     """646: when a word has a pack recording, pinning and playing it must not
     query the OS speaker's voices (which on Linux starts speech-dispatcher)."""
@@ -493,12 +564,15 @@ def test_recorded_word_does_not_wake_system_voices_until_needed(
         open_url=Opened(),
         recorded=lambda _v, word: word == "电脑",
         recorded_voices=lambda: (recorded,),
+        generated=lambda _v, word: generated and word == "电脑",
     )
     card = LookupCard(learner())
     card.use_speech(speech)
     try:
         pin(card, "电脑")
         assert asks == 0 and glyph(card) is glyphs.Glyph.SPEAKER
+        qapp.processEvents()
+        assert any(text.text == "AI voice" for text in card._painted.texts) is generated
         card.do("say")
         assert asks == 0 and speaker.said == [("电脑", recorded.id, 1.0)]
         # A word without a recording asks the OS speaker on demand

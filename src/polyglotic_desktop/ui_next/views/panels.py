@@ -623,6 +623,10 @@ class LookView(Shared[CaptionLook]):
         """What's drawn around captions' letters (an `TextEdge`'s value; 481)."""
         self.change(replace(self.value, edge=TextEdge(edge)))
 
+    def set_frosted(self, on: bool) -> None:
+        """The panel over the system's frosted material (1105)."""
+        self.change(replace(self.value, frosted=on))
+
     def set_face(self, language: str, family: str | None) -> None:
         """`language`'s captions in `family` (None: its default) - Look's
         row for it (polyglotic-hq 482). The one font chosen for every

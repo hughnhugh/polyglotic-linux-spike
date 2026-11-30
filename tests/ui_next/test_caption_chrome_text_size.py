@@ -7,8 +7,8 @@ own text size (A- / A+). Offscreen, made-up captions."""
 from collections.abc import Iterator
 
 import pytest
-from PySide6.QtCore import QRect
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtWidgets import QApplication, QWidget
 from tests.ui_next.test_caption_window import window_of
 
 from polyglotic_desktop.ui_next import style
@@ -134,4 +134,42 @@ def test_a_place_kept_from_a_smaller_text_size_widens_to_its_least_width(
     assert window.band.width() >= window.band.minimumSizeHint().width()
     window.take_place(preset, placement.Rect(100, 100, 320, 200), size)
     assert window.width() == least
+    window.close()
+
+
+@pytest.mark.parametrize("scale", [1.0, 2.0], ids=["100%", "200%"])
+def test_the_bars_new_buttons_fit_its_least_width(
+    at_100: QApplication, scale: float
+) -> None:
+    """polyglotic-hq 1010, with #1282's check (999): with Saved sentences
+    in the bar too, a window at its least width still
+    lays every part of the bar out whole, side by side and inside it - at
+    100 % and at 200 % text, where each button is twice the size."""
+    style.use_text_scale(scale)
+    window = window_of(at_100)
+    band_shown(window)
+    window.resize(window._minimum().width, window.height())
+    at_100.processEvents()
+    band = window.band
+    assert window.width() == window._minimum().width
+    assert band.width() >= band.minimumSizeHint().width()
+    parts = [
+        part
+        for part in band.findChildren(
+            QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
+        )
+        if not part.isHidden()
+    ]
+    for name in ("saved_sentences",):
+        button = window.buttons[name]
+        assert button in parts, name
+        side = style.px(BAND_HEIGHT) - placement.EDGE_ZONE
+        assert button.width() >= side // 2, (name, button.width())
+    rects = {part.objectName() or repr(part): part.geometry() for part in parts}
+    for name, rect in rects.items():
+        assert band.rect().contains(rect), (name, rect, band.rect())
+    named = list(rects.items())
+    for n, (one, rect) in enumerate(named):
+        for other, beside in named[n + 1 :]:
+            assert not rect.intersects(beside), (one, other)
     window.close()

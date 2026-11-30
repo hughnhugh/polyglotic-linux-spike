@@ -13,6 +13,7 @@ parsed (a wheel is opened as a zip archive for its data files).
 from __future__ import annotations
 
 import hashlib
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -271,17 +272,19 @@ def kaikki_source(code: str, language: str, sha256: str) -> Source:
     """A language's Wiktionary as kaikki.org extracted it on 2026-10-30 (the
     extract the other packs pin), for `packs.wiktionary_pack`
     (polyglotic-hq 380)."""
+    slug = language.replace(" ", "")
+    encoded = urllib.parse.quote(language)
     return Source(
         name=f"kaikki-{code}",
         title=f"Wiktionary (English edition): {language}, as extracted by kaikki.org",
         version="extracted 2026-10-30 from the enwiktionary dump of 2026-10-01",
         url=(
-            f"https://kaikki.org/dictionary/{language}/"
-            f"kaikki.org-dictionary-{language}.jsonl.gz"
+            f"https://kaikki.org/dictionary/{encoded}/"
+            f"kaikki.org-dictionary-{slug}.jsonl.gz"
         ),
         sha256=sha256,
-        filename=f"kaikki-{language}-20261030.jsonl.gz",
-        homepage=f"https://kaikki.org/dictionary/{language}/",
+        filename=f"kaikki-{slug}-20261030.jsonl.gz",
+        homepage=f"https://kaikki.org/dictionary/{encoded}/",
         licence="CC BY-SA 4.0",
         notice=WIKTIONARY_NOTICE,
         used_for=(
@@ -309,6 +312,51 @@ KAIKKI_ID = kaikki_source(
 )
 KAIKKI_AR = kaikki_source(
     "ar", "Arabic", "b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3"
+)
+# Arabic dialect sections merged into wiktar (polyglotic-hq 1029; CC BY-SA 4.0)
+KAIKKI_ARZ = kaikki_source(
+    "arz",
+    "Egyptian Arabic",
+    "0dc1678bb6445d2863abda19862580046c7d35d2c3c37be4183ccd1b1acde759",
+)
+KAIKKI_AJP = kaikki_source(
+    "ajp",
+    "South Levantine Arabic",
+    "8d76444364b82dec118b278c3ce432a7bd1692424b1a0ef47cc120ee3fd35141",
+)
+KAIKKI_APC = kaikki_source(
+    "apc",
+    "North Levantine Arabic",
+    "898e96735af530cd63f9975f329c3cd4f392f49e053c2ccb03575531bd33fdc2",
+)
+KAIKKI_AFB = kaikki_source(
+    "afb",
+    "Gulf Arabic",
+    "de294301cb47aa9dd8e427435ffa126eb853de468f0611630484ed63234ec63a",
+)
+KAIKKI_ACW = kaikki_source(
+    "acw",
+    "Hijazi Arabic",
+    "71847afc9b6258a39bd6ff008122721bac80b1728a658a4ce45bd7b51386efaf",
+)
+KAIKKI_ARY = kaikki_source(
+    "ary",
+    "Moroccan Arabic",
+    "7a7795353f444e9bfa51742f689094aee018837ce1bd542129072aee339651de",
+)
+KAIKKI_AEB = kaikki_source(
+    "aeb",
+    "Tunisian Arabic",
+    "a987f88f138671f2515cb65e7d577a559442835e98cfe172fe7d157d1d52360a",
+)
+KAIKKI_AR_DIALECTS = (
+    KAIKKI_ARZ,
+    KAIKKI_AJP,
+    KAIKKI_APC,
+    KAIKKI_AFB,
+    KAIKKI_ACW,
+    KAIKKI_ARY,
+    KAIKKI_AEB,
 )
 KAIKKI_HI = kaikki_source(
     "hi", "Hindi", "e60b373dbec502cbbd916e286b6156f582bb5cab85e279d8f0c09a763331e0e7"
@@ -802,6 +850,7 @@ PACK_SOURCES = (
     KAIKKI_IT,
     KAIKKI_ID,
     KAIKKI_AR,
+    *KAIKKI_AR_DIALECTS,
     KAIKKI_HI,
     KAIKKI_PL,
     KAIKKI_TR,

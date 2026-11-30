@@ -298,7 +298,7 @@ class HeldSelection(QObject):
         if kind == QEvent.Type.KeyPress and isinstance(event, QKeyEvent):
             if event.key() == Qt.Key.Key_Escape:
                 self.clear()
-            elif copy_key_is_ours(event) and not self.copy_is_cards():
+            elif copy_key_is_ours(event, self.window) and not self.copy_is_cards():
                 return self.copy(None)
         elif (
             kind == QEvent.Type.MouseButtonPress

@@ -50,7 +50,6 @@ from polyglotic_desktop.core.listening.check import (
     summary,
 )
 from polyglotic_desktop.core.listening.dictation_keys import DEFAULT_KEY
-from polyglotic_desktop.core.listening.recent_speech import HOLD_MINUTES
 from polyglotic_desktop.core.listening.respeaking import DEFAULT_RESPEAK_KEY
 from polyglotic_desktop.core.listening.timing import MAX_WAIT_FOR_TEXT_SEC
 from polyglotic_desktop.core.listening.unreachable import Unreachable
@@ -890,7 +889,7 @@ def set_up(
                 _tr(
                     "With one app added on Home, turn on Also caption everything else "
                     "the PC plays: everything except that app gets a caption window of "
-                    "its own, labelled Everything else - a call in one window, the "
+                    "its own, labelled Everything else - a conversation in one window, the "
                     "game "
                     "or video in the other, nothing in both. Windows can leave out "
                     "only "
@@ -899,14 +898,14 @@ def set_up(
                 _tr(
                     "With one app added on Home, turn on Also caption everything else "
                     "the Mac plays: everything except that app gets a caption window "
-                    "of its own, labelled Everything else - a call in one window, the "
+                    "of its own, labelled Everything else - a conversation in one window, the "
                     "game or video in the other, nothing in both. It's there with one "
                     "app at a time."
                 ),
                 _tr(
                     "With one app added on Home, turn on Also caption everything else "
                     "the PC plays: everything except that app gets a caption window of "
-                    "its own, labelled Everything else - a call in one window, the "
+                    "its own, labelled Everything else - a conversation in one window, the "
                     "game or video in the other, nothing in both. It's there with one "
                     "app at a time."
                 ),
@@ -1137,43 +1136,24 @@ def questions() -> list[tuple[str, str]]:
         (
             _tr("What we keep"),
             pc_or_mac(
-                _trn(
-                    "Only speech leaves this PC: our server turns it into captions and "
-                    "translations, and never stores the audio, the captions or the "
-                    "translations. This PC holds the last %Ln minute(s) of each app's "
-                    "finished speech in memory, and sends it again only when you ask. "
-                    "Your transcript never leaves this PC, and it's gone when you quit "
-                    "Polyglotic unless you save it. We keep your account, your minutes, "
-                    "a record of each session (never what was said or the app's name) "
-                    "and the dictionary words you look up, save or mark - never the "
-                    "sentence around them. Usage statistics and word counts are shared "
-                    "only if you turn them on (Account > Choose what to share), and you "
-                    "can delete your learning data on Account. The privacy notice, "
-                    "below, says it all.",
-                    HOLD_MINUTES,
+                _tr(
+                    "Only speech leaves this PC. Our server turns it into captions and "
+                    "translations and doesn't store them or the audio. Your transcript "
+                    "stays on this PC until you quit, unless you save it. We keep your "
+                    "account, your minutes, a record of each session (never what was "
+                    "said) and the words you look up, save or mark. Usage statistics and "
+                    "word counts are shared only if you turn them on (Account > Choose "
+                    "what to share). The privacy notice has the rest."
                 ),
-                _trn(
-                    "Only speech leaves this Mac: our server turns it into captions and "
-                    "translations, and never stores the audio, the captions or the "
-                    "translations. This Mac holds the last %Ln minute(s) of each app's "
-                    "finished speech in memory, and sends it again only when you ask. "
-                    "Your transcript never leaves this Mac, and it's gone when you quit "
-                    "Polyglotic unless you save it. We keep your account, your minutes, "
-                    "a record of each session (never what was said or the app's name) "
-                    "and the dictionary words you look up, save or mark - never the "
-                    "sentence around them. Usage statistics and word counts are shared "
-                    "only if you turn them on (Account > Choose what to share), and you "
-                    "can delete your learning data on Account. The privacy notice, "
-                    "below, says it all.",
-                    HOLD_MINUTES,
+                _tr(
+                    "Only speech leaves this Mac. Our server turns it into captions and "
+                    "translations and doesn't store them or the audio. Your transcript "
+                    "stays on this Mac until you quit, unless you save it. We keep your "
+                    "account, your minutes, a record of each session (never what was "
+                    "said) and the words you look up, save or mark. Usage statistics and "
+                    "word counts are shared only if you turn them on (Account > Choose "
+                    "what to share). The privacy notice has the rest."
                 ),
-            ),
-        ),
-        (
-            _tr("Captioning a call"),
-            _tr(
-                "In some places everyone on a call has to agree before it's captioned. "
-                "Tell the people you're talking with."
             ),
         ),
         (

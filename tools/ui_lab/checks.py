@@ -117,6 +117,7 @@ CHECKS = (
     "keyboard",
     "horizontal_scrollbar",
     "minimum_size",
+    "empty_content",
 )
 SMALLEST_PX = 12.0
 CONTRAST = 4.5
@@ -312,9 +313,46 @@ def inspect(
         found.notes += order
         found.findings += _scrollbars(window)
         found.findings += _squashed(window)
+        content = _content_text(window, pieces)
+        found.findings += _empty_content(window, content)
+        found.notes.append(f"visible content text: {len(content)}")
         found.words += [w for w in _words(window) if w not in found.words]
     found.findings = [_waive(state, f) for f in _unique(found.findings)]
     return found
+
+
+def _content_text(window: QWidget, pieces: list["TextPiece"]) -> list["TextPiece"]:
+    """Readable painted text intersecting the visible page (or standalone widget)."""
+    stack = getattr(window, "stack", None)
+    content = stack if isinstance(stack, QWidget) else window
+    top_left = content.mapTo(window, QPoint(0, 0))
+    area = QRectF(top_left.x(), top_left.y(), content.width(), content.height())
+    return [
+        piece
+        for piece in pieces
+        if not piece.icon
+        and piece.shown.width() > 0
+        and piece.shown.height() > 0
+        and area.contains(piece.shown)
+        and piece.shown.contains(piece.rect)
+    ]
+
+
+def _empty_content(window: QWidget, pieces: list["TextPiece"]) -> list[Finding]:
+    """A main-window state must draw something in the page beside its sidebar."""
+    sidebar = getattr(window, "sidebar", None)
+    stack = getattr(window, "stack", None)
+    if not isinstance(sidebar, QWidget) or not isinstance(stack, QWidget):
+        return []
+    if pieces:
+        return []
+    return [
+        Finding(
+            "empty_content",
+            where(stack),
+            "the content area beside the sidebar has no visible text",
+        )
+    ]
 
 
 def shown_windows(widget: QWidget) -> list[QWidget]:

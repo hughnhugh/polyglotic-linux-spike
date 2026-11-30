@@ -126,6 +126,7 @@ SIDEBAR_GLYPHS = {
     "home": Glyph.HOME,
     "words": Glyph.WORDS,
     "learning": Glyph.LEARNING,
+    "history": Glyph.LEARNING,
     "account": Glyph.ACCOUNT,
     "settings": Glyph.SETTINGS,
     "help": Glyph.HELP,
@@ -440,6 +441,11 @@ class MainWindow(QMainWindow):
         """The pages `style_ahead` has still to look at, next first."""
 
     # -- pages ---------------------------------------------------------------------------
+
+    def add_history_page(self, page: QWidget, *, history_kept: bool) -> None:
+        """Add History under Learning only while the archive release gate is on."""
+        if history_kept:
+            self.add_page("history", _tr("History"), page)
 
     def add_page(
         self,

@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import (
+    QAction,
     QFont,
     QFontDatabase,
     QPainter,
@@ -37,6 +38,7 @@ from tools.ui_lab.checks import Finding, Waiver
 
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_layout import LATIN_FAMILIES
+from polyglotic_desktop.ui_next.main_window import MainWindow
 
 
 @pytest.fixture
@@ -286,6 +288,82 @@ def test_a_finding_on_a_new_part_fails_the_gate_unless_waived(
         assert finding["check"] == "accessible_name"
         assert ("waived" in finding) == bool(waivers)
         assert "## Code checks" in (out / "summary.md").read_text(encoding="utf-8")
+
+
+def test_main_window_with_no_visible_page_text_fails_empty_content(qapp) -> None:
+    window = MainWindow(QAction("Quit"))
+    empty = QWidget()
+    window.add_page("home", "Home", empty)
+    window.resize(1000, 740)
+    window.show()
+    window.go_to("home")
+    qapp.processEvents()
+    pieces = checks.record_text(window)
+    assert [
+        finding.check
+        for finding in checks._empty_content(
+            window, checks._content_text(window, pieces)
+        )
+    ] == ["empty_content"]
+
+    QLabel("Welcome", empty).show()
+    qapp.processEvents()
+    pieces = checks.record_text(window)
+    assert len(checks._content_text(window, pieces)) == 1
+    assert checks._empty_content(window, checks._content_text(window, pieces)) == []
+    window.close()
+    window.deleteLater()
+
+
+def test_content_text_excludes_sidebar_and_clipped_text_and_handles_standalone(
+    qapp,
+) -> None:
+    window = MainWindow(QAction("Quit"))
+    page = QWidget()
+    window.add_page("home", "Home", page)
+    clipped = QLabel("Outside", page)
+    clipped.setGeometry(-200, 20, 80, 20)
+    window.resize(1000, 740)
+    window.show()
+    qapp.processEvents()
+    pieces = checks.record_text(window)
+    assert checks._content_text(window, pieces) == []
+
+    positive = QLabel("Inside", page)
+    positive.setGeometry(20, 20, 80, 20)
+    positive.show()
+    qapp.processEvents()
+    assert len(checks._content_text(window, checks.record_text(window))) == 1
+
+    standalone = QLabel("Standalone")
+    standalone.resize(120, 30)
+    standalone.show()
+    qapp.processEvents()
+    assert len(checks._content_text(standalone, checks.record_text(standalone))) == 1
+    standalone.close()
+    window.close()
+    window.deleteLater()
+    qapp.processEvents()
+
+
+def test_sidebar_only_clipped_glyph_and_icon_only_are_empty_content(qapp) -> None:
+    for text, geometry in (
+        ("Clipped", (-30, 20, 60, 20)),
+        ("×", (20, 20, 30, 20)),
+    ):
+        window = MainWindow(QAction("Quit"))
+        page = QWidget()
+        window.add_page("home", "Home", page)
+        QLabel(text, page).setGeometry(*geometry)
+        window.resize(1000, 740)
+        window.show()
+        qapp.processEvents()
+        content = checks._content_text(window, checks.record_text(window))
+        assert content == []
+        assert len(checks._empty_content(window, content)) == 1
+        window.close()
+        window.deleteLater()
+        qapp.processEvents()
 
 
 class _Rows(QWidget):

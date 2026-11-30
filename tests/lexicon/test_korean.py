@@ -32,6 +32,15 @@ def test_the_irregular_stems_it_guesses() -> None:
     assert "살다" in bases("사는")  # ㄹ, lost before ㄴ
 
 
+def test_s_and_eu_irregular_stems_are_restored() -> None:
+    assert bases("지어요")[0] == "짓다"
+    assert bases("나아요")[0] == "낫다"
+    assert bases("그어요")[0] == "긋다"
+    assert "쓰다" in bases("써요")
+    assert "바쁘다" in bases("바빠요")
+    assert "예쁘다" in bases("예뻐요")
+
+
 def test_a_one_syllable_stem_is_a_verb_first_a_longer_one_a_noun() -> None:
     assert bases("먹는")[0] == "먹다"  # not 먹, ink
     assert bases("학교는")[0] == "학교"

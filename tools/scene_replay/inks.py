@@ -45,8 +45,8 @@ further from a dark panel than any link's colour."""
 BAND_PX = 10.0
 """How far under a row's text, in px at the text's own size, a word link's
 underline is looked for: the widest gap and the thickest bar the look offers
-(`views.caption_window.LINK_GAP_PX`, `LINK_PX`) with room to spare, and
-less than the room to the next row's ink."""
+(`views.caption_window.LINK_GAP_PX`, `LINK_PX`) with room to spare. The
+glyph mask keeps tightly spaced text from contributing to the band."""
 BAR_LEAST = 3
 """Px: a run narrower than this under a row is a stray edge of something
 else (the next item's underline, a glyph's soft edge), not an underline;
@@ -55,6 +55,8 @@ wider."""
 FONT_PX = 21.0
 """The text size the band is measured at (`caption_layout._link_bars`
 scales a bar by the font's px over this)."""
+GLYPH_EDGE_PX = 1
+"""Raster pixels to cover hinting at the top and sides of a glyph box."""
 
 
 @dataclass(frozen=True)
@@ -203,8 +205,8 @@ def read(image: QImage, frame: Frame, shapes: Sequence[Shape]) -> Frame:
     glyphs = np.zeros((height, width), dtype=bool)
     for shape in shapes:
         for left, top, right, bottom in shape.boxes:
-            y0, y1 = _span(top, bottom, height)
-            x0, x1 = _span(left, right, width)
+            y0, y1 = _span(top - GLYPH_EDGE_PX, bottom, height)
+            x0, x1 = _span(left - GLYPH_EDGE_PX, right + GLYPH_EDGE_PX, width)
             glyphs[y0:y1, x0:x1] = True
     rows = []
     for row, shape in zip(frame.rows, shapes, strict=True):

@@ -1,7 +1,6 @@
 """The Learning page (polyglotic-hq 262; 248's IA.md section 3; the user's
 F19, F29, F30): a card per language - its tier, its level, what it can do
-now - Learn another language, Word introductions with the three choices
-and what each does. Offscreen."""
+now - and Learn another language. Offscreen."""
 
 from collections.abc import Iterator
 
@@ -20,15 +19,35 @@ from polyglotic_desktop.core.learning.levels import (
 )
 from polyglotic_desktop.ui_next.learning_page import (
     LearningPage,
-    introductions_line,
     learnable,
+    what_it_gives,
 )
 from polyglotic_desktop.ui_next.os_words import pc_or_mac
-from polyglotic_desktop.ui_next.views.learning import LanguageCard, cards, offered
+from polyglotic_desktop.ui_next.pack_row import shown
+from polyglotic_desktop.ui_next.views.learning import (
+    LanguageCard,
+    PackLine,
+    cards,
+    offered,
+)
 
 HSK4 = KnownLine("hsk-2025", 4)
 MADE: list[LearningPage] = []
 """The pages a test made, deleted at its end (`deleted`)."""
+
+
+@pytest.mark.parametrize("generated", [False, True])
+def test_pack_row_labels_only_generated_recordings(generated: bool) -> None:
+    words, _, _ = shown(
+        "fr",
+        PackLine(
+            installed_version="1",
+            installed_size=1,
+            recorded_size=1,
+            recorded_generated=generated,
+        ),
+    )
+    assert ("AI voice" in words) is generated
 
 
 @pytest.fixture(autouse=True)
@@ -60,10 +79,10 @@ def test_learning_controls_say_what_they_change(qapp: QApplication) -> None:
 
     text = {item.text() for item in page.findChildren(QLabel)}
     buttons = {item.text() for item in page.findChildren(QPushButton)}
-    assert any("which new words captions highlight" in item for item in text)
+    assert any("set your level" in item for item in text)
     assert "Add language" in buttons
     assert "Learn it" not in buttons
-    assert "A few" in buttons
+    assert "A few" not in buttons
     assert "A few per caption" not in buttons
 
 
@@ -110,7 +129,7 @@ def test_learning_routes_to_the_words_section_by_its_name(
     assert page.open_words.text() == "Open Words"
     assert "Words and Anki" not in labels
     repeated_words_references = [item for item in labels if "Repeated words" in item]
-    assert len(repeated_words_references) == 2
+    assert len(repeated_words_references) == 1
     assert all("words you keep hearing" not in item for item in labels)
 
 
@@ -371,15 +390,24 @@ def test_a_double_click_on_learn_it_adds_one_language(page: LearningPage) -> Non
     assert len(wanted) == 2
 
 
-def test_word_introductions_are_chosen_and_explained(page: LearningPage) -> None:
-    chosen: list[object] = []
-    page.introductions_chosen.connect(chosen.append)
-    assert page.introductions.value() is WordIntroductions.A_FEW
-    page.introductions.choose(WordIntroductions.OFF)
-    assert chosen == [WordIntroductions.OFF]
-    off = introductions_line(WordIntroductions.OFF)
-    assert page.introductions_said.text() == off
-    assert page.sample.choice is WordIntroductions.OFF
+def test_learning_leaves_word_introductions_to_the_lab(qapp: QApplication) -> None:
+    """1036 moved word introductions to the Lab, which says what they do;
+    Learning's dictionary lines and its empty card still listed them
+    (1098). What each dictionary gives is still said."""
+    lines = {
+        "zh": what_it_gives("zh", Tier.FULL),
+        "en": what_it_gives("en", Tier.FULL),
+        "ja with its pack": what_it_gives("ja", Tier.BASIC, pack_here=True),
+        "th, none yet": what_it_gives("th", Tier.NONE),
+    }
+    page = made()
+    page.show_learning(LearningLanguages(), (), WordIntroductions.A_FEW)
+    lines["none learned"] = " ".join(
+        label.text() for label in page.none_yet.findChildren(QLabel)
+    )
+    for where, line in lines.items():
+        assert "introduction" not in line.lower(), where
+        assert "lookups" in line.lower(), where
 
 
 def test_with_nothing_learned_it_says_so(qapp: QApplication) -> None:
@@ -443,7 +471,7 @@ def test_the_same_again_rebuilds_nothing(page: LearningPage) -> None:
     page.show_learning(languages, shown, WordIntroductions.A_FEW, "zh")
     assert page.cards == before
     page.show_learning(languages, shown, WordIntroductions.EVERY, "zh")
-    assert page.introductions.value() is WordIntroductions.EVERY
+    assert page.cards == before
 
 
 def test_each_open_language_asks_for_its_own_level(qapp: QApplication) -> None:

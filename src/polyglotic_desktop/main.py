@@ -101,6 +101,7 @@ import json
 import logging
 import logging.handlers
 import os
+import signal
 import sys
 import tempfile
 import threading
@@ -130,6 +131,7 @@ from PySide6.QtCore import (
     QEvent,
     QLocale,
     QObject,
+    QPoint,
     Qt,
     QTimer,
     QTranslator,
@@ -159,13 +161,14 @@ from PySide6.QtWidgets import (
 from polyglotic_desktop import tunable_config
 from polyglotic_desktop.adapters.anki_package import GenankiDeckWriter
 from polyglotic_desktop.adapters.app_log import LIMIT as LOG_LIMIT
-from polyglotic_desktop.adapters.app_log import read_log
+from polyglotic_desktop.adapters.app_log import RUN_LOG, read_log
 from polyglotic_desktop.adapters.background_learning import BackgroundLearningStore
 from polyglotic_desktop.adapters.background_outbox import BackgroundOutbox
 from polyglotic_desktop.adapters.caption_word_breaks import (
     CaptionWordSplit,
     PackWordBreaks,
 )
+from polyglotic_desktop.adapters.crash_report import crash_report_text
 from polyglotic_desktop.adapters.crash_trace import CRASH_TRACE_CHECK_MS, CrashTrace
 from polyglotic_desktop.adapters.feedback_files import FeedbackFolder
 from polyglotic_desktop.adapters.japanese_dictionary import (
@@ -179,6 +182,15 @@ from polyglotic_desktop.adapters.json_settings import (
 from polyglotic_desktop.adapters.meanings_file import MeaningsShelf
 from polyglotic_desktop.adapters.problem_report_files import ProblemReportFolder
 from polyglotic_desktop.adapters.relaunch import relaunch as relaunch_app
+from polyglotic_desktop.adapters.run_health import (
+    FREEZE_AFTER_SECONDS,
+    FREEZE_POLL_SECONDS,
+    CleanShutdown,
+    FreezeWatch,
+    PreviousRun,
+    RunningNote,
+    new_run_id,
+)
 from polyglotic_desktop.adapters.spaced_split import SpacedSplit
 from polyglotic_desktop.adapters.sqlite_dictionary import FORMAT as DICTIONARY_FORMAT
 from polyglotic_desktop.adapters.sqlite_dictionary import (
@@ -187,8 +199,10 @@ from polyglotic_desktop.adapters.sqlite_dictionary import (
     GuardedDictionary,
     SqliteDictionary,
 )
+from polyglotic_desktop.adapters.sqlite_history import SqliteHistory, history_path
 from polyglotic_desktop.adapters.sqlite_learning import (
     LearningStoreFormatError,
+    LearningStoreMigrationError,
     SqliteLearningStore,
     delete_learning_data_at,
     open_learning_store,
@@ -204,6 +218,16 @@ from polyglotic_desktop.adapters.velopack_updates import (
     run_installer_hooks,
     this_appimage,
 )
+from polyglotic_desktop.adapters.windows_session import (
+    NativeSessionFilter,
+    WindowsSessionEnd,
+)
+from polyglotic_desktop.app.sessions import (
+    TICK_SECONDS,
+    CaptionArchiveSubscription,
+    caption_archive,
+    source_facts,
+)
 from polyglotic_desktop.connection.app import (
     FIRST_CHANNEL,
     LINUX_FIRST_CHANNEL,
@@ -212,6 +236,8 @@ from polyglotic_desktop.connection.app import (
     Release,
     this_release,
 )
+from polyglotic_desktop.connection.caption_check import captions_reach_server
+from polyglotic_desktop.core.history import KeepFor, Retention
 from polyglotic_desktop.core.learning.curriculum import ChosenWords, chosen_from
 from polyglotic_desktop.core.learning.first_known import (
     Before,
@@ -251,7 +277,11 @@ from polyglotic_desktop.core.lexicon.entries import (
     SCHEMES,
 )
 from polyglotic_desktop.core.lexicon.meanings import short_meaning
-from polyglotic_desktop.core.lexicon.pack_download import PackProgress, Problem
+from polyglotic_desktop.core.lexicon.pack_download import (
+    BUILT_IN_FIRST_RETRIES_MIN,
+    PackProgress,
+    Problem,
+)
 from polyglotic_desktop.core.lexicon.pack_download import Step as PackStep
 from polyglotic_desktop.core.lexicon.packs import (
     BuiltIn,
@@ -449,6 +479,7 @@ from polyglotic_desktop.ports.system import (
     Translocation,
     TypeText,
     TypingPermission,
+    WindowBackdrop,
 )
 from polyglotic_desktop.ports.updates import Update
 from polyglotic_desktop.ports.word_split import WordSplit
@@ -517,11 +548,22 @@ from polyglotic_desktop.ui.sign_in import (
     confirm_sign_out,
 )
 from polyglotic_desktop.ui.widgets import TextDialog
-from polyglotic_desktop.ui_next import caption_faces, capture_status, fonts, style
+from polyglotic_desktop.ui_next import (
+    caption_faces,
+    capture_status,
+    fonts,
+    style,
+    window_backdrop,
+)
 from polyglotic_desktop.ui_next import maintenance as maintenance_words
 from polyglotic_desktop.ui_next.account_page import AccountPage as NextAccountPage
+from polyglotic_desktop.ui_next.audio_clips import (
+    first_notice,
+    recording_stopped_notice,
+)
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow, notice_text
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
+from polyglotic_desktop.ui_next.crash_offer import offer_previous_crash
 from polyglotic_desktop.ui_next.dictation_key import (
     KeyBox,
     event_key,
@@ -549,6 +591,7 @@ from polyglotic_desktop.ui_next.languages import (
     target_languages,
 )
 from polyglotic_desktop.ui_next.learning_page import LearningPage, reset_question
+from polyglotic_desktop.ui_next.lookup_card import LookupCard
 from polyglotic_desktop.ui_next.main_window import MainWindow as NextMainWindow
 from polyglotic_desktop.ui_next.no_tray import keep_running
 from polyglotic_desktop.ui_next.os_words import (
@@ -1035,6 +1078,7 @@ class OsAdapters:
     os_name: Callable[[], Os]
     os_version: OsVersion
     data_folder: DataFolder
+    settings_folder: DataFolder
     show_error: ErrorBox
     seconds_since_launch: LaunchClock
     read_fonts: Callable[[], bool]
@@ -1067,8 +1111,15 @@ class OsAdapters:
     """The category of the app of a name (its executable's; a Mac's bundle
     id) on the known-apps list, playing or not: a music player's window is
     heard on Detect (polyglotic-hq 568)."""
+    window_titles: Callable[[int], tuple[str, ...] | None] = lambda _process_id: None
+    """An app's window titles by its process id, read on this PC for
+    History's call test only (polyglotic-hq 1027): None where they can't be
+    read, so a browser's lines wait for Keep."""
     sound_devices: Callable[[], SoundDevices] = SoundDevices
     """The speakers and mics plugged in, for Home's Sound (polyglotic-hq 372)."""
+    backdrop: Callable[[], WindowBackdrop] = lambda: window_backdrop.TINT
+    """The system's frosted material behind the caption windows and their
+    menus (polyglotic-hq 1105); a plain tint where the OS has none."""
     metered: Callable[[], bool] = lambda: False
     """Whether the OS calls the connection metered: a dictionary pack's
     download asks first on one (decision 0122), and an update found waits
@@ -1197,6 +1248,7 @@ def os_adapters(system: str = sys.platform) -> OsAdapters:
     from polyglotic_desktop.adapters import windows_credentials
     from polyglotic_desktop.platform.windows import (
         apps,
+        backdrop,
         capture,
         categories,
         devices,
@@ -1211,6 +1263,7 @@ def os_adapters(system: str = sys.platform) -> OsAdapters:
         startup,
         taskbar,
         text_input,
+        window_titles,
     )
     from polyglotic_desktop.platform.windows import one_copy as copies
     from polyglotic_desktop.platform.windows import system as windows
@@ -1257,12 +1310,14 @@ def os_adapters(system: str = sys.platform) -> OsAdapters:
         keys=keys.held,
         on_top=on_top.WindowsOnTop,
         foreground_watch=on_top.ForegroundWatch,
+        backdrop=backdrop.WindowsBackdrop,
         light_taskbar=taskbar.light_taskbar,
         taskbar_identity=taskbar.app_identity,
         store_package=package.store_package,
         os_name=windows.os_name,
         os_version=windows.os_version,
         data_folder=windows.data_folder,
+        settings_folder=windows.settings_folder,
         show_error=error_box.show_error,
         seconds_since_launch=process.seconds_since_launch,
         read_fonts=qt_calls.read_fonts,
@@ -1274,6 +1329,7 @@ def os_adapters(system: str = sys.platform) -> OsAdapters:
         window_is_ours=text_input.window_is_ours,
         common_apps=categories.COMMON_APPS,
         app_category=categories.category_of,
+        window_titles=window_titles.titles_of,
         sound_devices=devices.sound_devices,
         metered=metered,
     )
@@ -1290,6 +1346,7 @@ def macos_adapters() -> OsAdapters:
     (`platform/macos/not_yet`)."""
     from polyglotic_desktop.platform.macos import (
         apps,
+        backdrop,
         capture,
         categories,
         devices,
@@ -1353,6 +1410,7 @@ def macos_adapters() -> OsAdapters:
         keys=keys.MacKeys(),
         on_top=on_top.MacOnTop,
         foreground_watch=on_top.FrontWatch,
+        backdrop=backdrop.MacBackdrop,
         light_taskbar=mac.light_menu_bar,
         activate_from_tray=on_top.activate_from_status_item,
         taskbar_identity=not_yet.same_name,
@@ -1360,6 +1418,7 @@ def macos_adapters() -> OsAdapters:
         os_name=mac.os_name,
         os_version=mac.os_version,
         data_folder=mac.data_folder,
+        settings_folder=mac.data_folder,
         show_error=mac.show_error,
         seconds_since_launch=mac.seconds_since_launch,
         read_fonts=not_yet.not_done,
@@ -1394,6 +1453,7 @@ def linux_adapters() -> OsAdapters:
     saying so through its port (`platform/linux/not_yet`): dictation."""
     from polyglotic_desktop.platform.linux import (
         apps,
+        backdrop,
         capture,
         categories,
         devices,
@@ -1489,6 +1549,7 @@ def linux_adapters() -> OsAdapters:
         keys=not_yet.no_keys,
         on_top=on_top.LinuxOnTop,
         foreground_watch=not_yet.NoForegroundWatch,
+        backdrop=backdrop.KdeBlur,
         light_taskbar=hints.light_panel,
         # the menu entry and icon, written by the AppImage itself (561)
         taskbar_identity=partial(
@@ -1499,6 +1560,7 @@ def linux_adapters() -> OsAdapters:
         os_name=linux.os_name,
         os_version=linux.os_version,
         data_folder=linux.data_folder,
+        settings_folder=linux.data_folder,
         show_error=linux.show_error,
         seconds_since_launch=linux.seconds_since_launch,
         read_fonts=not_yet.not_done,
@@ -1799,6 +1861,7 @@ def caption_look(value: AppSettings, own: Iterable[str] = ()) -> CaptionLook:
         vibrance=value.caption_vibrance,
         thickness=value.caption_weight,
         edge=TextEdge(value.caption_edge),
+        frosted=value.caption_frosted,
     )
 
 
@@ -2267,6 +2330,79 @@ def wire_caption_windows(
     return asked
 
 
+def wire_history(
+    history: CaptionArchiveSubscription,
+    sources: Sources,
+    apps: AppList,
+    window_titles: Callable[[int], tuple[str, ...] | None],
+    parent: QObject,
+) -> QTimer:
+    """History's call test fed what the sources are (polyglotic-hq 1027,
+    1028 item 10): each captured app's process and name, its category,
+    the apps with sound found last (for whole-PC capture) and a browser's
+    window titles - read here, kept in memory, never stored or sent. Its
+    tick writes held lines and ends quiet calls when nothing is heard."""
+    history.describe = partial(
+        source_facts,
+        app_of=sources.app_of,
+        category_of=sources.category_of_source,
+        playing=apps.playing_apps,
+        titles=window_titles,
+    )
+    tick = QTimer(parent, interval=round(TICK_SECONDS * 1000))
+    tick.timeout.connect(history.tick)
+    tick.start()
+    return tick
+
+
+def show_history_session_end(
+    summary: object,
+    history: CaptionArchiveSubscription | None,
+    windows: CaptionWindows,
+    *,
+    game_notice_seen: bool | Callable[[], bool] = True,
+    game_notice_shown: Callable[[], None] | None = None,
+    never_keep_game: Callable[[str], None] | None = None,
+) -> None:
+    """Finish History once and show its end card when the feature is on."""
+    if history is None:
+        return
+    finished = history.finish_session()
+    captions = getattr(summary, "captions", finished.captions)
+
+    def delete() -> None:
+        for session_id in finished.session_ids:
+            history.delete_session(session_id)
+
+    count = captions if isinstance(captions, int) else finished.captions
+    notice_was_seen = (
+        game_notice_seen() if callable(game_notice_seen) else game_notice_seen
+    )
+    if not notice_was_seen and finished.games:
+        game_session, game_name = finished.games[0]
+        if game_notice_shown is not None:
+            game_notice_shown()
+
+        def decline_game() -> None:
+            if never_keep_game is not None:
+                never_keep_game(game_name)
+            history.delete_session(game_session)
+
+        windows.show_session_end(
+            count,
+            kept=not finished.never_kept,
+            delete=delete,
+            game_kept=True,
+            never_keep_game=decline_game,
+        )
+    else:
+        windows.show_session_end(
+            count,
+            kept=not finished.never_kept,
+            delete=delete,
+        )
+
+
 def wire_transcripts(transcripts: Transcripts, desktop: DesktopApp) -> None:
     """The transcript windows in step with the app: opened from a caption
     window's Open transcript and the tray's Transcript menu; captions, the
@@ -2318,6 +2454,12 @@ def wire_transcripts(transcripts: Transcripts, desktop: DesktopApp) -> None:
             actions[actions.index(desktop.report_problem) - 1], transcripts.menu
         )
     follow_transcripts(transcripts)
+
+
+def _wire_pack_lookup(packs: PackDelivery, card: LookupCard | None) -> None:
+    """Refresh the shared lookup card when one of its dictionaries is ready."""
+    if card is not None:
+        packs.readied.connect(card.dictionary_ready)
 
 
 def follow_transcripts(transcripts: Transcripts) -> None:
@@ -2451,6 +2593,7 @@ def presets_state(value: AppSettings) -> tuple[object, ...]:
         value.preset_names,
         value.preset_parents,
         value.own_presets,
+        value.caption_faces,
         tuple(getattr(value, name) for name in use_presets.PRESET_SETTINGS),
     )
 
@@ -2674,7 +2817,7 @@ def look_changes(
         markers = [marked for marked in markers if marked != name]
     if not restoring_quiet and (explicit_scripts or scripts_changed):
         markers.append("reading_lines")
-    if look.japanese_reading is not JapaneseReading.KANA:
+    if look.japanese_reading is not JapaneseReading.BOTH:
         markers.append("japanese_reading")
     changes["changed"] = tuple(markers)
     return changes
@@ -2721,6 +2864,7 @@ def look_settings(look: CaptionLook) -> dict[str, object]:
         "caption_vibrance": look.vibrance,
         "caption_weight": look.thickness,
         "caption_edge": look.edge.value,
+        "caption_frosted": look.frosted,
     }
 
 
@@ -2952,9 +3096,29 @@ class Panels:
     # -- presets (polyglotic-hq 556) ----------------------------------------------------
 
     def _reset_preset(self, key: str) -> None:
-        self._losing_step(
-            Undo.RESTORED, key, lambda value: use_presets.reset(value, key)
-        )
+        self._losing_step(Undo.RESTORED, key, self._preset_defaults(key))
+
+    @staticmethod
+    def _preset_defaults(key: str) -> Callable[[AppSettings], AppSettings]:
+        """Restore a built-in and its script faces to today's defaults.
+
+        Faces are app-wide rather than preset settings, but Restore means the
+        built-in's complete current appearance.  In particular, old explicit
+        CJK and Arabic families must not pin a former brush-style default.
+        """
+
+        def restored(value: AppSettings) -> AppSettings:
+            faces = {
+                code: family
+                for code, family in value.caption_faces.items()
+                if fonts.script(code) not in {*fonts.CJK_SCRIPTS, "ar"}
+            }
+            return replace(
+                use_presets.reset(value, key),
+                caption_faces=faces,
+            )
+
+        return restored
 
     def choose_preset(self, key: str) -> None:
         """A preset picked - from a window's dropdown, Settings or the
@@ -3480,9 +3644,6 @@ class Hub:
         self.learning.languages_wanted.connect(self._languages_wanted)
         self.packs: PackDelivery | None = None
         """The dictionary packs (`use_packs`, decision 0122)."""
-        self.learning.introductions_chosen.connect(
-            lambda choice: desktop.settings.update(**introductions_changes(choice))
-        )
         self.learning.choices_chosen.connect(
             lambda code, chosen: desktop.settings.update(
                 **language_choices_changes(desktop.settings.value, code, chosen)
@@ -3526,8 +3687,12 @@ class Hub:
         )
         self.settings.learning_wanted.connect(lambda: self.window.go_to("learning"))
         self.settings.lab_load_wanted.connect(self.open_load)
+        self.settings.introductions_chosen.connect(
+            lambda choice: desktop.settings.update(**introductions_changes(choice))
+        )
         self.learning.load.lab_wanted.connect(self.open_lab_load)
         windows.all_settings_wanted.connect(self.open_caption_settings)
+        windows.saved_sentences_wanted.connect(self.open_saved_sentences)
         windows.customise_wanted.connect(self.open_presets)
         windows.preset_step.connect(self.name_preset)  # its naming steps (587)
         self.settings.interface_language_chosen.connect(
@@ -4164,6 +4329,39 @@ class Hub:
         self.settings.show_section("dictation")
         self.show(picker=False)
 
+    def open_saved_sentences(self) -> None:
+        """A caption window's Saved sentences button (polyglotic-hq 1010):
+        the main window in front, on Words, its first language's section
+        open and scrolled to its Saved sentences card - once the page is
+        laid out, as `open_lab_load`: the card fills as it comes into view.
+        Without a dictionary there's no Words page: the main window."""
+        page = self.words
+        if page is None:
+            self.show(picker=False)
+            return
+        self.window.go_to("words")
+        if page.sections:
+            page.sections[0].heading.setChecked(True)  # shown, if it was closed
+        self.show(picker=False)
+        QTimer.singleShot(0, self._to_saved_sentences)
+
+    def _to_saved_sentences(self) -> None:
+        page = self.words
+        inner = page.widget() if page is not None else None
+        if page is None or inner is None:
+            return
+        card = page.first.sentences
+        holders: list[QWidget] = []  # the boxes it is in, the outermost first
+        holder = card.parentWidget()
+        while holder is not None and holder is not page:
+            holders.insert(0, holder)
+            holder = holder.parentWidget()
+        for each in holders:  # each laid out now, as it fills in
+            if (layout := each.layout()) is not None:
+                layout.activate()
+        top = card.mapTo(inner, QPoint(0, 0)).y()
+        page.verticalScrollBar().setValue(max(0, top - style.px(16)))
+
     def open_hotkeys_settings(self) -> None:
         """The tray's hotkey conflict item: the main window in front, on
         Settings > Hotkeys (polyglotic-hq 966)."""
@@ -4467,7 +4665,7 @@ class Hub:
             self.windows.show_window(key)
 
     def open_transcript(self, key: str) -> None:
-        self.windows.transcript_wanted.emit(key)
+        self.windows.transcript_wanted.emit(key, None)
 
     def set_whole_system(self, on: bool) -> None:
         self.desktop.settings.update(whole_system=on)
@@ -4506,6 +4704,9 @@ class Interface:
     transcripts: Transcripts
     panels: Panels
     hub: Hub
+    history: CaptionArchiveSubscription | None = None
+    """History's subscription when its switch is on (polyglotic-hq 1027)."""
+    history_archive: SqliteHistory | None = None
 
     def close(self) -> None:
         """Every window closed, their choices saved (the app is quitting) -
@@ -4513,6 +4714,10 @@ class Interface:
         self.panels.save_look()
         self.hub.keep_size()  # while the caption windows still follow a change
         self.transcripts.close()
+        if self.history is not None:
+            self.history.close()
+        if self.history_archive is not None:
+            self.history_archive.close()
         self.windows.close()
         self.hub.close()
 
@@ -4844,8 +5049,8 @@ class PackDelivery(QObject):
     _warmed = Signal(object)  # a pack's dictionary, its split read, from its thread
     changed = Signal()
     """Learning's cards change: a pack in or out, or the list arrived."""
-    readied = Signal()
-    """A pack's word split has read its data (`ready`)."""
+    readied = Signal(str)
+    """A language pack's word split has read its data (`ready`)."""
     line_changed = Signal(str)
     """A language's pack line changed: its row only (`line`)."""
     notice = Signal(str)
@@ -4870,6 +5075,7 @@ class PackDelivery(QObject):
         explained: MeaningsShelf | None = None,
         explained_in: str | None = None,
         traditional_japanese_glosses: bool = False,
+        schedule_after: Callable[[float, Callable[[], None]], None] | None = None,
     ) -> None:
         """`built_in`: each language whose dictionary is built into the
         app, and its name (`{"zh": "cedict"}`), in `built_in_folder`: its
@@ -4887,8 +5093,25 @@ class PackDelivery(QObject):
         self.built_in = dict(built_in or {})
         self._built_in_folder = built_in_folder
         self._learning = learning
+        self._schedule_after = schedule_after or (
+            lambda seconds, callback: QTimer.singleShot(round(seconds * 1000), callback)
+        )
+        self._built_in_fetching: set[str] = set()
+        self._built_in_retry_at: dict[str, int] = {}
+        self._built_in_retry_pending: set[str] = set()
         self._recorded: dict[str, SqliteAudio] = {}  # each pack's audio file
         self.folder_path = folder
+        # A carried pack is a fallback, not an undeletable second copy.  A
+        # marker in the learner's pack folder remembers that they removed it;
+        # app updates may replace the read-only installer folder, but must not
+        # silently opt them back in (project 1127).
+        removed_bundles = folder / ".removed-bundled-packs"
+        try:
+            removed = set(removed_bundles.read_text(encoding="utf-8").splitlines())
+        except FileNotFoundError:
+            removed = set()
+        self._removed_bundles_path = removed_bundles
+        self._removed_bundles = removed
         self.also = tuple(also)
         self.basic = basic
         self.meanings = meanings
@@ -4949,6 +5172,8 @@ class PackDelivery(QObject):
 
         folder = PackFolder(self.folder_path, self.also)
         for (language, meanings), (pack, path) in sorted(folder.installed().items()):
+            if path.parent != self.folder_path and language in self._removed_bundles:
+                continue
             held = self.here.get(language)
             if held is not None and held[0].meanings == self.meanings:
                 continue  # the learner's meanings first, else English
@@ -5047,7 +5272,34 @@ class PackDelivery(QObject):
         learned = set(self._learning())
         for language, dictionary in sorted(self.built_in.items()):
             if language in learned:
+                if self._recorded_size(language) == 0:
+                    self._built_in_fetching.add(language)
                 self.deliveries.want(language, "", built_in=dictionary)
+
+    def _retry_built_in(self, language: str) -> None:
+        """Try initial built-in riders again at each short backoff."""
+        if language in self._built_in_retry_pending:
+            return
+        at = self._built_in_retry_at.get(language, 0)
+        if at >= len(BUILT_IN_FIRST_RETRIES_MIN):
+            return
+        self._built_in_retry_at[language] = at + 1
+        self._built_in_retry_pending.add(language)
+
+        def retry() -> None:
+            if language not in self._built_in_retry_pending:
+                return
+            self._built_in_retry_pending.discard(language)
+            if (
+                self.deliveries is None
+                or language not in self._learning()
+                or language not in self.built_in
+            ):
+                return
+            self._built_in_fetching.add(language)
+            self.deliveries.want(language, "", built_in=self.built_in[language])
+
+        self._schedule_after(BUILT_IN_FIRST_RETRIES_MIN[at].value * 60.0, retry)
 
     # -- what Learning shows ------------------------------------------------------
 
@@ -5085,6 +5337,14 @@ class PackDelivery(QObject):
                 )
                 if offer is not None
                 else 0
+            ),
+            recorded_generated=(
+                any(
+                    rider.kind == "audio" and rider.generated
+                    for rider in riders_wanted(offer, self.reader)
+                )
+                if offer is not None
+                else self._recorded_generated(code)
             ),
             installed_version=here[0].version if here is not None else "",
             installed_size=here[0].size if here is not None else 0,
@@ -5143,7 +5403,12 @@ class PackDelivery(QObject):
         """Its pack out of the lookups, closed, and deleted from this PC - one
         the learner downloaded; the installer's own stays (decision 0124)."""
         if code in self.here and self.here[code][1].parent != self.folder_path:
-            return
+            self._removed_bundles.add(code)
+            self._removed_bundles_path.parent.mkdir(parents=True, exist_ok=True)
+            self._removed_bundles_path.write_text(
+                "".join(f"{language}\n" for language in sorted(self._removed_bundles)),
+                encoding="utf-8",
+            )
         held = self.here.pop(code, None)
         self.basic.pop(code, None)
         self.ready.discard(code)
@@ -5170,6 +5435,14 @@ class PackDelivery(QObject):
     @Slot(object)
     def _step(self, progress: PackProgress) -> None:
         code = progress.language
+        if code in self._built_in_fetching:
+            if progress.step is PackStep.DONE:
+                self._built_in_fetching.discard(code)
+                self._built_in_retry_at.pop(code, None)
+                self._built_in_retry_pending.discard(code)
+            elif progress.step is not PackStep.CANCELLED and progress.stopped:
+                self._built_in_fetching.discard(code)
+                self._retry_built_in(code)
         if progress.step is PackStep.CANCELLED:
             self.progress.pop(code, None)
         else:
@@ -5297,7 +5570,7 @@ class PackDelivery(QObject):
         language = next((c for c, d in self.basic.items() if d is dictionary), None)
         if language is not None and language not in self.ready:
             self.ready.add(language)
-            self.readied.emit()
+            self.readied.emit(language)
 
     @Slot(object, object, object)
     def _rider_in(self, offer: PackOffer | BuiltIn, rider: Rider, path: Path) -> None:
@@ -5321,6 +5594,10 @@ class PackDelivery(QObject):
     def _recorded_size(self, code: str) -> int:
         recorded = self._recorded.get(code)
         return recorded.size if recorded is not None else 0
+
+    def _recorded_generated(self, code: str) -> bool:
+        recorded = self._recorded.get(code)
+        return recorded is not None and recorded.info.get("generated") != "false"
 
     def _credits(self, code: str, offer: PackOffer | None) -> str:
         """The pack's credits from the list, and its recorded words' from
@@ -5509,8 +5786,63 @@ def new_interface(
     # every save dialog opens where the last save went, or in Documents -
     # never the install folder an update replaces (polyglotic-hq 244)
     save_folder = SaveFolder(store)
+    # History (polyglotic-hq 1027), switched off until its legal check and
+    # notice (1028): off, there's no file, no thread and no subscription.
+    # On, what each source is comes from the sources (`wire_history`).
+    value = desktop.settings.value
+    keep_for = next(
+        (choice for choice in KeepFor if choice.value == value.history_keep_for),
+        KeepFor.FOREVER,
+    )
+    rules = Retention(keep_for, frozenset(value.history_never_keep_from))
+    history = caption_archive(
+        history_path(),
+        rules=rules,
+        now=lambda: datetime.now(UTC),
+        enabled=desktop.settings.value.history_enabled,
+    )
+    first_kept_pending = bool(
+        history is not None and not desktop.settings.value.kept_session_notice_shown
+    )
+
+    def keep_caption(update: CaptionUpdate) -> None:
+        nonlocal first_kept_pending
+        assert history is not None
+        history(update)
+        if first_kept_pending:
+            first_kept_pending = False
+            # Mark on presentation, so a restart cannot repeat an unanswered notice.
+            desktop.settings.update(kept_session_notice_shown=True)
+            windows.show_kept_notice()
+
+    if history is not None:
+        windows.line_for = history.line_for
+
+        def follow_history_settings() -> None:
+            current = desktop.settings.value
+            current_keep_for = next(
+                (
+                    choice
+                    for choice in KeepFor
+                    if choice.value == current.history_keep_for
+                ),
+                KeepFor.FOREVER,
+            )
+            history.set_retention(
+                Retention(
+                    current_keep_for,
+                    frozenset(current.history_never_keep_from),
+                )
+            )
+
+        desktop.settings.changed.connect(follow_history_settings)
     transcripts = Transcripts(
-        windows, store, learner=tools, parent=desktop, save_folder=save_folder
+        windows,
+        store,
+        learner=tools,
+        parent=desktop,
+        save_folder=save_folder,
+        finished_caption=keep_caption if history is not None else None,
     )
     panels = Panels(desktop.settings, windows)
     windows.links_wanted.connect(
@@ -5555,6 +5887,30 @@ def new_interface(
         OpenLanguages(store),
     )
     start_parts.done("hub")  # the main window's wiring, after its pages
+    history_archive: SqliteHistory | None = None
+    if history is not None:
+        # History is switched off by default.  Keep its Qt pages (and the
+        # session page they use) out of the start-up import set until the
+        # learner has actually enabled it.
+        from polyglotic_desktop.ui_next.history_page import HistoryPage
+
+        history_archive = SqliteHistory(
+            history_path(), rules=rules, now=datetime.now(UTC)
+        )
+
+        def change_history_retention(changed: Retention) -> None:
+            desktop.settings.update(
+                history_keep_for=changed.keep_for.value,
+                history_never_keep_from=tuple(sorted(changed.never_keep_from)),
+            )
+
+        page = HistoryPage(
+            history_archive,
+            retention=rules,
+            retention_changed=change_history_retention,
+            start_captioning=hub.picker.start,
+        )
+        hub.window.add_history_page(page, history_kept=True)
     # the text size changed - Windows' or the app's own (Settings > App)
     hub.window.text_size_changed.connect(transcripts.restyle)
     hub.window.text_size_changed.connect(windows.restyle)  # their chrome
@@ -5563,7 +5919,7 @@ def new_interface(
     hub.window.text_size_changed.connect(lambda: style.size_qt_parts(menu))
     menu.aboutToShow.connect(lambda: style.size_qt_parts(menu))  # later submenus
     style.size_qt_parts(menu)
-    return Interface(windows, transcripts, panels, hub)
+    return Interface(windows, transcripts, panels, hub, history, history_archive)
 
 
 def connection_state(
@@ -5847,9 +6203,12 @@ def plan_shown(plan: protocol.PlanState) -> PlanShown:
 
 
 def _is_text_input(widget: QWidget | None) -> bool:
-    return widget is not None and (
-        isinstance(widget, (QLineEdit, QPlainTextEdit, QTextEdit))
-        or widget.testAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled)
+    if isinstance(widget, (QLineEdit, QPlainTextEdit, QTextEdit)):
+        return not widget.isReadOnly()
+    return bool(
+        widget is not None
+        and widget.testAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled)
+        and widget.inputMethodQuery(Qt.InputMethodQuery.ImEnabled)
     )
 
 
@@ -6725,7 +7084,7 @@ def apply_interface_language_choice(
 class FirstChoice:
     """What the first screen chose: what's shared, and the yes."""
 
-    choices: tuple[bool, bool, bool]
+    choices: tuple[bool, bool, bool, bool]
     agreement: Agreement | None
 
 
@@ -6755,6 +7114,7 @@ def first_run(
     running_language: str | None = None,
     *,
     sign_in_dialog: Callable[[], EmailSignIn | SignInDialog] | None = None,
+    country: str | None = None,
 ) -> FirstRun:
     """At start, the first run's screens, one after another, each after the
     first with Back (polyglotic-hq 250, the user's F4; 658; `ui.first_run`):
@@ -6837,7 +7197,15 @@ def first_run(
         nonlocal first, answered
         answered = True
         tester = None if settings.value.cohort is None else is_tester(settings.value)
-        shown = screen("consent", lambda: ConsentDialog(consent, tester=tester))
+        shown = screen(
+            "consent",
+            lambda: ConsentDialog(
+                consent,
+                tester=tester,
+                country=country,
+                history_enabled=settings.value.history_enabled,
+            ),
+        )
         assert isinstance(shown, ConsentDialog)
         result = asked(shown, shown.back, back)
         if result == BACK:
@@ -6975,6 +7343,7 @@ class QtExchange(QObject):
         is kept (`delete_closed_learning_data`)."""
         self.delete_here = False
         """Set when the user also asked to delete the data on this PC."""
+        self.delete_local_clips: Callable[[], None] = lambda: None
         self.after_pack_learners_open: Callable[[Callable[[], None]], None] = (
             lambda call: call()
         )
@@ -7010,6 +7379,7 @@ class QtExchange(QObject):
             self.after_pack_learners_open(self._delete_from_this_pc)
 
     def _delete_from_this_pc(self) -> None:
+        self.delete_local_clips()
         every = self.tools.every
         for each in every:
             each.vocabulary.delete_learning_data()
@@ -7114,7 +7484,7 @@ def diagnostics_on_for_testers(exchange: DataExchange) -> bool:
     current = exchange.consent
     if current is None or (current.usage and current.crashes):
         return False
-    exchange.choose_consent(True, True, current.exposures)
+    exchange.choose_consent(True, True, current.exposures, current.word_gaps)
     log.info("an alpha tester: crash reports and usage statistics on")
     return True
 
@@ -7688,7 +8058,6 @@ class Sources:
         *,
         everything_else_capture: Callable[[int], AudioCapture],
         sample_capture: Callable[[], AudioCapture | None] | None = None,
-        on_call: Callable[[str], None] | None = None,
     ) -> None:
         self.pipeline = pipeline
         self.signed_in = signed_in
@@ -7702,7 +8071,6 @@ class Sources:
         self._mic_capture = mic_capture
         self._everything_else_capture = everything_else_capture
         self._sample_capture = sample_capture
-        self._on_call = on_call or (lambda _name: None)
         self.sample_on = False
         self.sample_kept = False  # ended, its window kept for lookups (208)
         self._sample: AudioCapture | None = None  # the one playing, if any
@@ -7733,6 +8101,15 @@ class Sources:
         """The category of the source captured as `source_id` (the last it
         was captured as), else `other`."""
         return self._categories.get(source_id, SourceCategory.OTHER)
+
+    def app_of(self, source_id: str) -> tuple[int, str] | None:
+        """The process id and name of the app captured now as `source_id`,
+        on this PC only, for local History source descriptions."""
+        apps = self.plan.apps if self.plan is not None else ()
+        return next(
+            ((p, name) for p, name, _ in apps if self.ids.get(name) == source_id),
+            None,
+        )
 
     def app_id(self, name: str) -> SourceId:
         """The source id of the app called `name`: the same each time it's
@@ -7887,8 +8264,6 @@ class Sources:
                 capture = self._app_capture(process_id, name)
                 self._buffers[source_id] = self.pipeline.add_source(source, capture)
                 self._categories[source_id] = category
-                if category is SourceCategory.CALL:
-                    self._on_call(name)
             elif source_id == SAMPLE:
                 assert self._sample_capture is not None
                 sample = self._sample_capture()
@@ -7936,33 +8311,6 @@ class Sources:
             " and everything else" if plan.everything_else else "",
             " and the mic" if plan.mic else "",
         )
-
-
-def queue_call_notice(settings: Settings, parent: QWidget, name: str) -> None:
-    """Record and open the notice once, after the capture settings have settled."""
-
-    def show() -> None:
-        shown = settings.value.call_notices_shown
-        if name in shown:
-            return
-        settings.update(call_notices_shown=(*shown, name))
-        box = QMessageBox(parent)
-        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        box.setIcon(QMessageBox.Icon.Information)
-        box.setText(
-            QApplication.translate(
-                "CallNotice",
-                "In some places everyone on a call has to agree before it's captioned. Tell the people you're talking with.",
-            )
-        )
-        box.addButton(
-            QApplication.translate("CallNotice", "Got it"),
-            QMessageBox.ButtonRole.AcceptRole,
-        )
-        box.open()
-
-    # Updating settings emits changed, which can call Sources.follow again.
-    QTimer.singleShot(0, parent, show)
 
 
 def start_interface_language(
@@ -8346,13 +8694,15 @@ def tools_beside(
     return opened
 
 
-def start_logging(data: Path) -> None:
+def start_logging(data: Path, run: str | None = None) -> None:
     """To a rotating file in the data folder - the log the feedback form
     shows and attaches, where an exception is written as its type and
     place only (`ContentFreeLog`) - and, from source, to the console as
     well (installed, the app has none: sys.stderr is None). From source
     too, so a report sent while trying the app carries its log
-    (polyglotic-hq project 062)."""
+    (polyglotic-hq project 062). `run`: this run's id, as its first line
+    (`app_log.RUN_LOG`), so the next start can find this run's lines if
+    it ends improperly (polyglotic-hq 1009)."""
     form = "%(asctime)s %(levelname)s %(name)s: %(message)s"
     folder = data / "logs"
     folder.mkdir(parents=True, exist_ok=True)
@@ -8372,6 +8722,8 @@ def start_logging(data: Path) -> None:
     root.setLevel(logging.INFO)
     for handler in handlers:
         root.addHandler(handler)
+    if run is not None:
+        logging.getLogger(RUN_LOG).info("run %s", run)
     # The caption log (core.listening.delays; polyglotic-hq 271): a line per
     # caption event, several a second while someone talks - in a file of
     # its own, so it never pushes the app's own lines out of theirs.
@@ -8386,6 +8738,46 @@ def start_logging(data: Path) -> None:
     caption_log.addHandler(captions)
     caption_log.propagate = False
     start_trace(data, folder)
+
+
+def _start_run_evidence(
+    data: Path,
+    settings_data: Path,
+    version: str,
+    os_version: str,
+    *,
+    migrate: bool,
+) -> tuple[str, RunningNote, PreviousRun | None, str | None]:
+    """Move old evidence, start its log, then claim the previous run."""
+    migration_warnings: list[str] = []
+    if migrate:
+        from polyglotic_desktop.platform.windows.content import (
+            log_warnings,
+            move_content,
+        )
+
+        # Before logging and the previous run's evidence: an older build's
+        # note and polyglotic.log are still in roaming until moved (1145).
+        migration_warnings = move_content(settings_data, data)
+    # This run's id is the note, first log line and trace's first line (1009).
+    run_id = new_run_id()
+    start_logging(data, run_id)
+    if migrate:
+        log_warnings(migration_warnings)
+    run_note = RunningNote(data, version, run_id=run_id)
+    previous_run = run_note.previous()
+    # Read the previous run's evidence before CrashTrace.start() rotates it.
+    previous_crash_report = (
+        crash_report_text(
+            data / "logs",
+            run=previous_run.run_id,
+            app_version=previous_run.version,
+            os_version=os_version,
+        )
+        if previous_run is not None
+        else None
+    )
+    return run_id, run_note, previous_run, previous_crash_report
 
 
 def start_trace(data: Path, folder: Path) -> bool:
@@ -8482,7 +8874,7 @@ class CrashLog:
 
     def __init__(
         self,
-        show_failure: Callable[[], None] | None = None,
+        show_failure: Callable[[BaseException], None] | None = None,
         marker: Path | None = None,
     ) -> None:
         self.show_failure = show_failure
@@ -8506,7 +8898,7 @@ class CrashLog:
         log.error("uncaught %s %s, at %s", type_name(kind), stage, where(tb))
         self._note(type_name(kind), where(tb), at_start=not self.running)
         if not self.running and self.show_failure is not None:
-            self.show_failure()
+            self.show_failure(value)
 
     def uncaught_in_thread(self, args: threading.ExceptHookArgs) -> None:
         if args.exc_type is SystemExit:
@@ -8562,8 +8954,21 @@ def last_crash(marker: Path) -> LastCrash | None:
     )
 
 
-def show_start_failure(data: Path, show_error: ErrorBox) -> None:
+def show_start_failure(
+    data: Path, show_error: ErrorBox, failure: BaseException | None = None
+) -> None:
     """The box an installed app shows when it can't start."""
+    if isinstance(failure, LearningStoreMigrationError):
+        show_error(
+            "Polyglotic",
+            QApplication.translate(
+                "main",
+                "Polyglotic couldn't start because upgrading your learning data "
+                "would have changed information already saved there. Nothing was "
+                "written. Please contact us before trying again.",
+            ),
+        )
+        return
     show_error(
         "Polyglotic",
         "Polyglotic couldn't start, and has closed.\n\n"
@@ -9488,6 +9893,7 @@ def this_copy(argv: list[str] | None = None) -> FirstCopy | None:
     except NoOsAdapters:
         return None
     data = args.data or system.data_folder()
+    settings = args.data or system.settings_folder()
     name = one_copy.copy_name(data, one_copy.user())
     if args.command is not None:
         sys.exit(tell_the_copy(name, args.command))
@@ -9500,7 +9906,7 @@ def this_copy(argv: list[str] | None = None) -> FirstCopy | None:
         sys.exit(0)
     use_qt_platform(system.qt_platform)
     app = QApplication(sys.argv[:1])  # the learner's language, from the file as it is
-    start_interface_language(app, ReadOnlySettings(data / "settings.json"))
+    start_interface_language(app, ReadOnlySettings(settings / "settings.json"))
     system.show_error("Polyglotic", one_copy.not_answering())
     sys.exit(1)
 
@@ -9545,6 +9951,80 @@ def windows_deleted() -> None:
             break
         shiboken6.delete(alive[0])
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def usage_statistics_country(
+    consent: ConsentChoice | None,
+    system_locale: Callable[[], QLocale] | None = None,
+) -> str | None:
+    """Return the OS country used for a fresh profile's usage default.
+
+    The OS region is private input to the default, not diagnostic data: record
+    which source was consulted without recording the country it returned.
+    """
+    if consent is not None:
+        return None
+    log.info("usage-statistics default country source: OS region")
+    read_locale = QLocale.system if system_locale is None else system_locale
+    return QLocale.territoryToCode(read_locale().territory()) or None
+
+
+def first_run_from_os_region[FirstRunResult](
+    consent: ConsentChoice | None,
+    start: Callable[[str | None], FirstRunResult],
+    system_locale: Callable[[], QLocale] | None = None,
+) -> FirstRunResult:
+    """Start the first-run flow with the fresh profile's OS-region default.
+
+    This narrow startup seam keeps the country handoff testable without
+    replacing the many collaborators owned by ``main``'s full startup.
+    """
+    return start(usage_statistics_country(consent, system_locale))
+
+
+FREEZE_HEARTBEAT_MS = 1000
+"""The interface's heartbeat to the freeze watch (ms, 250-1000): one a second."""
+QUIT_SIGNALS = ("SIGINT", "SIGTERM")
+"""Ctrl+C from source, and a termination asked of the process (a Linux
+session's end, `kill`): each quits as tray Quit does (polyglotic-hq 1009)."""
+
+
+def quit_on_signals(app: QApplication) -> None:
+    """Each of `QUIT_SIGNALS` ends the event loop, so the one quit path
+    (`aboutToQuit`) runs. Python runs the handler on the interface thread
+    between two of its own steps - its timers run some every second - and
+    the handler only asks the loop, at its next turn. Before this nothing
+    handled Ctrl+C: Python raised KeyboardInterrupt inside whichever slot
+    ran next, and `CrashLog` lets that one pass."""
+
+    def asked(_number: int, _frame: object) -> None:
+        QTimer.singleShot(0, lambda: app.exit(0))
+
+    for name in QUIT_SIGNALS:
+        number = getattr(signal, name, None)
+        if number is not None:
+            signal.signal(number, asked)
+
+
+def start_freeze_watch(
+    app: QApplication,
+    trace: CrashTrace,
+    *,
+    after: float = FREEZE_AFTER_SECONDS,
+    poll: float = FREEZE_POLL_SECONDS,
+    heartbeat_ms: int = FREEZE_HEARTBEAT_MS,
+) -> tuple[FreezeWatch | None, QTimer]:
+    """Install the production UI heartbeat and its background freeze watch,
+    writing to `trace`'s file as it is at the time (it can start again)."""
+    watch = (
+        FreezeWatch(lambda: trace.stream, after=after, poll=poll)
+        if trace.stream is not None
+        else None
+    )
+    heartbeat = QTimer(app, interval=heartbeat_ms)
+    if watch is not None:
+        heartbeat.timeout.connect(watch.beat)
+    return watch, heartbeat
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -9608,18 +10088,33 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         )
     start_parts.done("arguments")
     taskbar_id = system.taskbar_identity(TASKBAR_ID)  # before any window
+    release = this_copys_release()
     data = args.data or system.data_folder()
-    start_logging(data)
+    settings_data = args.data or system.settings_folder()
+    run_id, run_note, previous_run, previous_crash_report = _start_run_evidence(
+        data,
+        settings_data,
+        release.version,
+        system.os_version(),
+        migrate=sys.platform == "win32" and args.data is None,
+    )
     # a fatal error's Python stacks, where the log can't follow (997)
-    crash_trace = CrashTrace(data / "logs")
+    crash_trace = CrashTrace(data / "logs", run=run_id)
     crash_trace.start()
+    # this run is running, from before its window is built: a crash while
+    # it's built (997's 1 in 250 starts, in Flow.add_layout) leaves the note,
+    # so the next start offers it. Every way this run ends properly removes
+    # it - the one quit path and each early return below (1009)
+    try:
+        run_note.start()
+    except OSError as error:  # the app starts all the same, unwatched
+        log.warning("no running note: %s", type(error).__name__)
     crashes = CrashLog(
         partial(show_start_failure, data, system.show_error) if installed() else None,
         data / CRASH_NOTE,
     )
     crashed = last_crash(data / CRASH_NOTE)  # before this run can note one
     crashes.install()
-    release = this_copys_release()
     log.info(
         "Polyglotic %s (%s), taskbar ID %s%s",
         release.version,
@@ -9652,6 +10147,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         system.qt_platform
     )  # Linux: the desktop's own, by its portal (0280)
     app = QApplication(sys.argv[:1])
+    freeze_watch, freeze_heartbeat = start_freeze_watch(app, crash_trace)
     # Windows' fonts, read on a thread of their own from now - beside the
     # learner's data, not at Home's first label (about 0.3 s; polyglotic-hq
     # 322, decision 0112)
@@ -9675,7 +10171,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     )
     watchdog.start()
     start_parts.done("application")
-    store = JsonSettingsStore(data / "settings.json")
+    store = JsonSettingsStore(settings_data / "settings.json")
     tunable_config.load(data, args.tunables, store.load())
     # the caption faces downloaded before: added with the bundled ones, by the
     # first caption layout (polyglotic-hq 482)
@@ -9703,6 +10199,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     if moved_to_applications(place, Settings(store)):
         store.close()
         watchdog.stop()
+        run_note.finish()  # ended properly: opened again from Applications
         return
     # the dictionary packs (decision 0122): opened after the first paint, into
     # the lookups' own dict every learner's tools read - so a pack downloaded
@@ -9725,11 +10222,12 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
     first_account: Account | None = None
     beta_supported: bool | None = None
+    account_market = "XX"
 
     def use_sign_in_region(
         read: Callable[[], Region], result: Region | AccountError | None
     ) -> Callable[[], Region] | None:
-        nonlocal beta_supported
+        nonlocal account_market, beta_supported
         if result is None:
             beta_supported = False
             return None
@@ -9738,6 +10236,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
                 beta_supported = None
             return read
         beta_supported = True
+        account_market = result.country
         return lambda: result
 
     # the cohort each code signs in with: applied once the dialog closes -
@@ -9798,20 +10297,28 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         return made
 
     windows_languages = interface_language.windows_languages()
+    current_consent = outbox.consent()
+    # Read once for a fresh profile. QLocale.system() follows the OS region:
+    # Windows' Region setting, macOS's locale region and the Linux locale.
+    # The app does not yet hold an account/checkout country before sign-in.
     # the learner's own language, as the guess has it (`starting_language`):
     # it never opens beside the guess until one is learned (`open_beside`)
     own = learned_code(windows_languages[0]) if windows_languages else None
     try:
-        started = first_run(
-            store,
-            tools_then_fonts,
-            outbox.consent(),
-            None,
-            code_again=credentials.install_id() is not None,
-            windows_languages=windows_languages,
-            kept=lambda code: learning_file(data, code).exists(),
-            running_language=interface_language.in_use(app),
-            sign_in_dialog=first_sign_in if credentials.load() is None else None,
+        started = first_run_from_os_region(
+            current_consent,
+            lambda country: first_run(
+                store,
+                tools_then_fonts,
+                current_consent,
+                None,
+                code_again=credentials.install_id() is not None,
+                windows_languages=windows_languages,
+                kept=lambda code: learning_file(data, code).exists(),
+                running_language=interface_language.in_use(app),
+                sign_in_dialog=first_sign_in if credentials.load() is None else None,
+                country=country,
+            ),
         )
     except RestartForLanguage:
         log.info("interface language changed during first run: relaunching")
@@ -9823,6 +10330,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         windows_deleted()
         if copy is not None:
             copy.lock.release()
+        run_note.finish()  # before the new copy writes its own
         relaunch_app(given_argv)
         return
     except NotAgreed:  # closed without the yes: no further (polyglotic-hq 185)
@@ -9830,6 +10338,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         outbox.close()
         store.close()
         watchdog.stop()
+        run_note.finish()
         return
     if first_account is not None:
         beta_supported = True
@@ -9861,6 +10370,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         desktop,
     )
     start_parts.done("app")
+    window_backdrop.install(window_backdrop.native(system.backdrop()))  # 1105
     interface = new_interface(
         desktop,
         store,
@@ -9872,6 +10382,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         system.app_category,
     )
     windows, transcripts, hub = interface.windows, interface.transcripts, interface.hub
+    hub.account.set_market(account_market)
     if per_app.fell_back:  # here before: Home offers "Try apps again" (0076)
         hub.fell_back = True
         hub.follow()
@@ -9912,6 +10423,12 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     start_parts.done("first_paint")
     start_parts.end()
     shown()  # the garbage collector on again (decision 0233)
+    if freeze_watch is not None:
+        # The timer runs on the interface thread.  If that thread blocks it
+        # cannot acknowledge the watch, which then writes every thread's
+        # frames to the same content-free trace used for fatal crashes.
+        freeze_watch.start()
+        freeze_heartbeat.start()
     show_whats_new(  # after an update: once per version (polyglotic-hq 345)
         hub,
         desktop.settings,
@@ -9973,6 +10490,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
     for each in tools.every:
         each.vocabulary.subscribe(to_server)
+        each.empty_lookup = exchange.lookup_empty
 
     value = desktop.settings.value
     connection: Connection | None = None
@@ -9992,11 +10510,62 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     # app with nothing captioned holds neither (polyglotic-hq 513); each
     # source's detector is made from it on that source's capture thread, at
     # its first audio - never here (polyglotic-hq 136)
+    from polyglotic_desktop.platform.clip_recorder import ClipRecorder
+    from polyglotic_desktop.platform.clip_store import ClipStore
+    from polyglotic_desktop.ports.clips import ClipMode
+    from polyglotic_desktop.ports.speaker import ClipSpeaker
+
+    clips = ClipRecorder(
+        ClipStore(data / "audio-clips.sqlite"), windows.clip_failed.emit
+    )
+    exchanged.delete_local_clips = clips.delete
+    clip_settings = hub.settings.audio_clips
+    clip_settings.recordings = clips.store.recordings
+    clip_settings.delete_wanted.connect(clips.delete)
+    clip_settings.mode.setCurrentIndex(
+        clip_settings.mode.findData(value.audio_clip_mode)
+    )
+
+    def choose_mode(mode: str) -> None:
+        for window in windows.windows.values():
+            clips.stop(window.source)
+            window.record_button.show_mode(None)
+        desktop.settings.update(audio_clip_mode=mode)
+
+    clip_settings.mode_chosen.connect(choose_mode)
+
+    def toggle_record(window: CaptionWindow, checked: bool) -> None:
+        if checked:
+            clips.start(
+                window.source,
+                window.label.name,
+                ClipMode(desktop.settings.value.audio_clip_mode),
+            )
+            if not desktop.settings.value.audio_clip_notice_seen:
+                window.show_notice(first_notice(), 4.0)
+                desktop.settings.update(audio_clip_notice_seen=True)
+        else:
+            clips.stop(window.source)
+        window.record_button.show_mode(clips.mode(window.source))
+        window.update()
+
+    def recording_failed() -> None:
+        for window in windows.windows.values():
+            if window.record_button.isChecked() and clips.mode(window.source) is None:
+                window.record_button.show_mode(None)
+                window.show_notice(recording_stopped_notice(), 4.0)
+
+    windows.record_wanted.connect(toggle_record)
+    windows.recent_clip_wanted.connect(clips.clip_recent)
+    windows.clip_failed.connect(recording_failed, Qt.ConnectionType.QueuedConnection)
+    for each in tools.every:
+        each.vocabulary.sentence_clips = clips
     model = ModelOnDemand(load_model)
     pipeline = SpeechPipeline(
         lambda: SpeechDetector(model.result()),
         timing,
         on_ready=speech_ready,
+        clips=clips,
         outputs_playing=system.outputs_playing,
         new_mic_detector=lambda: SpeechDetector(
             model.result(), MIC_GAIN_MAX, beds=False
@@ -10021,8 +10590,31 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         daemon=True,
     ).start()
     listener = QtListener(desktop, pipeline, updates, hub.account)
+    listener.listening_ended.connect(lambda _: clips.end_session())
     listener.listening_ended.connect(
         hub.home.show_last_session, Qt.ConnectionType.QueuedConnection
+    )
+    listener.listening_ended.connect(
+        partial(
+            show_history_session_end,
+            history=interface.history,
+            windows=windows,
+            game_notice_seen=lambda: desktop.settings.value.history_game_notice_seen,
+            game_notice_shown=lambda: desktop.settings.update(
+                history_game_notice_seen=True
+            ),
+            never_keep_game=lambda name: desktop.settings.update(
+                history_never_keep_from=tuple(
+                    sorted(
+                        {
+                            *desktop.settings.value.history_never_keep_from,
+                            name,
+                        }
+                    )
+                )
+            ),
+        ),
+        Qt.ConnectionType.QueuedConnection,
     )
 
     def chinese() -> ChineseDictionary | None:
@@ -10092,6 +10684,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         mode: ReportMode,
         session_id: str | None,
         check_result: str | None = None,
+        crash_details: str | None = None,
     ) -> None:
         """Unified "Report a problem" / "Make a suggestion" dialog, not modal.
         One at a time: asked again, the open one comes to the front in `mode`
@@ -10103,7 +10696,11 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         speech: list[SpeechPart] = []
         values: dict[str, object] | None = None
         facts: dict[str, object] | None = None
-        if tester:
+        log_text: str | None
+        if crash_details is not None:
+            log_text = crash_details
+            parts = non_tester_problem_parts(log_text, check_result)
+        elif tester:
             captions = captions_as_shown(
                 desktop.feed.history.captions, datetime.now(UTC)
             )
@@ -10239,7 +10836,15 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     updates.tell(update_shown.found)
     settings_page.set_notices(third_party_notices())
 
-    if crashed is not None:  # offered once, quietly, on Home
+    if previous_run is not None and previous_crash_report is not None:
+        # Modeless: captioning and startup continue while the learner decides.
+        # Over the window, as today's dialogs are: it gives it its stylesheet
+        offer_previous_crash(
+            previous_crash_report,
+            over,
+            lambda details: open_report_dialog("problem", None, crash_details=details),
+        )
+    elif crashed is not None:  # Python exception marker's existing offer
         hub.home.offer_crash_report(crashed.at_start)
         hub.home.crash_report_wanted.connect(
             lambda: open_feedback("problem", crashed.session_id)
@@ -10580,7 +11185,17 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         if upgrade is None:
             upgrade = UpgradePage(
                 Billing(
-                    checkout, check_code, preview_change, change_plan, resume_renewal
+                    checkout,
+                    check_code,
+                    preview_change,
+                    change_plan,
+                    resume_renewal,
+                    lambda deliver: checkout_work.run(
+                        lambda: captions_reach_server(args.server),
+                        lambda answer: deliver(
+                            answer if isinstance(answer, bool) else False
+                        ),
+                    ),
                 )
             )
             upgrade.back_wanted.connect(lambda: hub.window.go_to("account"))
@@ -10655,6 +11270,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             if signing_out or credentials.load() != device:
                 return
             region = use_sign_in_region(read, result)
+            hub.account.set_market(account_market)
             show_sign_in_method()
             if region is None and restoring:
                 hub.home.state.set_notice(account_error(AccountError("unavailable")))
@@ -10785,7 +11401,10 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
     def choose_what_to_share() -> None:
         dialog = ConsentDialog(
-            exchange.consent, over, tester=is_tester(desktop.settings.value)
+            exchange.consent,
+            over,
+            tester=is_tester(desktop.settings.value),
+            history_enabled=desktop.settings.value.history_enabled,
         )
         if dialog.exec():  # the yes given at start goes with it
             exchange.choose_consent(*dialog.choices(), agreement=dialog.agreement())
@@ -10853,6 +11472,15 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
     recordings = Recordings()  # a pack's recorded words (decision 0133)
     speaker = system.speaker(recordings) if system.speaker is not None else None
+    if speaker is not None:
+        from polyglotic_desktop.ui_next.line_actions import LineSpeaker
+        from polyglotic_desktop.ui_next.views.speech import voice_for
+
+        line_speaker = LineSpeaker(
+            speaker, lambda language: voice_for(speaker.voices(), language)
+        )
+        windows.line_speaker = line_speaker
+        transcripts.line_speaker = line_speaker
     # a word or selection said in a basic voice says a better one can be
     # added, until "Don't show again" for its language (polyglotic-hq 518)
     better = BetterVoice(
@@ -10861,15 +11489,50 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             better_voice_quiet=(*desktop.settings.value.better_voice_quiet, language)
         ),
     )
-    if windows.card is not None and speaker is not None:
-        windows.card.use_speech(
-            WordSpeech(
-                speaker,
-                hush=pipeline.hush,
-                parent=desktop,
-                recorded=recordings.has,
-                recorded_voices=recordings.voices,
-                better=better,
+    if speaker is not None:
+        local_speaker: ClipSpeaker = speaker
+        word_speech = WordSpeech(
+            speaker,
+            hush=pipeline.hush,
+            parent=desktop,
+            recorded=recordings.has,
+            generated=recordings.generated,
+            recorded_voices=recordings.voices,
+            better=better,
+        )
+        if windows.card is not None:
+            windows.card.use_speech(word_speech)
+
+        def listen_sentence(
+            language: str, key: str, text: str, ended: Callable[[bool], None]
+        ) -> None:
+            """The one Listen on a saved sentence with its own clip: the clip,
+            or the PC's voice if it has gone since (1124 and 1128)."""
+            voice = word_speech.voice(language, text)
+            local_speaker.play_clip(
+                lambda: clips.playback(key),
+                pipeline.hush,
+                ended,
+                (text, voice) if voice else None,
+            )
+
+        def listen_clip_first(
+            key: str,
+            text: str,
+            language: str,
+            ended: Callable[[bool], None],
+        ) -> bool:
+            if not clips.has(key):
+                return False
+            listen_sentence(language, key, text, ended)
+            return True
+
+        line_speaker.clip_first = listen_clip_first
+        if hub.words is not None:
+            hub.words.use_clips(clips.has, line_speaker)
+        clip_settings.play_wanted.connect(
+            lambda key: local_speaker.play_clip(
+                lambda: clips.playback(key), pipeline.hush, lambda _: None
             )
         )
     # a selection read aloud from its card or the transcript's menu, in the
@@ -10895,6 +11558,12 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         )
         windows.use_say_it(say_it)
         transcripts.use_say_it(say_it)
+        if hub.words is not None:
+            hub.words.use_say_it(say_it)
+        if hub.words is not None and windows.card is not None:
+            speech = windows.card.speech
+            if speech is not None:
+                hub.words.use_speech(speech)
     if speaker is not None and system.list_voices_at_start:
         # the voices listed once the app has started (not on Linux, 646:
         # listing starts speech-dispatcher, so Linux lists on first card ask)
@@ -10963,6 +11632,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         packs.readied.connect(refresh_pack_classes)
     if windows.card is not None and isinstance(windows.card.model.offer, LearningOffer):
         windows.card.model.offer.packs = packs  # "Learn it too" says its size
+    _wire_pack_lookup(packs, windows.card)
 
     # caption faces (polyglotic-hq 482): a captioned language's default, and
     # any face chosen in Look, downloaded from the same list
@@ -11044,8 +11714,9 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             left_out, per_app.trial
         ),
         sample_capture=sample_capture,
-        on_call=lambda name: queue_call_notice(desktop.settings, hub.window, name),
     )
+    if interface.history is not None:  # History on (1027): what each source is
+        wire_history(interface.history, sources, apps, system.window_titles, desktop)
 
     def signed_in_or_out(state: ConnectionState, _retry_in: object) -> None:
         shown = sources.sample_shown
@@ -11660,6 +12331,8 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
     def heard() -> None:
         windows.heard(pipeline.hearing())
+        for window in windows.windows.values():
+            window.record_button.show_mode(clips.mode(window.source))
         if system.platform_kind:
             windows.show_capture_status(
                 pipeline.capture_status(), system.platform_kind == "crostini"
@@ -11703,6 +12376,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
     def follow_learner(other: LearningTools, store: BackgroundLearningStore) -> None:
         beside.append(store)
+        other.vocabulary.sentence_clips = clips
         other.vocabulary.subscribe(to_server)
         other.vocabulary.subscribe(counted)
         share_finished_days(other.vocabulary, exchange)
@@ -11931,6 +12605,9 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     sources.follow(captured(desktop.settings.value))
 
     def stop() -> None:
+        freeze_heartbeat.stop()
+        if freeze_watch is not None:
+            freeze_watch.stop()
         resending.stop()
         sender.close()
         problem_sender.close()
@@ -11951,6 +12628,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         if speaker is not None:
             speaker.close()  # a word being said stops
         pipeline.stop()
+        clips.close()
         connection.close()  # the last finished speech goes first; the summary is kept
         interface.close()  # the windows' choices saved
         desktop.close()
@@ -11971,8 +12649,30 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         for other in beside:
             other.close()
 
-    app.aboutToQuit.connect(stop)
-    app.aboutToQuit.connect(packs.close)
+    quit_cleanly = CleanShutdown(
+        [
+            ("application parts", stop),
+            ("language packs", packs.close),
+            ("running note", run_note.finish),
+        ],
+        timed_out=lambda part: log.error(
+            "quit: the 3 second limit ended the app while closing %s", part
+        ),
+        before_force_exit=run_note.finish,
+    )
+    # Every quit source converges here: tray Quit, the last window and an
+    # update's restart end the event loop (aboutToQuit); Windows' session
+    # end calls it before its handler returns; Ctrl+C and a termination
+    # signal end the loop (`quit_on_signals`). It's idempotent because a
+    # session end brings more than one notification. (A second start has
+    # no quit to ask for: `one_copy.COMMANDS`.)
+    app.aboutToQuit.connect(quit_cleanly)
+    session_end = WindowsSessionEnd(quit_cleanly)
+    native_session_filter = None
+    if os.name == "nt":
+        native_session_filter = NativeSessionFilter(session_end)
+        app.installNativeEventFilter(native_session_filter)
+    quit_on_signals(app)
     crashes.running = True
     code = app.exec()
     windows_deleted()

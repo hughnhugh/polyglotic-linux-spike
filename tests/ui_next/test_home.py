@@ -386,7 +386,7 @@ def test_rename_inline(qapp: QApplication) -> None:
 
 def test_everything_the_pc_plays_replaces_the_rows(qapp: QApplication) -> None:
     """A new learner's first launch (polyglotic-hq 484): its row, what it
-    takes in - a call's voices too, said plainly - and one click on an app
+    takes in, said plainly, and one click on an app
     playing captions that app instead."""
     everything = pc_or_mac("Everything the PC plays", "Everything the Mac plays")
     page, commands = home(
@@ -401,7 +401,8 @@ def test_everything_the_pc_plays_replaces_the_rows(qapp: QApplication) -> None:
     assert card.count.text() == ""  # its row says it
     assert card.rows["system"].stop.isVisible()
     said = card.everything_said
-    assert said.isVisible() and "a call's voices too" in said.text()
+    assert said.isVisible() and said.text().startswith(everything + " is captioned.")
+    assert "call" not in said.text().casefold()
     assert "one app instead" in said.text()
     assert card.adding.isVisible()
     assert card.add_title.text() == "Caption one app instead"
@@ -422,6 +423,7 @@ def test_with_apps_alone_the_line_goes(qapp: QApplication) -> None:
 def test_where_apps_cant_be_alone_it_says_only_what_is_captioned(
     qapp: QApplication,
 ) -> None:
+    everything = pc_or_mac("Everything the PC plays", "Everything the Mac plays")
     page, _ = home(
         Picker(
             captioned=(AppRow("system", "x", "#fff", AppStatus.EVERYTHING),),
@@ -431,7 +433,7 @@ def test_where_apps_cant_be_alone_it_says_only_what_is_captioned(
     )
     card = page.picker_card
     page.show()
-    assert "a call's voices too" in card.everything_said.text()
+    assert card.everything_said.text() == everything + " is captioned."
     assert "instead" not in card.everything_said.text()
     assert card.adding.isHidden()
     page.close()

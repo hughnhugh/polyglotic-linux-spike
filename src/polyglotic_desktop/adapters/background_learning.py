@@ -134,6 +134,9 @@ class BackgroundLearningStore:
     def saved_sentences(self) -> Sequence[StoredSentence]:
         return self._read(self._store.saved_sentences, [])
 
+    def saved_sentence_lines(self, session_id: str) -> Sequence[int]:
+        return self._read(lambda: self._store.saved_sentence_lines(session_id), [])
+
     def _read(self, read: Callable[[], T], nothing: T) -> T:
         """`read` on the store's thread, or `nothing` once it's out."""
 

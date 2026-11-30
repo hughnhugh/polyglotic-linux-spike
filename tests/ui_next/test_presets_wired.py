@@ -24,6 +24,7 @@ from polyglotic_desktop.main import (
 from polyglotic_desktop.ui import use_presets
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui.settings import AppSettings, Settings
+from polyglotic_desktop.ui_next import fonts
 from polyglotic_desktop.ui_next.caption_windows import (
     SUBTITLES_SAID_SEC,
     CaptionWindows,
@@ -160,6 +161,46 @@ def test_a_look_change_waiting_is_the_preset_befores_to_undo(
     panels.undo_preset()
     assert settings.value.preset == "everyday" and not settings.value.show_source
     assert use_presets.edits(settings.value) == ("show_source",)
+
+
+@pytest.mark.parametrize("preset", use_presets.ORDER)
+def test_restoring_a_builtin_clears_legacy_cjk_and_arabic_faces(
+    wired: tuple[Settings, CaptionWindows, Panels], preset: str
+) -> None:
+    settings, _windows, panels = wired
+    script_codes = ("zh", "zh-hant", "yue", "ja", "ko", "ar", "fa", "ur")
+    settings.update(
+        caption_faces={
+            **dict.fromkeys(script_codes, "Ma Shan Zheng Captions"),
+            "en": "PT Sans",
+        }
+    )
+
+    panels.presets.reset(preset)
+
+    assert settings.value.caption_faces == {"en": "PT Sans"}
+    look = caption_look(settings.value)
+    chosen = dict(look.faces)
+    for code in script_codes:
+        assert code not in chosen
+        assert not fonts.brushed(fonts.caption_families(code, chosen.get(code))[0])
+
+    panels.undo_preset()
+    assert settings.value.caption_faces["zh"] == "Ma Shan Zheng Captions"
+
+
+def test_an_explicit_brush_face_survives_preset_steps_other_than_restore(
+    wired: tuple[Settings, CaptionWindows, Panels],
+) -> None:
+    settings, _windows, panels = wired
+    settings.update(caption_faces={"zh": "Ma Shan Zheng Captions"})
+
+    panels.choose_preset("video")
+    panels.save_preset()
+    panels.discard_preset()
+
+    assert settings.value.caption_faces == {"zh": "Ma Shan Zheng Captions"}
+    assert fonts.brushed(dict(caption_look(settings.value).faces)["zh"])
 
 
 def test_original_only_from_the_bar_is_every_windows(

@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from polyglotic_desktop.core.learning.bands import (
     FREQUENCY_BANDS,
     Band,
+    BandCounts,
     MetWord,
     by_frequency,
     by_level,
@@ -216,7 +217,8 @@ class WordBands(QWidget):
         column.addLayout(self.rows_column)
         self.rows: list[BandRow] = []
         column.addWidget(Legend())
-        self._met: list[MetWord] = []
+        self._by_frequency: tuple[list[Band], Band] = ([], Band())
+        self._by_level: dict[int, Band] = {}
         self._sizes: tuple[Sequence[int], Mapping[int, int]] = ((), {})
         self._levels: Sequence[str] = ()
 
@@ -225,26 +227,35 @@ class WordBands(QWidget):
         met: list[MetWord],
         sizes: tuple[Sequence[int], Mapping[int, int]],
         scheme_levels: Sequence[str],
+        counts: BandCounts | None = None,
     ) -> None:
         """The words met, the bands' sizes (frequency, levels) and the
-        level scheme's labels."""
-        self._met, self._sizes, self._levels = met, sizes, scheme_levels
+        level scheme's labels. `counts`: the bands' counts of `met`, kept as
+        they change (`Vocabulary.bands`, polyglotic-hq 1044) - else counted
+        from `met`. Both views are counted now: a switch shows these."""
+        self._sizes, self._levels = sizes, scheme_levels
+        frequency, levels = sizes
+        if len(frequency) != len(FREQUENCY_BANDS):
+            frequency = [0] * len(FREQUENCY_BANDS)
+        if counts is None:
+            self._by_frequency = by_frequency(met, frequency)
+            self._by_level = by_level(met, levels) if levels else {}
+        else:
+            self._by_frequency = counts.by_frequency(frequency)
+            self._by_level = counts.by_level(levels) if levels else {}
         self.view.setVisible(bool(sizes[1]))
         if not sizes[1]:
             self.view.set_value(BY_FREQUENCY)
         self._show()
 
     def _show(self) -> None:
-        frequency, levels = self._sizes
-        if self.view.value() == BY_LEVEL and levels:
-            found = by_level(self._met, levels)
+        if self.view.value() == BY_LEVEL and self._sizes[1]:
+            found = self._by_level
             names = band_names(list(found), self._levels)
             bands = list(found.values())
             self.title.setText(_tr("Words by HSK level").upper())
         else:
-            if len(frequency) != len(FREQUENCY_BANDS):
-                frequency = [0] * len(FREQUENCY_BANDS)
-            ranked, rarer = by_frequency(self._met, frequency)
+            ranked, rarer = self._by_frequency
             names = [*frequency_names(), _tr("Rarer")]
             bands = [*ranked, rarer]
             self.title.setText(_tr("Words by frequency").upper())

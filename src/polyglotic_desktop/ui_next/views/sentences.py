@@ -25,6 +25,10 @@ offered to save - or a word, which its lookup already saves.
 polyglotic-hq 495), each with where its text is shown, so the word being
 said lights there.
 
+`SavedLines`: which of a surface's lines are in Saved sentences - a line
+heard, not its words (polyglotic-hq 1010) - and `forget_unsaved`, which
+keeps that up to date from the vocabulary's change events.
+
 Holds caption text: never log it.
 """
 
@@ -32,7 +36,12 @@ import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from polyglotic_desktop.core.learning.sentences import SentenceLink, SentencePart
+from polyglotic_desktop.core.learning.sentences import (
+    SentenceId,
+    SentenceLink,
+    SentencePart,
+)
+from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.listening.caption_model import Words
 from polyglotic_desktop.core.listening.display import LIVE_TRAIL, CaptionRow, RowKind
 from polyglotic_desktop.core.listening.history import Caption, is_cjk, join_text
@@ -55,6 +64,7 @@ class Selected:
     translation: str
     language: str | None
     translation_language: str
+    captions: tuple[tuple[str, str], ...] = ()
 
 
 def _shown(line: Line, row: CaptionRow) -> str:
@@ -131,7 +141,8 @@ def selected_sentence(
     language: str | None = None
     translation_language = ""
     first = True
-    for held in _clauses(pieces):
+    clauses = _clauses(pieces)
+    for held in clauses:
         line, clause, rows = held.line, held.clause, held.rows
         texts, clips = held.texts, held.clips
         original_row = rows.get(RowKind.ORIGINAL)
@@ -164,6 +175,9 @@ def selected_sentence(
         join_text(p.translation for p in parts),
         language,
         translation_language,
+        tuple(
+            dict.fromkeys((held.line.source, held.line.caption_id) for held in clauses)
+        ),
     )
 
 
@@ -317,3 +331,25 @@ def worth_saving(selected: Selected | None) -> bool:
         return True
     unspaced = [c for c in letters if is_cjk(c) or 0x0E00 <= ord(c) <= 0x0EFF]
     return len(unspaced) >= 4
+
+
+SavedLines = dict[int, tuple[Vocabulary, SentenceId]]
+"""A surface's lines in Saved sentences, by line key: the vocabulary each
+was saved in and its sentence. A line heard is one bookmark, so the same
+words heard twice are two, saved and unsaved apart (polyglotic-hq 1010).
+A hover or a click asks this, never the saved sentences themselves."""
+
+
+def forget_unsaved(saved: SavedLines) -> bool:
+    """`saved` without the lines whose sentence is gone - unsaved on the
+    Words page, from the other surface, or with its category - on the
+    vocabulary's change event (`Changed.SENTENCES`). True if one went, so
+    the surface draws its bookmark empty again."""
+    gone = [
+        key
+        for key, (vocabulary, sentence_id) in saved.items()
+        if vocabulary.sentence(sentence_id) is None
+    ]
+    for key in gone:
+        del saved[key]
+    return bool(gone)

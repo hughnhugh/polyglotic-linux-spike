@@ -362,7 +362,7 @@ def test_pinyin_comes_once_the_dictionary_is_read(qapp: QApplication) -> None:
     assert drawn(window) == 0
     learner = window.learner
     assert learner is not None
-    learner.dictionary.prepare()  # type: ignore[union-attr]
+    learner.dictionary.prepare()
     window.dictionary_ready()
     window.canvas.repaint()
     assert drawn(window) > 4
@@ -380,6 +380,30 @@ def test_a_resize_step_with_pinyin_is_within_a_frame(
         window.canvas.repaint()
 
     within(budgets.FRAME, lambda: sampled(qapp, [partial(step, n) for n in range(30)]))
+
+
+def test_a_resize_step_lays_no_made_up_card_out_with_every_translation_in(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A translation row's room is measured by laying two made-up cards out
+    at the window's width, for a translation awaited; with every one in, a
+    resize step needs none of that (polyglotic-hq 1108: about a tenth of
+    the run-on step's frame, at each new width)."""
+    window = read_window(qapp, LABS["run-on"], 150)
+    probed: list[int] = []
+    measure = window._probe_room
+
+    def probe_room() -> float:
+        probed.append(window.width())
+        return measure()
+
+    monkeypatch.setattr(window, "_probe_room", probe_room)
+    width, height = window.width(), window.height()
+    for n in range(5):
+        window.resize(width - 150 + n * 9, height + n)
+        window.canvas.repaint()
+    assert drawn(window) > 4  # the readings are there, laid out at each width
+    assert probed == []
 
 
 @pytest.mark.parametrize("on", [True, False], ids=["pinyin", "no-pinyin"])

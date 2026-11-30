@@ -98,6 +98,9 @@ def test_a_version_9_file_gains_the_tables_and_keeps_its_data(tmp_path: Path) ->
     store.save_status(StoredStatus("cedict:a", "known", "learner", AT))
     store.close()
     db = sqlite3.connect(path)
+    for column in ("note", "note_edited_at"):  # version 12's
+        db.execute(f"ALTER TABLE saved_words DROP COLUMN {column}")
+    db.execute("DROP TABLE saved_sentence_lines")  # version 13's
     for table in ("curriculum_words", "status_history", "line_history", "set_words"):
         db.execute(f"DROP TABLE {table}")
     for column in ("days_heard", "last_heard"):  # version 11's

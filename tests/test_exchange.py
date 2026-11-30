@@ -117,12 +117,54 @@ def test_consent_goes_first_then_learning_then_usage_then_the_sync() -> None:
         "at": "2026-11-04T09:15:02.120Z",
         "usage": True,
         "crashes": False,
+        "word_gaps": False,
     }
     assert [e["kind"] for e in learning["events"]] == ["looked_up", "saved"]
     assert {e["entry_id"] for e in learning["events"]} == {WORD}
     assert [e["name"] for e in usage["events"]] == ["caption_rated"]
     assert sync == {"type": "learning_sync"}
     assert rig.woken == 4
+
+
+def test_empty_lookup_is_sent_only_with_word_gap_consent() -> None:
+    rig = Rig()
+    rig.exchange.choose_consent(False, False, False, word_gaps=False)
+    assert not rig.exchange.lookup_empty("example", "en")
+    rig.exchange.choose_consent(False, False, False, word_gaps=True)
+    assert rig.exchange.lookup_empty("example", "en")
+    assert not rig.exchange.lookup_empty("Example2", "en")
+
+    sent = rig.open()
+    learning_message = next(
+        message for message in sent if message["type"] == "learning"
+    )
+    assert learning_message["events"] == [
+        {"kind": "lookup_empty", "language": "en", "word": "example"}
+    ]
+
+
+def test_empty_lookup_waiting_is_dropped_when_word_gap_consent_is_withdrawn() -> None:
+    rig = Rig()
+    rig.exchange.choose_consent(False, False, False, word_gaps=True)
+    rig.answer(rig.open())
+    rig.exchange.closed()
+    assert rig.exchange.lookup_empty("example", "en")
+
+    rig.exchange.choose_consent(False, False, False, word_gaps=False)
+
+    assert all(message["type"] != "learning" for message in rig.open())
+
+
+def test_empty_lookup_waiting_is_dropped_when_a_deletion_is_applied() -> None:
+    rig = Rig()
+    rig.exchange.choose_consent(False, False, False, word_gaps=True)
+    rig.answer(rig.open())
+    rig.exchange.closed()
+    assert rig.exchange.lookup_empty("example", "en")
+
+    rig.exchange.heard(protocol.LearningState(cursor="1", deletion=deleted_at(AT)))
+
+    assert all(item.kind != "learning" for item in rig.outbox.waiting())
 
 
 def test_the_agreement_accepted_goes_with_every_consent_after_it() -> None:
@@ -139,6 +181,7 @@ def test_the_agreement_accepted_goes_with_every_consent_after_it() -> None:
     assert first | {"id": "x", "at": "y"} == example("consent.agreement") | {
         "id": "x",
         "at": "y",
+        "word_gaps": False,
     }
     rig.answer([first])
     rig.exchange.closed()

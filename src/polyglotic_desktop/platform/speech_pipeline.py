@@ -73,6 +73,7 @@ from polyglotic_desktop.core.listening.timing import (
 )
 from polyglotic_desktop.perf import trace
 from polyglotic_desktop.platform.audio_buffer import AudioBuffer
+from polyglotic_desktop.platform.clip_recorder import ClipRecorder
 from polyglotic_desktop.platform.mic_bleed import MicBleed, log_line
 from polyglotic_desktop.platform.opus import encode_ogg_opus
 from polyglotic_desktop.platform.sound_unheard import SoundUnheard
@@ -134,6 +135,7 @@ class SpeechPipeline:
         new_mic_detector: Callable[[], FrameDetector] | None = None,
         preparing: Callable[[], None] = lambda: None,
         dropped: Callable[[CaptionId], None] = lambda caption_id: None,
+        clips: ClipRecorder | None = None,
     ) -> None:
         """`on_ready` is called (on a capture thread) whenever something new
         is waiting; `take` returns it. Each finished caption `take` hands
@@ -149,6 +151,7 @@ class SpeechPipeline:
         go) with each caption whose finished speech waited too long or was
         held through a planned window: its finished caption won't come
         (`PendingSpeech.take_dropped`; polyglotic-hq 557)."""
+        self.clips = clips
         self._dropped = dropped
         self._preparing = preparing
         self._outputs_playing = outputs_playing
@@ -246,6 +249,21 @@ class SpeechPipeline:
                 audio = _silenced(start, audio, self._hushes)
             if the_mic and self._respoken:
                 audio = _silenced(start, audio, self._respoken)
+            decisions = caption_audio(start, audio, detector, delivered)
+            if self.clips is not None:
+                self.clips.frame(source.id, start, audio)
+                for decision in decisions:
+                    if isinstance(decision, TranscriptionRequest):
+                        self.clips.mark(
+                            decision.source.id,
+                            decision.caption_id,
+                            decision.speech_start,
+                            decision.speech_end,
+                        )
+
+        def caption_audio(
+            start: float, audio: Audio, detector: FrameDetector, delivered: float
+        ) -> list[Decision]:
             buffer.append(start, audio)
             frames = detector.feed(start, audio)
             songs.on = source.id in self._songs
@@ -255,7 +273,7 @@ class SpeechPipeline:
                 ]
             self._note(source.id, audio, any(f.speech for f in frames))
             if not frames:
-                return
+                return []
             _count_unheard(unheard, frames, sounding_at)
             with self._lock:
                 heard = [
@@ -280,7 +298,7 @@ class SpeechPipeline:
             if bleed is not None:
                 self._log_checked(bleed)
             if not heard:
-                return
+                return []
             decisions = [decision for decision, _ in heard]
             _traced(heard, delivered, time.perf_counter())
             # cut and encoded with the lock free: a request's speech is in
@@ -298,6 +316,7 @@ class SpeechPipeline:
                 gone = self._pending.take_dropped()
             self._tell_dropped(gone)
             self._on_ready()
+            return decisions
 
         with self._lock:
             self._activity[source.id] = SourceActivity(time.monotonic())
@@ -419,6 +438,8 @@ class SpeechPipeline:
             self._references.remove(kept)
 
     def remove_source(self, source_id: SourceId) -> None:
+        if self.clips is not None:
+            self.clips.stop(source_id)
         capture = self._captures.pop(source_id, None)
         if capture is not None:
             self._retire(capture)

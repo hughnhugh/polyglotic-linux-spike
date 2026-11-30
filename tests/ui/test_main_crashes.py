@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import TracebackType
 
 import pytest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
@@ -19,11 +20,13 @@ from tests.ui.fakes import Built
 
 from polyglotic_desktop.adapters.signed_feed import public_keys
 from polyglotic_desktop.adapters.sqlite_learning import VERSION as LEARNING_VERSION
+from polyglotic_desktop.adapters.sqlite_learning import LearningStoreMigrationError
 from polyglotic_desktop.main import (
     CAPTION_LOG,
     CrashLog,
     LastCrash,
     last_crash,
+    show_start_failure,
     start_logging,
     where,
 )
@@ -31,13 +34,16 @@ from polyglotic_desktop.main import (
 SECRET = "a caption: 你好, and C:\\Users\\someone\\private.txt"
 
 
-def caught(error: BaseException) -> tuple[type[BaseException], BaseException, object]:
+def caught(
+    error: BaseException,
+) -> tuple[type[BaseException], BaseException, TracebackType]:
     def failing_at_start() -> None:
         raise error
 
     try:
         failing_at_start()
     except BaseException as e:  # noqa: BLE001 - the hook's input
+        assert e.__traceback__ is not None
         return type(e), e, e.__traceback__
     raise AssertionError("didn't raise")
 
@@ -46,10 +52,10 @@ def test_at_start_logged_by_type_and_place_and_the_box_shown(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     shown: list[str] = []
-    crashes = CrashLog(lambda: shown.append("box"))
+    crashes = CrashLog(lambda _: shown.append("box"))
 
     with caplog.at_level(logging.ERROR):
-        crashes.uncaught(*caught(ValueError(SECRET)))  # type: ignore[arg-type]
+        crashes.uncaught(*caught(ValueError(SECRET)))
 
     assert "uncaught ValueError at start" in caplog.text
     assert "test_main_crashes.py:" in caplog.text
@@ -63,11 +69,11 @@ def test_while_running_logged_and_nothing_shown(
 ) -> None:
     """Qt hands a slot's exception to the hook and carries on: no box."""
     shown: list[str] = []
-    crashes = CrashLog(lambda: shown.append("box"))
+    crashes = CrashLog(lambda _: shown.append("box"))
     crashes.running = True
 
     with caplog.at_level(logging.ERROR):
-        crashes.uncaught(*caught(KeyError(SECRET)))  # type: ignore[arg-type]
+        crashes.uncaught(*caught(KeyError(SECRET)))
 
     assert "uncaught KeyError while running" in caplog.text
     assert "你好" not in caplog.text
@@ -75,7 +81,37 @@ def test_while_running_logged_and_nothing_shown(
 
 
 def test_from_source_no_box() -> None:
-    CrashLog().uncaught(*caught(ValueError("x")))  # type: ignore[arg-type]
+    CrashLog().uncaught(*caught(ValueError("x")))
+
+
+def test_a_refused_migration_is_shown_in_its_own_words(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    shown: list[tuple[str, str]] = []
+    data = Path("made-up-data")
+    crashes = CrashLog(
+        lambda failure: show_start_failure(
+            data, lambda title, message: shown.append((title, message)), failure
+        )
+    )
+
+    with caplog.at_level(logging.ERROR):
+        crashes.uncaught(*caught(LearningStoreMigrationError("private detail")))
+
+    assert shown == [
+        (
+            "Polyglotic",
+            (
+                "Polyglotic couldn't start because upgrading your learning data would "
+                "have changed information already saved there. Nothing was written. "
+                "Please contact us before trying again."
+            ),
+        )
+    ]
+    assert "uncaught" in caplog.text
+    assert "LearningStoreMigrationError at start" in caplog.text
+    assert "private detail" not in str(shown)
+    assert "private detail" not in caplog.text
 
 
 def test_a_threads_exception_is_logged_by_type_and_place(
@@ -216,7 +252,7 @@ def test_an_error_is_noted_for_the_next_start_without_its_message(
     crashes = CrashLog(None, marker)
     crashes.session = lambda: "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b"
     with caplog.at_level(logging.ERROR):
-        crashes.uncaught(*caught(ValueError(SECRET)))  # type: ignore[arg-type]
+        crashes.uncaught(*caught(ValueError(SECRET)))
     text = marker.read_text(encoding="utf-8")
     assert "你好" not in text and "someone" not in text
     noted = json.loads(text)
@@ -287,3 +323,98 @@ def test_home_offers_a_report_once_and_either_button_puts_it_away(
     dismiss.click()
     assert offers() == [] and wanted == [True]
     built.close()
+
+
+def test_crash_offer_previews_exact_text_then_sends(qapp: QApplication) -> None:
+    from polyglotic_desktop.ui_next.crash_offer import CrashOffer
+
+    exact = "Polyglotic: 0.1.14\nOS: Windows 11\n\nLog:\nlistening: 1 source\n"
+    offer = CrashOffer(exact)
+    sent: list[str] = []
+    offer.send_wanted.connect(sent.append)
+    offer.show()
+    see = offer.findChild(QPushButton, "crash_offer.see")
+    assert see is not None
+    see.click()
+    assert offer.preview.isVisible()
+    assert offer.preview.toPlainText() == exact
+    send = offer.findChild(QPushButton, "crash_offer.send")
+    assert send is not None
+    send.click()
+    assert sent == [exact]
+
+
+def test_crash_offer_details_link_says_what_it_will_do(qapp: QApplication) -> None:
+    """1098: See what's sent stayed while the details were open. Then it
+    reads Hide what's sent, and puts them away again."""
+    from polyglotic_desktop.ui_next.crash_offer import CrashOffer
+
+    offer = CrashOffer("Polyglotic: 0.1.14\nOS: Windows 11\n")
+    offer.show()
+    assert offer.see.text() == "See what's sent"
+    offer.see.click()
+    assert offer.preview.isVisible() and offer.see.text() == "Hide what's sent"
+    opened = offer.height()
+    offer.see.click()
+    assert not offer.preview.isVisible() and offer.see.text() == "See what's sent"
+    assert offer.height() < opened
+    offer.see.click()
+    assert offer.preview.isVisible() and offer.see.text() == "Hide what's sent"
+    offer.close()
+
+
+def test_previous_crash_offer_requires_evidence_and_opens_problem_report(
+    qapp: QApplication,
+) -> None:
+    from polyglotic_desktop.ui_next.crash_offer import offer_previous_crash
+
+    parent = QWidget()
+    attached: list[str] = []
+    assert offer_previous_crash(None, parent, attached.append) is None
+
+    exact = "Polyglotic: 0.1.14\n\nStack frames:\napp/main.py:17 in beat\n"
+    offer = offer_previous_crash(exact, parent, attached.append)
+    assert offer is not None and offer.isVisible()
+    send = offer.findChild(QPushButton, "crash_offer.send")
+    assert send is not None
+    send.click()
+    assert attached == [exact]
+    parent.close()
+
+
+QUESTIONS = {
+    "en": (
+        "Polyglotic closed unexpectedly last time. Send the crash details "
+        "to help fix it?"
+    ),
+    "de": (
+        "Polyglotic wurde beim letzten Mal unerwartet beendet. Absturzdetails "
+        "senden, damit der Fehler behoben werden kann?"
+    ),
+}
+
+
+@pytest.mark.parametrize("language", QUESTIONS)
+def test_the_offers_question_never_ends_on_a_word_alone(
+    qapp: QApplication, language: str
+) -> None:
+    """At any width the offer gives it (polyglotic-hq 1009: English at 100 %
+    left "it?" alone): as many lines as greedy wrapping takes, balanced, so
+    the last word shares its line - the question without that word takes as
+    many lines."""
+    from polyglotic_desktop.ui_next.controls import label
+    from polyglotic_desktop.ui_next.crash_offer import balanced_width
+
+    text = QUESTIONS[language]
+    full = label(text, wrap=True)
+    without_last = label(text.rsplit(" ", 1)[0], wrap=True)
+    one_line = full.heightForWidth(100_000)
+    for room in range(200, 760, 6):
+        width = balanced_width(full, room)
+        lines = full.heightForWidth(width)
+        assert width <= room
+        assert lines == full.heightForWidth(room), f"more lines at {room} px"
+        if lines > one_line:
+            assert without_last.heightForWidth(width) == lines, (
+                f"{language}: the last word alone at {room} px (width {width})"
+            )

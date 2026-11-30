@@ -15,7 +15,7 @@ import pytest
 from PySide6.QtCore import QDate, QEvent, QLocale, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 from tests.fake_server import wait_until
 
 from polyglotic_desktop.core.shared.open_beta import (
@@ -29,8 +29,11 @@ from polyglotic_desktop.core.shared.open_beta import (
     ScheduledSwitch,
     Subscription,
 )
+from polyglotic_desktop.core.shared.papers import CONTACT_EMAIL
 from polyglotic_desktop.ports.open_beta import AccountError, Region
 from polyglotic_desktop.ui.open_beta import (
+    PIPL_CONSENT,
+    PIPL_NOTICE,
     AccountWork,
     EmailSignIn,
     account_error,
@@ -97,8 +100,15 @@ def billing(
     check_code: Callable[..., None] = unexpected,
     preview: Callable[..., None] = unexpected,
     change: Callable[..., None] = unexpected,
+    connection_check: Callable[..., None] | None = None,
 ) -> Billing:
-    return Billing(checkout, check_code, preview, change)
+    return Billing(
+        checkout,
+        check_code,
+        preview,
+        change,
+        connection_check=connection_check,
+    )
 
 
 def short_date(moment: datetime) -> str:
@@ -213,11 +223,39 @@ def test_mainland_sign_in_asks_for_separate_consent_before_requesting_code(
     dialog = EmailSignIn(lambda: Region("CN"), start, verify, lambda _: None)
     dialog.show()
     wait_until(lambda: _pumping(dialog.consent.isVisible()))
+    notice = dialog.notice.findChild(QLabel)
+    assert notice is not None
+    assert "Polyglotic" in notice.text()
+    assert notice.text() == PIPL_NOTICE
+    # PIPL art. 39: the overseas recipient and its contact, the purposes and
+    # kinds of data, retention, and how to exercise rights or withdraw.
+    for part in (
+        "澳大利亚的 Polyglotic",
+        CONTACT_EMAIL,
+        "实时字幕、翻译和账户服务",
+        "音频和账户数据",
+        "处理后不保存",
+        "行使查阅、更正、删除",
+        "撤回本同意",
+    ):
+        assert part in PIPL_NOTICE, part
+    assert dialog.consent.text() == PIPL_CONSENT
+    for required in (
+        "澳大利亚的 Polyglotic",
+        "hello@polyglotic.io",
+        "实时字幕、翻译和账户服务",
+        "音频和账户数据",
+        "处理后不保存",
+        "查阅、更正、删除",
+        "撤回本同意",
+    ):
+        assert required in notice.text()
     assert not dialog.consent.isChecked()
     assert not dialog.marketing.isVisible()
     assert dialog.invite.isVisible()
     dialog.email.setText("learner@example.test")
     assert not dialog.ok.isEnabled() and not started
+    dialog.age.setChecked(True)
     dialog.consent.setChecked(True)
     dialog.ok.click()
     wait_until(lambda: _pumping(dialog.code.isVisible()))
@@ -238,8 +276,64 @@ def test_email_sign_in_presents_invite_codes_as_the_alternative(
 
     dialog = EmailSignIn(lambda: Region("AU"), start, verify, lambda _: None)
     dialog.show()
-    wait_until(lambda: _pumping(not dialog._work.busy))
+    wait_until(lambda: _pumping(dialog._region_ready))
     assert dialog.invite.text() == "Use an invite code instead"
+
+
+@pytest.mark.parametrize(
+    ("country", "age", "shown"),
+    [
+        ("BR", 18, True),
+        ("CA", 14, True),
+        ("DE", 16, True),
+        ("AU", 13, False),
+        ("US", 13, False),
+    ],
+)
+def test_sign_in_requires_the_markets_minimum_age(
+    qapp: QApplication, country: str, age: int, shown: bool
+) -> None:
+    dialog = EmailSignIn(
+        lambda: Region(country),
+        lambda *_: "challenge",
+        lambda *_: ACCOUNT,
+        None,
+    )
+    dialog.show()
+    wait_until(lambda: _pumping(dialog._region_ready))
+    assert dialog.age.isVisible() is shown
+    if shown:
+        assert str(age) in dialog.age.text() and not dialog.ok.isEnabled()
+        dialog.age.setChecked(True)
+    assert dialog.ok.isEnabled()
+
+
+@pytest.mark.parametrize("reached", [True, False])
+def test_connection_can_be_checked_before_payment(
+    qapp: QApplication, reached: bool
+) -> None:
+    page = UpgradePage(billing(connection_check=lambda receive: receive(reached)))
+    page.connection_check.click()
+    expected = "can reach" if reached else "can’t reach"
+    assert expected in page.connection_result.text()
+
+
+def test_the_connection_result_takes_no_room_until_there_is_one(
+    qapp: QApplication,
+) -> None:
+    """1098: the check's result, empty, kept a gap under Check connection on
+    every Upgrade page. It shows only once there are words: Checking, then
+    the answer."""
+    answers: list[Callable[[bool], None]] = []
+    page = UpgradePage(billing(connection_check=answers.append))
+    assert page.connection_result.isHidden()
+    page.connection_check.click()
+    assert not page.connection_result.isHidden()
+    assert "Checking" in page.connection_result.text()
+    (answer,) = answers
+    answer(False)
+    assert not page.connection_result.isHidden()
+    assert "can’t reach" in page.connection_result.text()
 
 
 def test_desktop_and_phone_share_the_selected_checkout(

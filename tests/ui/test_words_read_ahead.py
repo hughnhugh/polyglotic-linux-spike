@@ -116,6 +116,35 @@ def read_ahead(qapp: QApplication, tools: LearningTools) -> None:
 
 
 @pytest.mark.parametrize("english", [False, True])
+def test_words_first_search_makes_no_search_line_after_the_read_ahead(
+    qapp: QApplication, english: bool
+) -> None:
+    """Each word's search line is made with its text on the dictionary's
+    thread, and is the line its row's text gives: a first search makes none
+    on the interface thread - making them all took most of its 60.7 ms at
+    30,000 words met on gpubox (polyglotic-hq 1044)."""
+    tools, _ = started(english)
+    read_ahead(qapp, tools)
+    met = tools.vocabulary.met_entries()
+    assert tools.search_lines
+    assert set(tools.search_lines) == {e for e in met if tools.describe(e)}
+    page = WordsPage(tools, None)
+    try:
+        page.refresh()
+        rows = page.first.rows
+        for entry_id, line in tools.search_lines.items():
+            text = rows.text(entry_id)
+            assert text is not None and line == text.search_text
+        page.first.search.setText("a")  # in some word of either sample
+        page.first._searching.timeout.emit()
+        assert page.first.words.words.items  # found some
+        assert rows._searched == {}  # none made here
+    finally:
+        page.deleteLater()
+        qapp.processEvents()
+
+
+@pytest.mark.parametrize("english", [False, True])
 def test_words_first_search_reads_nothing_after_the_read_ahead(
     qapp: QApplication, english: bool
 ) -> None:

@@ -417,6 +417,54 @@ def test_a_labelled_card_keeps_room_for_its_label_too(
     assert canvas._tall(window.view.lines[-1]) == before
 
 
+def test_an_untranslated_card_does_not_measure_translation_room(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = say(windows, caption(1, translated=False))
+    measured = 0
+
+    def translation_room(_window: CaptionWindow) -> float:
+        nonlocal measured
+        measured += 1
+        return 20.0
+
+    monkeypatch.setattr(CaptionWindow, "_translation_room", translation_room)
+    line = window.view.lines[-1]
+    window._bare_heights.pop(line.key, None)
+    monkeypatch.setattr(window, "_untranslated", lambda _line: True)
+    window.card_height(line, window.canvas._laid(line).height)
+    assert measured == 0
+
+
+def test_a_card_waiting_for_translation_keeps_translation_room(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = say(windows, caption(1, translated=False, live=True))
+    line = window.view.lines[-1]
+    laid = window.canvas._laid(line).height
+    window._bare_heights.pop(line.key, None)
+    monkeypatch.setattr(window, "_untranslated", lambda _line: False)
+    monkeypatch.setattr(window, "_translation_room", lambda: 20.0)
+
+    assert window.card_height(line, laid) == laid + 20.0
+
+
+def test_a_translated_card_drops_kept_height_on_first_call_after_resize(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = say(windows, caption(1))
+    line = window.view.lines[-1]
+    laid = window.canvas._laid(line).height
+    window._translation_size()
+    window._bare_heights[line.key] = laid
+    monkeypatch.setattr(window, "_probe_room", lambda: 20.0)
+
+    window.resize(window.width() - 100, window.height())
+    QApplication.processEvents()
+
+    assert window.card_height(line, laid) == laid
+
+
 def test_the_stack_glides_to_a_new_card_and_never_from_far(
     windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -477,7 +525,9 @@ def test_a_source_is_named_on_its_first_card_not_on_every_one(
         and "You" in yours[0]
         and all("You" not in label for label in yours[1:])
     )
-    assert all("English" in label for label in labels)
+    # one language throughout: named on the first card only (1010)
+    assert "English" in labels[0]
+    assert all("English" not in label for label in labels[1:])
 
 
 # -- after 553's first recording of the stack (2026-11-20) ---------------------------
@@ -592,14 +642,16 @@ def test_scrolled_back_stays_scrolled_back_until_the_learner_goes_live(
     wheel(window, 3)
     rest(windows)
     assert not window.view.scroll.following
-    held = window.view.scroll.anchor
+    assert window.view.scroll.anchor is not None
+    held_key = window.canvas.placed[-1][0].key
     for n in (6, 5, 4):  # the newest captions are withdrawn
         windows.apply(CaptionUpdate(CaptionId(f"c{n}"), APP, CaptionKind.WITHDRAWN))
         rest(windows)
     assert not window.view.scroll.following
-    assert window.view.scroll.anchor == held
+    assert all(line.key <= held_key for line, _, _ in window.canvas.placed)
     say(windows, *(caption(n) for n in range(7, 10)))
     assert not window.view.scroll.following
+    assert all(line.key <= held_key for line, _, _ in window.canvas.placed)
     wheel(window, -40)  # down to the newest: live again
     rest(windows)
     assert window.view.scroll.following

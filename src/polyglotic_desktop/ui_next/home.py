@@ -1574,9 +1574,9 @@ class PickerCard(Card):
                 )
 
     def _everything_said(self, value: Picker) -> None:
-        """While everything the PC plays is captioned: that a call's voices
-        are in it too - said plainly once, where it's chosen (polyglotic-hq
-        484: a new learner's first launch captions it) - and, where apps
+        """While everything the PC plays is captioned, say so plainly once
+        where it's chosen (polyglotic-hq 484: a new learner's first launch
+        captions it) and, where apps
         can be captioned one by one, that one click on an app below
         captions it instead."""
         self.everything_said.setVisible(value.whole_system)
@@ -1585,18 +1585,18 @@ class PickerCard(Card):
         if value.per_app:
             said = pc_or_mac(
                 _tr(
-                    "Everything the PC plays is captioned - a call's voices too. "
+                    "Everything the PC plays is captioned. "
                     "To caption one app instead, choose it below."
                 ),
                 _tr(
-                    "Everything the Mac plays is captioned - a call's voices too. "
+                    "Everything the Mac plays is captioned. "
                     "To caption one app instead, choose it below."
                 ),
             )
         else:
             said = pc_or_mac(
-                _tr("Everything the PC plays is captioned - a call's voices too."),
-                _tr("Everything the Mac plays is captioned - a call's voices too."),
+                _tr("Everything the PC plays is captioned."),
+                _tr("Everything the Mac plays is captioned."),
             )
         self.everything_said.setText(said)
 

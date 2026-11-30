@@ -34,7 +34,12 @@ from polyglotic_desktop.core.listening.dictation_keys import (
     refusal,
 )
 from polyglotic_desktop.core.listening.sources import SourceId
-from polyglotic_desktop.core.shared.papers import PRIVACY_NOTICE, TESTER_AGREEMENT
+from polyglotic_desktop.core.shared.papers import (
+    CANCEL_SUBSCRIPTION,
+    PRIVACY_NOTICE,
+    TESTER_AGREEMENT,
+    WITHDRAW_PURCHASE,
+)
 from polyglotic_desktop.main import show_keys_in_help
 from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next import account_page, help_page, os_words
@@ -231,6 +236,31 @@ def test_account_opens_the_privacy_notice_and_the_tester_agreement(
         PRIVACY_NOTICE,
         TESTER_AGREEMENT,
     ]
+
+
+@pytest.mark.parametrize("market", ["DE", "NO", "GB", "CH"])
+def test_account_offers_purchase_rights_in_each_covered_market(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch, market: str
+) -> None:
+    page = AccountPage()
+    page.set_market(market)
+    assert opened_by(
+        page,
+        ("account.cancel_subscription", "account.withdraw_purchase"),
+        monkeypatch,
+    ) == [CANCEL_SUBSCRIPTION, WITHDRAW_PURCHASE]
+    assert (CANCEL_SUBSCRIPTION, WITHDRAW_PURCHASE) == (
+        "https://polyglotic.io/refunds/#cancel",
+        "https://polyglotic.io/refunds/",
+    )
+
+
+def test_account_hides_purchase_rights_outside_covered_markets(
+    qapp: QApplication,
+) -> None:
+    page = AccountPage()
+    page.set_market("AU")
+    assert page.purchase_rights.isHidden()
 
 
 # -- Settings --------------------------------------------------------------------------
@@ -447,24 +477,20 @@ def test_help_points_to_where_each_setting_is_now(qapp: QApplication) -> None:
 def test_help_says_what_the_privacy_notice_v2_says_and_links_it(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """polyglotic-hq 185: "What we keep" as the notice v2 has it - only
-    speech leaves the PC; 2 minutes of finished speech held in memory (not
-    30 s), sent again only when asked ("Looks wrong?", which did, went in
-    339) - and the notice and the tester agreement a click away."""
+    """Help gives the brief account of what leaves and what is retained."""
     [kept] = [text for title, text in help_page.questions() if title == "What we keep"]
     for words in (
         pc_or_mac("Only speech leaves this PC", "Only speech leaves this Mac"),
-        "never stores the audio",
-        "last 2 minutes",
-        "sends it again only when you ask",
-        "never the sentence around them",
+        "doesn't store them or the audio",
+        "transcript stays on this",
+        "record of each session (never what was said)",
+        "words you look up, save or mark",
+        "The privacy notice has the rest.",
     ):
         assert words in kept, words
     assert "Looks wrong" not in kept
     assert "crash reports" not in kept  # the notice v2: none are sent yet
-    # a transcript lasts only this session: not "stays ... unless" (228)
-    assert "it's gone when you quit Polyglotic unless you save it" in kept
-    assert "transcript stays on this" not in kept
+    assert "last 2 minutes" not in kept
     names = ("help.privacy_notice", "help.tester_agreement")
     page = HelpPage(lambda: facts_with(True))
     assert opened_by(page, names, monkeypatch) == [PRIVACY_NOTICE, TESTER_AGREEMENT]

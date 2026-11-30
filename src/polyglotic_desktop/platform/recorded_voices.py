@@ -83,6 +83,16 @@ class Recordings:
     def has(self, voice: Voice, word: str) -> bool:
         return self.clip(voice, word) is not None
 
+    def generated(self, voice: Voice, word: str) -> bool:
+        """Whether this available recording is generated, according to its file."""
+        with self._lock:
+            held = self._held.get(voice.id.removeprefix(RECORDED))
+        return (
+            held is not None
+            and getattr(held[1], "info", {}).get("generated") != "false"
+            and held[1].clip(word) is not None
+        )
+
 
 def _primary(tag: str) -> str:
     return tag.split("-")[0].lower()

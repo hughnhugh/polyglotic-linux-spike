@@ -65,6 +65,7 @@ _MIGRATIONS: tuple[tuple[str, ...], ...] = (
         "ALTER TABLE consent ADD COLUMN agreement TEXT",
         "ALTER TABLE consent ADD COLUMN agreement_at TEXT",
     ),
+    ("ALTER TABLE consent ADD COLUMN word_gaps INTEGER NOT NULL DEFAULT 0",),
 )
 VERSION = len(_MIGRATIONS)
 _DROPPED = "dropped"
@@ -198,12 +199,14 @@ class SqliteOutbox:
     def consent(self) -> ConsentChoice | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT id, at, usage, crashes, exposures, agreement, agreement_at "
+                "SELECT id, at, usage, crashes, exposures, agreement, agreement_at, word_gaps "
                 "FROM consent ORDER BY seq DESC LIMIT 1"
             ).fetchone()
         if row is None:
             return None
-        choice_id, at, usage, crashes, exposures, agreement, agreement_at = row
+        choice_id, at, usage, crashes, exposures, agreement, agreement_at, word_gaps = (
+            row
+        )
         return ConsentChoice(
             choice_id,
             datetime.fromisoformat(at),
@@ -213,13 +216,14 @@ class SqliteOutbox:
             Agreement(agreement, datetime.fromisoformat(agreement_at))
             if agreement and agreement_at
             else None,
+            bool(word_gaps),
         )
 
     def save_consent(self, choice: ConsentChoice) -> None:
         with self._lock:
             self._db.execute(
                 "INSERT OR IGNORE INTO consent (id, at, usage, crashes, exposures, "
-                "agreement, agreement_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "agreement, agreement_at, word_gaps) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     choice.id,
                     choice.at.isoformat(),
@@ -228,6 +232,7 @@ class SqliteOutbox:
                     choice.exposures,
                     choice.agreement.version if choice.agreement else None,
                     choice.agreement.at.isoformat() if choice.agreement else None,
+                    choice.word_gaps,
                 ),
             )
 

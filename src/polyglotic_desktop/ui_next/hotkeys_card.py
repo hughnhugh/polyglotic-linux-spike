@@ -25,7 +25,7 @@ No key is ever logged.
 from collections.abc import Collection, Mapping, Sequence
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QKeySequence, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QGridLayout,
@@ -130,6 +130,7 @@ class HotkeyLine(QWidget):
 
     alternative_chosen = Signal(str)
     """A suggested free alternative key was clicked (as kept)."""
+    scope_changed = Signal(str)
 
     def __init__(self, name: str, title: str) -> None:
         super().__init__()
@@ -149,17 +150,14 @@ class HotkeyLine(QWidget):
         self.clear.setToolTip(_tr("No key: the hotkey does nothing"))
         self.clear.setAccessibleName(_tr("Clear {name}'s key").format(name=title))
         grid.addWidget(self.clear, 0, 2)
-        self.scope = Segmented(
-            [
-                (HotkeyScope.APP.value, _tr("In Polyglotic's windows")),
-                (HotkeyScope.EVERYWHERE.value, _tr("Everywhere")),
-            ],
-            HotkeyScope.EVERYWHERE.value,
-        )
-        self.scope.setObjectName(f"hotkeys.{name}.scope")
-        self.scope.setAccessibleName(_tr("{name}'s scope").format(name=title))
-        grid.addWidget(self.scope, 1, 0, 1, 3)
-        self.scope.hide()  # shown while the hotkey has a key
+        self._scope: Segmented | None = None
+        self._scope_value = HotkeyScope.EVERYWHERE.value
+        self._scope_available = True
+        self._scope_visible = False
+        self._grid = grid
+        self._name = name
+        self._title = title
+        self._scope_row = 1
         self.note = label("", "Faint", wrap=True)
         self.note.setObjectName(f"hotkeys.{name}.note")
         self.note.setMaximumWidth(style.px(390))
@@ -182,6 +180,42 @@ class HotkeyLine(QWidget):
         grid.addWidget(self.alternatives_box, 3, 0, 1, 3)
         self.alternatives_box.hide()
         grid.setColumnStretch(0, 1)
+
+    @property
+    def scope(self) -> Segmented:
+        """The scope control, made only when this initially hidden line is shown."""
+        if self._scope is None:
+            self._scope = Segmented(
+                [
+                    (HotkeyScope.APP.value, _tr("In Polyglotic's windows")),
+                    (HotkeyScope.EVERYWHERE.value, _tr("Everywhere")),
+                ],
+                self._scope_value,
+            )
+            self._scope.setObjectName(f"hotkeys.{self._name}.scope")
+            self._scope.setAccessibleName(
+                _tr("{name}'s scope").format(name=self._title)
+            )
+            self._scope.changed.connect(
+                lambda value: self.scope_changed.emit(str(value))
+            )
+            self._grid.addWidget(self._scope, self._scope_row, 0, 1, 3)
+            self._scope.buttons[1].setEnabled(self._scope_available)
+        return self._scope
+
+    def show_scope(self, value: str, *, visible: bool, available: bool) -> None:
+        self._scope_value = value
+        self._scope_available = available
+        self._scope_visible = visible
+        if self._scope is not None:
+            self._scope.setVisible(visible)
+            self._scope.set_value(value)
+            self._scope.buttons[1].setEnabled(available)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        scope = self.scope
+        scope.setVisible(self._scope_visible)
+        super().showEvent(event)
 
     def _pick_alternative(self, index: int) -> None:
         if 0 <= index < len(self._alt_keys):
@@ -246,7 +280,7 @@ class HotkeysCard(Card):
             line.clear.clicked.connect(
                 lambda _checked=False, n=hotkey.value: self._clear(n)
             )
-            line.scope.changed.connect(
+            line.scope_changed.connect(
                 lambda scope, n=hotkey.value: self._scope_changed(n, str(scope))
             )
             line.alternative_chosen.connect(
@@ -371,11 +405,9 @@ class HotkeysCard(Card):
             line.box.show_key(str(key) if key else "")
             line.box.setEnabled(True)
             line.clear.setEnabled(key is not None)
-            line.scope.setVisible(key is not None)
-            if key is not None:
-                line.scope.set_value(scope.value)
-                # On GNOME Wayland (unavailable), Everywhere isn't offered.
-                line.scope.buttons[1].setEnabled(not unavailable)
+            line.show_scope(
+                scope.value, visible=key is not None, available=not unavailable
+            )
             alts: tuple[str, ...] = ()
             if name in self._said:
                 note = self._said[name]

@@ -28,7 +28,9 @@ hands over:
 - `LaunchClock` - seconds since this process was launched, for the
   install check's start time;
 - `Translocation` - whether macOS runs the app from a temporary copy it
-  can't update itself in, and moving it to Applications (polyglotic-hq 433).
+  can't update itself in, and moving it to Applications (polyglotic-hq 433);
+- `WindowBackdrop` - the system compositor's frosted material behind a
+  floating window, under the app's own tint (polyglotic-hq 1105).
 
 Audio has its own: `ports/capture.py`; the device token too:
 `ports/credentials.py`.
@@ -200,4 +202,39 @@ class Translocation(Protocol):
 
     def reopen(self, app: Path) -> None:
         """Opens the app at `app` once this process has ended."""
+        ...
+
+
+class WindowBackdrop(Protocol):
+    """The system's frosted material - what's behind a window, blurred by
+    the compositor - behind one of the app's floating windows
+    (polyglotic-hq 1105): Windows 11's system backdrop, a Mac's visual
+    effect view, KDE's blur. The app draws its own tint on top, so the
+    text's contrast is the tint's, as without it. `window` is the native
+    handle Qt gives (`winId()`: an HWND, an `NSView`, an X11 window)."""
+
+    def offered(self) -> bool:
+        """Whether this system blurs behind windows now; False: a plain
+        tint (the caller says so)."""
+        ...
+
+    def frost(
+        self, window: int, dark: bool, radius: int, size: tuple[int, int]
+    ) -> bool:
+        """The material behind `window`: `dark` to sit under a dark tint,
+        its corners rounded `radius` device pixels where the system takes
+        one, the window `size` (width, height) device pixels big now (KDE
+        blurs a region). Asked again on every resize and look change: does
+        nothing it has done already. True if it's there."""
+        ...
+
+    def clear(self, window: int) -> None:
+        """`window` back exactly as it was before `frost`."""
+        ...
+
+    def rounds_corners(self) -> bool:
+        """Whether the system rounds the material's corners itself, to its
+        own radius whatever is asked (Windows 11): a frosted panel then
+        matches it (`ui_next.views.frost.SYSTEM_CORNER_PX`), so no material
+        shows past the panel. False: the material takes `frost`'s `radius`."""
         ...

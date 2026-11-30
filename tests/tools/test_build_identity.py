@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from polyglotic_desktop.core.releases import identity
+from polyglotic_desktop.platform.windows.system import CONTENT_FOLDER_SUFFIX
 
 RELEASE = identity.flavour("release")
 REAL_KEY = identity.FEED_KEYS[0]  # the release feed's public key (DECISIONS #97)
@@ -171,6 +172,7 @@ said = {
     "feed_keys": list(main.FEED_KEYS),
     "packs": list(main.pack_storage(main.PACKS, (), True)),
     "elsewhere": main.CREDENTIALS_ELSEWHERE,
+    "windows_settings": windows_system.settings_folder().name,
     "windows_data": windows_system.data_folder().name,
     "mac_data": macos_system.APP_FOLDER,
     "mac_feed": main.verified_feed_folder(
@@ -216,12 +218,14 @@ def test_the_app_reads_no_real_value_in_a_flavoured_copy(
     assert said["server"] == own.server
     assert said["elsewhere"] == own.credential + "@{server}"
     data = {
-        said["windows_data"],
+        said["windows_settings"],
         said["mac_data"],
         said["mac_feed"],
         said["linux_feed"],
     }
     assert data == {own.data_folder}
+    # Windows keeps content on this PC, beside the flavour's settings (1145).
+    assert said["windows_data"] == own.data_folder + CONTENT_FOLDER_SUFFIX
     if sys.platform == "win32":
         assert (said["credential"], said["run_value"]) == (
             own.credential,

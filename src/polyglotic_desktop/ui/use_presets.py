@@ -562,6 +562,8 @@ class Before:
     preset_names: Mapping[str, str]
     preset_parents: Mapping[str, str]
     own_presets: tuple[str, ...]
+    caption_faces: Mapping[str, str]
+    """App-wide faces, because restoring a built-in resets script faces."""
 
 
 def before(value: AppSettings) -> Before:
@@ -574,13 +576,15 @@ def before(value: AppSettings) -> Before:
         dict(value.preset_names),
         dict(value.preset_parents),
         value.own_presets,
+        dict(value.caption_faces),
     )
 
 
 def restored(value: AppSettings, was: Before) -> AppSettings:
     """`value` with the presets, the chosen one and its changes not saved as
-    they were (`was`) - Undo (587). Everything else - the app's language,
-    the languages, sound - stays as it is now."""
+    they were (`was`) - Undo (587). Script faces reset with a built-in are
+    restored too; everything else - the app's language, languages and sound -
+    stays as it is now."""
     changed = (
         *(name for name in value.changed if name not in PRESET_SETTINGS),
         *was.choices,
@@ -592,6 +596,7 @@ def restored(value: AppSettings, was: Before) -> AppSettings:
         preset_names=dict(was.preset_names),
         preset_parents=dict(was.preset_parents),
         own_presets=was.own_presets,
+        caption_faces=dict(was.caption_faces),
         changed=changed,
         **was.values,  # type: ignore[arg-type]
     )

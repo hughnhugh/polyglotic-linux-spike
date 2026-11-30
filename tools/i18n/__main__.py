@@ -104,12 +104,21 @@ def problems() -> list[str]:
     code. (The `.qm` files are built from the `.ts`, not committed.)"""
     found = extract.read()
     wrong = list(found.problems)
-    for language in LANGUAGES:
+    allowances = draft.same_as_english_allowances()
+    for language, plurals_only in LANGUAGES.items():
         path = ts_path(language)
-        if not path.exists() or path.read_text(encoding="utf-8") != expected_ts(
-            language, found
-        ):
+        catalog = ts.read(path) if path.exists() else ts.TsFile(language)
+        expected = ts.write(path, language, found.messages, catalog, plurals_only)
+        if not path.exists() or path.read_text(encoding="utf-8") != expected:
             wrong.append(f"{path.name} isn't up to date with the code")
+        if language == interface_language.ENGLISH or not path.exists():
+            continue
+        for (context, source, _comment), translation in catalog.translations.items():
+            if draft.same_as_english_allowed(language, context, source, allowances):
+                continue
+            for form in translation.forms:
+                if form.strip() == source.strip():
+                    wrong.append(f"{path.name}: {source!r} ({form}) is its English")
     for path in sorted(TS_DIR.glob("polyglotic_*.ts")):
         if path.stem.removeprefix("polyglotic_") not in LANGUAGES:
             wrong.append(

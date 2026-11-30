@@ -81,6 +81,14 @@ class Scroll:
                 lines, start, self.anchor.offset, height, view_height, gap, self.sticky
             )
             if held is not None:
+                # A held caption can become shorter after it settles or reflows.
+                # Keep the reader scrolled back, but clamp the held range so the
+                # newest caption cannot leave blank room beneath it.
+                bottom = held[-1].top + height(held[-1].line)
+                newest_shows = held[-1].line.key == lines[-1].key
+                if self.sticky and newest_shows and bottom < view_height - 0.5:
+                    held = _up(lines, height, view_height, gap)
+                    self.anchor = Anchor(held[0].line.key, held[0].top)
                 return held
             if not self.sticky:
                 self.anchor = None

@@ -394,6 +394,7 @@ BATCH = {
         # the planet's name, spelled as "the earth"
         ar("الأرض", "name", sense("Earth (the planet)")),
         ar("وزير", "noun", sense("minister")),
+        ar("مش", "verb", sense("to suck the marrow from (a bone)")),
     ],
     "hi": [
         hi(
@@ -524,7 +525,11 @@ FREQ: dict[str, dict[int, list[str]]] = {
     "fr": {200: ["homme", "l'", "avoir"], 300: ["hommes", "ai", "aujourd'hui"]},
     "de": {150: ["ich"], 200: ["mensch", "gehen"], 300: ["menschen"]},
     "it": {150: ["della"], 200: ["l'", "uomo"]},
-    "ar": {150: ["الأرض"], 200: ["كتاب", "وزير"], 250: ["الكتاب", "كتب"]},
+    "ar": {
+        150: ["الأرض"],
+        200: ["كتاب", "وزير", "مش", "عشان", "ده", "دا", "بدي", "هلا"],
+        250: ["الكتاب", "كتب"],
+    },
     "hi": {150: ["गया"], 200: ["जाना", "हिंदी"]},
     "tr": {200: ["araştırmak", "ev", "ingiltere"], 300: ["araşmak", "aratmak"]},
     "ms": {200: ["kereta", "rumah", "penting", "tv", "jakarta"]},
@@ -575,6 +580,47 @@ HKCANCOR = "<sent_tag>\n\t佢哋/r/keoi5dei6/\n\t係/v/hai6/\n\t係/v/hai6/\n\t�
 """Cantonese as said: three words of HKCanCor's tagged sentences."""
 
 
+def alt(gloss: str, target: str) -> dict[str, object]:
+    return {"glosses": [gloss], "alt_of": [{"word": target}], "tags": ["alt-of"]}
+
+
+ARABIC_DIALECTS_FIXTURE: dict[str, list[str]] = {
+    "arz": [
+        in_("arz")("كتاب", "noun", sense("book")),  # duplicates MSA: dropped
+        in_("arz")("مش", "particle", sense("not")),
+        in_("arz")("عشان", "prep", sense("for, because of")),
+        in_("arz")("ده", "det", sense("this, that")),
+        in_("arz")("دا", "det", alt("alternative spelling of ده", "ده")),
+    ],
+    "ajp": [
+        in_("ajp")("بدي", "verb", sense("I want")),
+        in_("ajp")("هلا", "adv", sense("now, just")),
+    ],
+    "apc": [
+        in_("apc")("بدي", "verb", sense("I want")),  # duplicates ajp Levantine
+        in_("apc")("شو", "pron", sense("what?")),
+    ],
+    "afb": [
+        in_("afb")("مب", "particle", sense("not")),
+    ],
+    "acw": [
+        in_("acw")("هلا", "intj", sense("hi, hey")),
+    ],
+    "ary": [
+        in_("ary")("مش", "noun", sense("cat")),
+        in_("ary")(
+            "ديال",
+            "prep",
+            alt("alternative form of د (d, di, “of”)", "د"),
+        ),
+    ],
+    "aeb": [
+        in_("aeb")("موش", "particle", sense("not")),
+        in_("aeb")("مش", "particle", alt("alternative of مُوش", "مُوش")),
+    ],
+}
+
+
 def sources(folder: Path) -> dict[str, Path]:
     folder.mkdir()
     paths = {
@@ -607,6 +653,11 @@ def sources(folder: Path) -> dict[str, Path]:
         lines = "\n".join(BATCH.get(language, SECOND.get(language, [])))
         paths[f"kaikki-{language}"] = folder / f"{language}.jsonl.gz"
         paths[f"kaikki-{language}"].write_bytes(gzip.compress(lines.encode("utf-8")))
+    for code, rows in ARABIC_DIALECTS_FIXTURE.items():
+        paths[f"kaikki-{code}"] = folder / f"{code}.jsonl.gz"
+        paths[f"kaikki-{code}"].write_bytes(
+            gzip.compress("\n".join(rows).encode("utf-8"))
+        )
     paths["commonvoice-fa"] = folder / "commonvoice-fa.txt"
     paths["commonvoice-fa"].write_text(COMMONVOICE_FA, encoding="utf-8")
     paths["kaikki-zh"].write_text("\n".join(ZH), encoding="utf-8")
@@ -1252,6 +1303,61 @@ def test_arabic_is_found_without_vowel_marks_or_the_small_words_on_it(
     }
     assert [r.reading for r in file.records("كتاب")] == ["kitāb"]
     assert not file.records("الأرض")  # the name: no rank, so not kept
+
+
+def test_arabic_dialects_merge_with_msa_first_and_attribution(built: Path) -> None:
+    """Seven Kaikki Arabic dialect sections merge into wiktar with dialect tags:
+    dialect-only words are found, MSA senses stay first, duplicate Levantine or
+    MSA senses are omitted, and CC BY-SA 4.0 attribution is present (1029)."""
+    from tools.dictionaries import arabic_dialects
+
+    file = SqliteDictionary(built / "wiktar.sqlite")
+    try:
+        arabic = BasicDictionary(file, SpacedSplit("ar", simplemma=False), "ar")
+        # MSA comes first when both MSA and dialects define the word
+        mish = arabic.lookup("مش")
+        assert len(mish) >= 3
+        assert mish[0].senses[0].dialect == ""
+        assert "marrow" in mish[0].senses[0].gloss
+        assert [(s.dialect, s.gloss) for e in mish[1:] for s in e.senses] == [
+            ("arz", "not"),
+            ("ary", "cat"),
+        ]
+        # Exact MSA duplicate ("كتاب" = book in arz) is not duplicated
+        assert len(arabic.lookup("كتاب")) == 1
+        assert arabic.lookup("كتاب")[0].senses[0].dialect == ""
+        # Dialect-only words are found and labelled (including unranked Gulf/Maghrebi)
+        assert arabic.lookup("عشان")[0].senses[0].dialect == "arz"
+        assert arabic.lookup("دا")[0].headword == "ده"
+        assert arabic.lookup("دا")[0].senses[0].dialect == "arz"
+        # ajp + apc deduplicate identical Levantine gloss
+        biddi = arabic.lookup("بدي")
+        assert len(biddi) == 1
+        assert biddi[0].senses[0].dialect == "ajp"
+        assert biddi[0].senses[0].gloss == "I want"
+        # Multiple dialects on one dialect-only word keep their own tags
+        hala = arabic.lookup("هلا")
+        assert [s.dialect for e in hala for s in e.senses] == ["ajp", "acw"]
+        assert arabic.lookup("مب")[0].senses[0].dialect == "afb"
+        assert arabic.lookup("ديال")[0].senses[0].dialect == "ary"
+        assert arabic.lookup("شو")[0].senses[0].dialect == "apc"
+        # Attribution in pack metadata, CREDITS.md and THIRD_PARTY_NOTICES.md
+        assert file.info["licence"] == "CC BY-SA 4.0"
+        for code in packs.ARABIC_DIALECTS:
+            assert f"kaikki-{code}" in file.info["sources"]
+        credits = (built / "wiktar.CREDITS.md").read_text(encoding="utf-8")
+        assert "CC BY-SA 4.0" in credits and "Egyptian Arabic" in credits
+        notices = (packs.REPO / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+        assert "CC BY-SA 4.0" in notices and "kaikki.org" in notices
+        assert "Egyptian" in notices and "Tunisian" in notices
+        # Coverage helper runs cleanly on the built pack
+        measured, samples = arabic_dialects.measure_pack(
+            built / "wiktar.sqlite", {"egy": ["مش عشان دا"], "lev": ["بدي هلا"]}
+        )
+        assert measured["egy"].pct == 100.0 and measured["lev"].pct == 100.0
+        assert all(samples[w] for w in arabic_dialects.SAMPLE_WORDS)
+    finally:
+        file.close()
 
 
 def test_hindi_words_keep_their_vowel_signs_and_a_name_gives_way(

@@ -17,6 +17,7 @@ from polyglotic_desktop.ui_next.caption_layout import CaptionLayout
 from polyglotic_desktop.ui_next.caption_window import caption_style
 from polyglotic_desktop.ui_next.face_rows import FaceBox
 from polyglotic_desktop.ui_next.views.caption_window import face_chosen
+from polyglotic_desktop.ui_next.views.panels import LookView
 
 SETTINGS_FILES = Path(__file__).resolve().parent / "settings_files"
 
@@ -128,6 +129,26 @@ def test_legacy_global_brush_font_choice_is_preserved() -> None:
         fonts.caption_families("zh", face_chosen(look, "zh"), system="win32")[0]
         == "Ma Shan Zheng Captions"
     )
+
+
+def test_resetting_the_look_clears_explicit_cjk_and_arabic_faces() -> None:
+    stored = {
+        "caption_faces": dict.fromkeys(
+            ("zh", "zh-hant", "yue", "ja", "ko", "ar", "fa", "ur"),
+            "Ma Shan Zheng Captions",
+        ),
+        "changed": ["caption_faces"],
+    }
+    view = LookView(
+        caption_look(AppSettings.from_stored(stored)),
+        first=caption_look(AppSettings()),
+    )
+
+    view.reset()
+
+    assert view.value.faces == ()
+    for code in stored["caption_faces"]:
+        assert not fonts.brushed(fonts.caption_families(code)[0])
 
 
 def test_plain_default_readings_and_latin_follow_plain_face_metrics(

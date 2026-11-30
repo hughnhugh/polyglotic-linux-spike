@@ -8,11 +8,12 @@ import sys
 from collections.abc import Iterator
 from dataclasses import replace
 from functools import partial
+from typing import Any, cast
 
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPointF, Qt
 from PySide6.QtGui import QEnterEvent, QMouseEvent
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 from tests.budget_judge import sampled, within
 from tests.ui.fakes import chinese_tools
 from tests.ui_next.made_up import SEPARATE, arriving, finished_updates
@@ -25,6 +26,7 @@ from polyglotic_desktop.ui.recorded_captions import APP, MIC, OKAY, finished
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_window import (
     CAPTION_TEXT_SIZES,
+    DESTINATIONS,
     MIN_PANEL,
     CaptionWindow,
     _Drag,
@@ -147,10 +149,9 @@ def test_join_puts_every_window_in_one_a_column_each_in_the_apps_order(
     widths = [c.width() for c in window.columns]
     assert max(widths) - min(widths) <= 1 and sum(widths) == window.width()
     flags = window.windowFlags()
+    assert not flags & Qt.WindowType.WindowDoesNotAcceptFocus
     if sys.platform == "win32":
         assert flags & Qt.WindowType.WindowMinimizeButtonHint
-    else:
-        assert flags & Qt.WindowType.WindowDoesNotAcceptFocus
     assert window.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
 
@@ -169,6 +170,84 @@ def test_join_takes_the_commanding_windows_place_and_height_and_the_widths_toget
     assert window.width == 400 + 500 + 450
     assert window.centre[0] == pytest.approx(commanding.centre[0], abs=1)
     assert joined(windows).choices.preset is Preset.TOP_CENTRE
+
+
+def test_a_joined_window_has_its_saved_sentences_once(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    """polyglotic-hq 1010: the bar's way out, once a joined window - on
+    its first column, as its last holds the window's own controls - and on
+    each window again once they separate."""
+    wanted: list[str] = []
+    windows.saved_sentences_wanted.connect(lambda: wanted.append("saved"))
+    windows.join("b")
+    window = joined(windows)
+    for column in window.columns:
+        column.hovered = True
+        column._show_band(True)
+    qapp.processEvents()
+    shown = [
+        [not column.buttons[name].isHidden() for column in window.columns]
+        for name in DESTINATIONS
+    ]
+    assert shown == [[True, False, False]]
+    first = window.columns[0]
+    first.buttons["saved_sentences"].click()
+    assert wanted == ["saved"]
+    windows.separate()
+    qapp.processEvents()
+    for each in windows.windows.values():
+        each._fit_band()
+        assert all(not each.buttons[name].isHidden() for name in DESTINATIONS)
+
+
+def test_panel_key_targets_pointer_window_then_last_used(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    first, second, _third = windows.windows.values()
+    first.setGeometry(40, 40, 400, 180)
+    second.setGeometry(600, 40, 400, 180)
+    qapp.processEvents()
+    windows.pointer = lambda: second.frameGeometry().center()
+    windows.toggle_side_panel_at_pointer()
+    assert second.side_panel is not None and second.side_panel.isVisible()
+    assert first.side_panel is None or first.side_panel.isHidden()
+
+    windows.pointer = lambda: QPointF(-100, -100).toPoint()
+    windows.toggle_side_panel_at_pointer()
+    assert second.side_panel.isHidden()
+
+
+def test_joined_panel_orders_sources_labels_changes_and_names_saved_cards(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    """The joined panel is one chronological, attributed window transcript."""
+    windows.join("b")
+    window = joined(windows)
+    first, _second, _third = window.columns
+    first_line = first.view.lines[0]
+    first._saved_occurrences[first_line.key] = (
+        cast(Any, "made-up-vocabulary"),
+        "made-up-id",
+    )
+
+    window.toggle_side_panel()
+    qapp.processEvents()
+
+    assert window.side_panel is not None
+    transcript = [
+        window.side_panel.transcript.item(n).text()
+        for n in range(window.side_panel.transcript.count())
+    ]
+    assert transcript[0].startswith("Discord\n")
+    assert sum(line.startswith("Discord\n") for line in transcript) == 1
+    change = next(
+        n for n, line in enumerate(transcript) if line.startswith("Video Player\n")
+    )
+    assert all(not line.startswith("Video Player\n") for line in transcript[:change])
+    saved = window.side_panel.saved.itemWidget(window.side_panel.saved.item(0))
+    source = saved.findChild(QLabel, "side_panel.saved.source")
+    assert source is not None and source.text() == "Discord"
 
 
 def test_pace_and_largest_text_do_not_grow_a_joined_caption_surface(
@@ -581,10 +660,9 @@ def test_caption_bar_shortcut_can_reach_each_joined_column(
         windows.open_bar_controls()
         qapp.processEvents()
         assert [w for w in columns if w.keyboard_bar_open] == [column]
-        if sys.platform != "win32":
-            assert (
-                column.window().windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus
-            )
+        assert not (
+            column.window().windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus
+        )
 
 
 # -- lock, hide, the notice line ---------------------------------------------------------

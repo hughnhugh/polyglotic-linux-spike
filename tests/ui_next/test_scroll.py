@@ -59,16 +59,49 @@ def test_scrolled_back_holds_its_line_as_new_ones_arrive() -> None:
     assert scroll.placed(lines, Measured(), VIEW, GAP) == held
 
 
-def test_a_held_row_stays_put_as_the_text_below_it_shrinks_and_grows() -> None:
+def test_a_held_range_is_clamped_when_text_below_it_shrinks() -> None:
     lines = rows(10)
     scroll = Scroll()
     scroll.anchor = Anchor(8, 0.0)
     scroll.sticky = True
-    for visible in (lines, lines[:-1], lines):
-        placed = scroll.placed(visible, Measured(), VIEW, GAP)
-        assert placed[0].line.key == 8
-        assert placed[0].top == 0
-        assert scroll.anchor == Anchor(8, 0.0)
+    assert scroll.placed(lines, Measured(), VIEW, GAP)[0].line.key == 8
+
+    placed = scroll.placed(lines[:-2], Measured(), VIEW, GAP)
+
+    assert not scroll.following
+    assert placed[-1].line.key == 8
+    assert placed[-1].top + placed[-1].line.height == VIEW
+    assert VIEW - (placed[-1].top + placed[-1].line.height) <= placed[-1].line.height
+
+
+def test_a_held_range_is_not_clamped_when_newer_rows_remain() -> None:
+    lines = rows(20)
+    scroll = Scroll()
+    scroll.anchor = Anchor(3, -20.0)
+    scroll.sticky = True
+
+    placed = scroll.placed(lines, Measured(), VIEW, GAP)
+
+    assert scroll.anchor == Anchor(3, -20.0)
+    assert placed[0].line.key == 3
+    assert placed[-1].line.key == 5
+    assert placed[-1].top + placed[-1].line.height == VIEW - GAP
+
+
+def test_pixel_scroll_towards_live_never_jumps_to_the_newest() -> None:
+    lines = rows(20)
+    scroll = Scroll()
+    scroll.anchor = Anchor(1, 0.0)
+    scroll.sticky = True
+    top_keys: list[int] = []
+
+    for _ in range(100):
+        scroll.scroll_by(-1, lines, Measured(), VIEW, GAP)
+        placed = scroll.placed(lines, Measured(), VIEW, GAP)
+        top_keys.append(placed[0].line.key)
+        assert placed[-1].line.key < lines[-1].key
+
+    assert top_keys == sorted(top_keys)
 
 
 def test_scrolling_down_to_the_newest_follows_again() -> None:

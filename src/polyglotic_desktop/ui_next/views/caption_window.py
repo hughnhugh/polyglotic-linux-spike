@@ -122,7 +122,7 @@ class WindowChoices:
     translation_size: float = 1.0
     opacity: float = 0.88
     language_sizes: Mapping[Language, float] = field(default_factory=dict)
-    show_pace: bool = True
+    show_pace: bool = False
     show_caption_info: bool = True
 
     @property
@@ -698,7 +698,7 @@ class CaptionLook:
     (polyglotic-hq 511, DECISIONS #200: "only over new words")."""
     reading_system: ReadingSystem = ReadingSystem.PINYIN
     """Chinese's reading line in pinyin or zhuyin (395)."""
-    japanese_reading: JapaneseReading = JapaneseReading.KANA
+    japanese_reading: JapaneseReading = JapaneseReading.BOTH
     """Japanese readings as kana, romaji, both, or off (898)."""
     reading_colour: ReadingColour = ReadingColour.GREY
     """What colour a reading is drawn in (polyglotic-hq 395): a muted grey
@@ -748,6 +748,11 @@ class CaptionLook:
     edge: TextEdge = TextEdge.NONE
     """What's drawn around the letters (Visibility, `views.tone.TextEdge`):
     nothing, as always (481)."""
+    frosted: bool = True
+    """The panel's tint over the system's frosted material - what's behind
+    it, blurred - where the system offers one, a plain tint elsewhere
+    (`views.frost`, polyglotic-hq 1105): today's look exactly, as off is.
+    On, as the setting's default (`AppSettings.caption_frosted`)."""
 
 
 def face_chosen(look: CaptionLook, language: str) -> str | None:

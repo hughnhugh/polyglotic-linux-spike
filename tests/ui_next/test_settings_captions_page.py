@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 from tests.ui_next.test_caption_window import window_of
 from tools.ui_lab import checks, lab
 
+from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.listening.timing import CaptionMode
 from polyglotic_desktop.ui_next import panels, settings_page, style
 from polyglotic_desktop.ui_next.controls import Card
@@ -154,6 +155,20 @@ def test_a_caption_section_is_made_when_its_first_shown(qapp: QApplication) -> N
     assert isinstance(page.lab, LabPanel)  # asked for: made, though not shown
     assert not page.lab.isVisible()
     page.close()
+
+
+def test_lab_changes_word_introductions(qapp: QApplication) -> None:
+    look = LookView(CaptionLook(introductions=WordIntroductions.OFF))
+    page = page_with(look=look)
+    chosen: list[object] = []
+    page.introductions_chosen.connect(chosen.append)
+
+    page.lab.introductions.choose(WordIntroductions.EVERY)
+
+    assert chosen == [WordIntroductions.EVERY]
+    assert (
+        page.lab.introductions.accessibleName() == "Word introductions (experimental)"
+    )
 
 
 def test_the_former_sections_names_still_land(qapp: QApplication) -> None:

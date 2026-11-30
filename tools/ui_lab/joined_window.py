@@ -18,7 +18,8 @@ from functools import partial
 
 from PySide6.QtCore import QPoint, QPointF
 from PySide6.QtGui import QPainter, QPaintEvent, QRegion
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QAbstractButton, QWidget
+from tests.ui.fakes import chinese_tools
 
 from polyglotic_desktop.core.listening.sources import SourceId
 from polyglotic_desktop.perf import budgets
@@ -314,6 +315,58 @@ def notice(lab: Lab) -> QWidget:
     return window
 
 
+def side_all(lab: Lab) -> JoinedWindow:
+    windows = joined(lab)
+    window = window_of(windows)
+    window.toggle_side_panel()
+    lab.pump()
+    return window
+
+
+def side_one(lab: Lab) -> QWidget:
+    window = side_all(lab)
+    assert window.side_panel is not None
+    item = window.side_panel.filter_row.itemAt(1)
+    assert item is not None
+    button = item.widget()
+    assert isinstance(button, QAbstractButton)
+    button.click()
+    lab.pump()
+    return window
+
+
+def side_saved(lab: Lab) -> QWidget:
+    windows = joined(lab)
+    first = next(iter(windows.windows.values()))
+    first._saved_occurrences[first.view.lines[0].key] = (
+        chinese_tools().vocabulary,
+        "saved",
+    )
+    window = window_of(windows)
+    window.toggle_side_panel()
+    lab.pump()
+    return window
+
+
+def two_side(lab: Lab) -> QWidget:
+    windows = joined(lab, apps=2)
+    window = window_of(windows)
+    window.toggle_side_panel()
+    lab.pump()
+    return window
+
+
+def side_with_you(lab: Lab) -> QWidget:
+    windows = joined(lab, apps=2)
+    windows.windows["app0"].view.show_sources((SOURCES[0], MIC))
+    for update in finished(3, MIC, start=CAPTIONS + 50):
+        windows.apply(update)
+    window = window_of(windows)
+    window.toggle_side_panel()
+    lab.pump()
+    return window
+
+
 STATES = [
     State(f"ui_next.w1j_{name}", run, gated=True, scene=scene)
     for name, run, scene in (
@@ -326,5 +379,16 @@ STATES = [
         ("notice", notice, True),
         ("set_up_kept", set_up_kept, False),
         ("set_up_in_a_column", set_up_in_a_column, False),
+    )
+]
+
+STATES += [
+    State(name, run, gated=True, scene=True)
+    for name, run in (
+        ("ui_next.w1j_side_all", side_all),
+        ("ui_next.w1j_side_one", side_one),
+        ("ui_next.w1j_side_saved", side_saved),
+        ("ui_next.w1_two_side", two_side),
+        ("ui_next.w1_side_with_you", side_with_you),
     )
 ]

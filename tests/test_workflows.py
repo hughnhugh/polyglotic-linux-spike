@@ -112,11 +112,13 @@ def test_checks_on_windows_run_on_any_runner_labelled_checks() -> None:
     `windows`, so it takes Checks (Windows) once it has `checks` and no
     other job: the UI lab's goldens and timings, and the release's secrets,
     stay on the user's PC by its labels alone. Its pytest took 16 minutes
-    there (12-13 on the user's PC), so the job has 30."""
+    there (12-13 on the user's PC) when the job had 30; on 2026-11-28 and
+    2026-11-29 it took 29 there, a minute short, so the job has 45
+    (polyglotic-hq 1108)."""
     windows = yaml.safe_load((WORKFLOWS / "windows.yml").read_text(encoding="utf-8"))
     release = yaml.safe_load((WORKFLOWS / "release.yml").read_text(encoding="utf-8"))
     assert windows["jobs"]["checks"]["runs-on"] == ["checks"]
-    assert windows["jobs"]["checks"]["timeout-minutes"] >= 30
+    assert windows["jobs"]["checks"]["timeout-minutes"] >= 45
     on_this_pc = ["self-hosted", "windows"]
     assert windows["jobs"]["ui-lab"]["runs-on"] == on_this_pc
     assert release["jobs"]["release"]["runs-on"] == on_this_pc
@@ -704,7 +706,7 @@ def test_the_macos_jobs_learner_part_runs_as_a_learners_mac() -> None:
     def at(text: str) -> int:
         return next(i for i, r in enumerate(runs) if text in r)
 
-    sweep, pack = at("tools.macos_settings_sweep"), at("tools.package.build")
+    sweep, pack = at("tools.macos_sweep_evidence"), at("tools.package.build")
     checks = at('macos_learner_checks "$OUT/learner" --app dist/Polyglotic.app')
     shown = at('macos_learner_checks "$OUT/learner" --show')
     published = at("tools/package/macos_update_from_release.sh")
@@ -724,5 +726,13 @@ def test_the_macos_jobs_learner_part_runs_as_a_learners_mac() -> None:
         for s in steps
         if uses(s, "actions/upload-artifact@") and "measure.json" in s["with"]["path"]
     ]
-    for part in ("learner/", "from-release/", "sweep/*.png", "sweep/*.json"):
+    for part in (
+        "learner/",
+        "from-release/",
+        "sweep/*.png",
+        "sweep/*.json",
+        "sweep/native-crash.ips",
+        "sweep/native-crash.crash",
+        "sweep/crash.log",
+    ):
         assert "${{ env.OUT }}/" + part in kept["with"]["path"]

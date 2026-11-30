@@ -14,6 +14,7 @@ sample dictionary."""
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from itertools import cycle
 
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
@@ -343,9 +344,7 @@ def test_a_provisional_line_changing_with_saved_words_within_its_budget(
     qapp.processEvents()
     window.canvas.repaint()
     assert len(window.view.lines) >= 30
-    texts = iter(
-        [f"我的电脑又卡了，我们周末一起玩游戏吧{'。' * (n % 5)}" for n in range(60)]
-    )
+    texts = cycle(f"我的电脑又卡了，我们周末一起玩游戏吧{'。' * n}" for n in range(5))
 
     def changes() -> None:
         windows.apply(live("p1", clause(next(texts), "My computer froze again")))
@@ -361,6 +360,23 @@ def test_a_provisional_line_changing_with_saved_words_within_its_budget(
         )
     finally:
         windows.close()
+
+
+def test_the_provisional_line_budget_has_text_for_every_judge_try(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A busy runner can make the judge take every try without exhausting
+    the changing provisional line's distinct consecutive texts."""
+    from tests import budget_judge
+
+    from tools import busy_pc
+
+    monkeypatch.setattr(budget_judge, "fits", lambda budget, sample: False)
+    monkeypatch.setattr(busy_pc, "saturated", lambda share, level=0.0: True)
+    monkeypatch.setattr(budget_judge, "beside_main", lambda *_: "")
+    monkeypatch.setattr(budget_judge, "JUDGED", [])
+    with pytest.raises(AssertionError, match=f"in all {busy_pc.MOST_TRIES} tries"):
+        test_a_provisional_line_changing_with_saved_words_within_its_budget(qapp)
 
 
 def test_the_provisional_line_shows_saved_words_and_nothing_else(

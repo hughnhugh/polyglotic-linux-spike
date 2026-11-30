@@ -15,8 +15,10 @@ WIDTH	polyglotic_desktop.ui_next.lookup_card	WIDTH
 _Painted	polyglotic_desktop.ui_next.lookup_card	_Painted
 _font	polyglotic_desktop.ui_next.lookup_card	_font
 _meanings	polyglotic_desktop.ui_next.lookup_card	_meanings
+_sense_text	polyglotic_desktop.ui_next.lookup_card	_sense_text
 answered_by	polyglotic_desktop.ui_next.lookup_card	answered_by
 better_voice_steps	polyglotic_desktop.ui_next.lookup_card	better_voice_steps
+dialect_name	polyglotic_desktop.ui_next.lookup_card	dialect_name
 dictionary_out	polyglotic_desktop.ui_next.lookup_card	dictionary_out
 dismiss_text	polyglotic_desktop.ui_next.lookup_card	dismiss_text
 heard_in	polyglotic_desktop.ui_next.lookup_card	heard_in

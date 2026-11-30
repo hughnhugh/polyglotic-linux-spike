@@ -15,6 +15,7 @@
       ],
       "reading": "nǐ",
       "sense_classes": [],
+      "sense_dialects": [],
       "sense_prefixes": [],
       "traditional": ""
     },
@@ -51,6 +52,7 @@
       ],
       "reading": "chá",
       "sense_classes": [],
+      "sense_dialects": [],
       "sense_prefixes": [],
       "traditional": ""
     },
@@ -68,6 +70,8 @@
       "entry_id": "fixture:zh:cha",
       "headword": "茶",
       "meaning": "tea",
+      "note": "",
+      "note_edited_at": null,
       "reading": "chá",
       "saved_at": "2026-11-24T13:30:00Z",
       "source_sentence": "I found 茶 in the fixture.",

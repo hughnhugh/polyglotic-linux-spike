@@ -53,6 +53,7 @@ class WordSpeech(QObject):
         recorded: Callable[[Voice, str], bool] = lambda _voice, _word: False,
         recorded_voices: Callable[[], tuple[Voice, ...]] | None = None,
         better: BetterVoice | None = None,
+        generated: Callable[[Voice, str], bool] = lambda _voice, _word: False,
     ) -> None:
         """`hush`: told when the app's own sound plays (the speech
         pipeline's), from the speaker's thread; `open_url`: opens Windows'
@@ -66,6 +67,7 @@ class WordSpeech(QObject):
         super().__init__(parent)
         self.speaker = speaker
         self._recorded = recorded
+        self._generated = generated
         self._recorded_voices = recorded_voices
         self.hush = hush
         self._open_url = open_url
@@ -73,6 +75,8 @@ class WordSpeech(QObject):
         self._serial = 0
         self.speaking: str | None = None
         """The key (`key`) of the word being said, if any."""
+        self.speaking_as: str | None = None
+        """A recorded dictionary form being played instead of the clicked form."""
         self._better = better
         self.notice: str | None = None
         """The key (`key`) of the word last played in a basic voice, while
@@ -135,9 +139,23 @@ class WordSpeech(QObject):
             return Say.NO_VOICE
         return Say.SPEAKING if self.speaking == self.key(text, language) else Say.READY
 
-    def toggle(self, text: str, language: str, recorded_as: Sequence[str] = ()) -> None:
+    def generated_voice(
+        self, language: str, text: str, recorded_as: Sequence[str] = ()
+    ) -> bool:
+        """Whether the clip selected for this word is pack-generated speech."""
+        chosen = self._choose(language, text, recorded_as)
+        return chosen is not None and self._generated(*chosen)
+
+    def toggle(
+        self,
+        text: str,
+        language: str,
+        recorded_as: Sequence[str] = (),
+        dictionary_form: str | None = None,
+    ) -> None:
         """A click on the button (or its key): says the word, or stops it.
-        A recording kept under one of `recorded_as` is played (`voice`)."""
+        A recording kept under one of `recorded_as` is played (`voice`).
+        `dictionary_form` is exposed for a card to label a lemma recording."""
         key = self.key(text, language)
         if self.speaking == key:
             self.stop()
@@ -151,6 +169,7 @@ class WordSpeech(QObject):
         self._serial += 1
         serial = self._serial
         self.speaking = key
+        self.speaking_as = said if said == dictionary_form and said != text else None
         self.speaker.say(
             said,
             voice,
@@ -163,6 +182,7 @@ class WordSpeech(QObject):
     def stop(self) -> None:
         if self.speaking is not None:
             self.speaking = None
+            self.speaking_as = None
             self.speaker.stop()
             self.changed.emit()
 
@@ -201,6 +221,7 @@ class WordSpeech(QObject):
     def _on_ended(self, serial: int, heard: bool) -> None:
         if serial == self._serial and self.speaking is not None:
             self.speaking = None
+            self.speaking_as = None
             self.changed.emit()
 
     def _look_again(self) -> None:

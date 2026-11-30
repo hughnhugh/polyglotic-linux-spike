@@ -435,6 +435,45 @@ def test_all_caption_settings_opens_the_main_window_on_settings_look(
     built.close()
 
 
+def test_a_caption_windows_bar_opens_saved_sentences(
+    qapp: QApplication,
+) -> None:
+    """Saved toggles the attached panel; its explicit Open action is the
+    route to Words > Saved sentences (panel-1 replaces 1010's direct route)."""
+    built = Built(MemorySettingsStore({"apps": ["Web Browser"]}), tools=True)
+    hub = built.hub
+    page = hub.words
+    assert page is not None
+    built.windows.set_captioned([("Web Browser", APP_1)])
+    window = built.windows.windows["Web Browser"]
+    hub.show(picker=False)
+    hub.window.resize(900, 420)  # short: the card is below the fold
+    hub.window.go_to("settings")
+    qapp.processEvents()
+
+    window.buttons["saved_sentences"].click()
+    qapp.processEvents()
+    qapp.processEvents()
+
+    assert hub.window.current == "settings"
+    assert window.side_panel is not None and window.side_panel.isVisible()
+
+    window.side_panel.open_saved.click()
+    qapp.processEvents()
+
+    assert hub.window.isVisible() and hub.window.current == "words"
+    card = page.first.sentences
+    assert card.isVisible()
+    inner = page.widget()
+    assert inner is not None
+    top = card.mapTo(inner, card.rect().topLeft()).y()
+    scrolled = page.verticalScrollBar().value()
+    assert scrolled > 0  # it was scrolled to
+    assert 0 <= top - scrolled < page.viewport().height()  # its top in view
+
+    built.close()
+
+
 def test_the_trays_more_languages_opens_settings_on_dictation(
     qapp: QApplication,
 ) -> None:

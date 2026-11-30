@@ -88,6 +88,7 @@ scheme, `ENGLISH_FREQUENCY`."""
 class DictionarySense:
     gloss: str
     classes: SenseClasses = None
+    dialect: str = ""
 
 
 @dataclass(frozen=True)
@@ -118,15 +119,17 @@ class DictionaryEntry:
     """Its language capitalises a word inside a sentence only for a name."""
     sense_classes: tuple[SenseClasses, ...] = ()
     sense_prefixes: tuple[int, ...] = ()
+    sense_dialects: tuple[str, ...] = ()
 
     @property
     def senses(self) -> tuple[DictionarySense, ...]:
         classes = self.sense_classes or (None,) * len(self.meanings)
         prefixes = self.sense_prefixes or (0,) * len(self.meanings)
+        dialects = self.sense_dialects or ("",) * len(self.meanings)
         return tuple(
-            DictionarySense(gloss[prefix:], labels)
-            for gloss, labels, prefix in zip(
-                self.meanings, classes, prefixes, strict=True
+            DictionarySense(gloss[prefix:], labels, dialect)
+            for gloss, labels, prefix, dialect in zip(
+                self.meanings, classes, prefixes, dialects, strict=True
             )
         )
 
@@ -280,7 +283,10 @@ def explained(entry: DictionaryEntry, meanings: MeaningsFile | None) -> Dictiona
             meanings=(*drafts, *entry.meanings),
             sense_classes=(),
             sense_prefixes=(),
+            sense_dialects=(),
         )
     # Riders currently carry no source-sense links. Their own glosses may be
     # reordered, combined or replaced, so the base ordinals do not apply.
-    return replace(entry, meanings=found, sense_classes=(), sense_prefixes=())
+    return replace(
+        entry, meanings=found, sense_classes=(), sense_prefixes=(), sense_dialects=()
+    )

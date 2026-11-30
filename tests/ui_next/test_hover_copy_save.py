@@ -5,13 +5,17 @@ Real windows, offscreen; made-up captions and the sample Chinese dictionary.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
+from tests.budget_judge import sampled, within
 from tests.ui_next import test_lookup_card as cards
+from tests.ui_next.made_up import finished_updates
 from tests.ui_next.test_copy_from_the_transcript import (
     drag as transcript_drag,
 )
@@ -29,8 +33,12 @@ from tests.ui_next.test_select_captions import (
 from tests.ui_next.test_transcript_lookup import both, listed
 from tests.ui_next.test_transcript_lookup import find as transcript_find
 
+from polyglotic_desktop.core.listening.captions import CaptionUpdate
+from polyglotic_desktop.core.listening.timing import CaptionId
 from polyglotic_desktop.core.shared.tunables import declarations
+from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
+from polyglotic_desktop.ui_next.glyphs import Glyph
 from polyglotic_desktop.ui_next.toast import (
     Toast,
     current_toast,
@@ -195,6 +203,32 @@ def test_copy_button_copies_caption_shows_toast_and_logs_nothing(
     assert caption.original not in caplog.text
 
 
+def test_line_copy_omits_heading_and_the_second_menu_item_keeps_it(
+    windows: CaptionWindows,
+) -> None:
+    shown = window(windows)
+    line = shown._finished_lines()[-1]
+    caption = shown.view.caption(line.key)
+    assert caption is not None and shown.choices.target is not None
+    translation = caption.translation(shown.choices.target)
+    assert translation
+
+    menu = shown.line_menu(line)
+    assert [action.text() for action in menu.actions()] == [
+        "Copy",
+        "Copy with time and language",
+    ]
+    menu.actions()[0].trigger()
+    plain = QGuiApplication.clipboard().text()
+    assert plain.splitlines() == [caption.original, translation]
+    assert " · " not in plain
+
+    menu.actions()[1].trigger()
+    headed = QGuiApplication.clipboard().text()
+    assert caption.original in headed and translation in headed
+    assert headed != plain
+
+
 def test_save_button_saves_caption_to_study_and_shows_saved_toast(
     windows: CaptionWindows, qapp: QApplication
 ) -> None:
@@ -218,6 +252,203 @@ def test_save_button_saves_caption_to_study_and_shows_saved_toast(
     assert saved.original == caption.original
     assert saved.translation
     assert toast_text() == "Saved"
+    assert shown._line_save_glyph() is Glyph.SAVE_FILLED
+
+    shown.line_save_button.click()
+    qapp.processEvents()
+
+    assert vocabulary.sentences == []
+    assert shown._line_save_glyph() is Glyph.SAVE
+
+
+def heard_twice(apply: Callable[[CaptionUpdate], object], start: int) -> None:
+    """The same caption heard twice, each time its own: two lines with the
+    same words."""
+    (again,) = finished_updates(1, start=start)
+    for n in (1, 2):
+        apply(replace(again, caption_id=CaptionId(f"app-again-{n}")))
+
+
+def test_the_same_words_heard_twice_are_two_bookmarks(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    """A saved sentence is the line heard, not its words (polyglotic-hq
+    1010): saving the second of two equal lines saves it too - it doesn't
+    unsave the first - and each unsaves alone."""
+    shown = window(windows)
+    heard_twice(windows.apply, 40)
+    qapp.processEvents()
+    first, second = shown._finished_lines()[-2:]
+    said = [shown.view.caption(line.key) for line in (first, second)]
+    assert said[0] is not None and said[1] is not None
+    assert said[0].original == said[1].original  # the same words
+    vocabulary = cards.tools(windows).vocabulary
+
+    assert shown.save_line(first.key) and shown.save_line(second.key)
+    assert len(vocabulary.sentences) == 2
+    assert shown._saved_line(first.key) and shown._saved_line(second.key)
+
+    assert shown.save_line(second.key)  # the second unsaved
+    assert [s.id for s in vocabulary.sentences] == [
+        shown._saved_occurrences[first.key][1]
+    ]
+    assert shown._saved_line(first.key) and not shown._saved_line(second.key)
+    hide_toast()
+
+
+def test_a_caption_unsaved_on_the_words_page_empties_its_bookmark(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    """Saved from the caption window, then removed on the Words page: what
+    a hover asks follows the vocabulary's change event at once - not the
+    next look - and the hovered bookmark is drawn empty."""
+    shown = window(windows)
+    shown.canvas.repaint()
+    line, _, rect = shown.canvas.placed[-2]
+    mouse(shown, "move", rect.center(), held=False)
+    qapp.processEvents()
+    shown.line_save_button.click()
+    vocabulary = cards.tools(windows).vocabulary
+    (saved,) = vocabulary.sentences
+    assert line.key in shown._saved_occurrences
+
+    vocabulary.unsave_sentence(saved.id)  # the Words page's Remove
+
+    assert line.key not in shown._saved_occurrences
+    assert shown._line_save_glyph() is Glyph.SAVE
+    hide_toast()
+
+
+SAVED_BEFORE = 1000
+"""Saved sentences kept already when a save click is timed: years of a
+heavy learner's saving (a tester kept 69 in their first days)."""
+
+
+def test_a_save_click_is_within_a_clicks_budget_beside_many_saved_sentences(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    """polyglotic-hq 1010: a click on the bookmark - saved, then unsaved -
+    answers within a click (30 ms, `budgets.CLICK`) however many sentences
+    are saved: it asks its lines' map, never every saved sentence."""
+    shown = window(windows)
+    vocabulary = cards.tools(windows).vocabulary
+    category = vocabulary.category("saved")
+    assert category is not None
+    for n in range(SAVED_BEFORE):
+        vocabulary.save_sentence((), f"said {n}", f"meant {n}", category.id)
+    shown.canvas.repaint()
+    _, _, rect = shown.canvas.placed[-2]
+    mouse(shown, "move", rect.center(), held=False)
+    qapp.processEvents()
+
+    def click() -> None:
+        shown.line_save_button.click()
+        shown.line_actions.repaint()
+
+    within(budgets.CLICK, lambda: sampled(qapp, [click] * 6))
+    assert len(vocabulary.sentences) == SAVED_BEFORE  # an even count: unsaved
+    hide_toast()
+
+
+def test_transcript_line_save_toggles_on_the_spot(
+    both: tuple[CaptionWindows, Transcripts],
+) -> None:
+    windows, transcripts = both
+    shown = listed(transcripts)
+    line = shown.transcript.lines[-2]
+    vocabulary = cards.tools(windows).vocabulary
+
+    assert shown.save_line(line)
+    assert line.key in shown._saved_occurrences
+    assert len(vocabulary.sentences) == 1
+    assert shown.line_menu(line).actions()[-1].text() == "Unsave caption"
+
+    assert shown.save_line(line)
+    assert line.key not in shown._saved_occurrences
+    assert vocabulary.sentences == []
+
+
+def test_transcript_bookmark_fills_and_unsaves_on_second_click(
+    both: tuple[CaptionWindows, Transcripts], qapp: QApplication
+) -> None:
+    _windows, transcripts = both
+    shown = listed(transcripts)
+    shown.repaint()
+    qapp.processEvents()
+    line = shown.transcript.lines[-2]
+    point = shown._save_rect(line.key).center().toPoint()
+
+    QTest.mouseMove(shown, point)
+    QTest.mouseClick(shown, Qt.MouseButton.LeftButton, pos=point)
+    assert line.key in shown._saved_occurrences
+    assert shown.line_menu(line).actions()[-1].text() == "Unsave caption"
+
+    QTest.mouseClick(shown, Qt.MouseButton.LeftButton, pos=point)
+    assert line.key not in shown._saved_occurrences
+
+
+def test_a_transcript_bookmark_empties_once_its_sentence_is_unsaved_elsewhere(
+    both: tuple[CaptionWindows, Transcripts],
+) -> None:
+    """polyglotic-hq 1010: saved in the transcript, then removed on the
+    Words page (or from its caption window): its bookmark is empty again
+    and a click saves it anew. It stayed filled, and a click did nothing."""
+    windows, transcripts = both
+    tools = cards.tools(windows)
+    tools.changed.connect(transcripts.learning_changed)  # as `main` wires it
+    shown = listed(transcripts)
+    line = shown.transcript.lines[-2]
+    vocabulary = tools.vocabulary
+    assert shown.save_line(line)
+    assert shown.save_glyph(line.key) is Glyph.SAVE_FILLED
+    (saved,) = vocabulary.sentences
+
+    vocabulary.unsave_sentence(saved.id)  # the Words page's Remove
+
+    assert shown.save_glyph(line.key) is Glyph.SAVE
+    assert shown.line_menu(line).actions()[-1].text() == "Save caption"
+    assert shown.save_line(line)  # saved again, not a second unsave
+    assert len(vocabulary.sentences) == 1
+    hide_toast()
+
+
+def test_the_same_words_twice_in_a_transcript_are_two_bookmarks(
+    both: tuple[CaptionWindows, Transcripts], qapp: QApplication
+) -> None:
+    windows, transcripts = both
+    heard_twice(transcripts.apply, 30)
+    shown = listed(transcripts)
+    shown.repaint()
+    qapp.processEvents()
+    first, second = shown.transcript.lines[-2:]
+    assert [r.text for r in first.rows] == [r.text for r in second.rows]
+    vocabulary = cards.tools(windows).vocabulary
+
+    assert shown.save_line(first) and shown.save_line(second)
+    assert len(vocabulary.sentences) == 2
+    assert shown.save_line(second)  # the second unsaved
+
+    assert shown.save_glyph(first.key) is Glyph.SAVE_FILLED
+    assert shown.save_glyph(second.key) is Glyph.SAVE
+    assert len(vocabulary.sentences) == 1
+    hide_toast()
+
+
+def test_saved_bar_button_opens_the_attached_panel_instead_of_the_main_window(
+    windows: CaptionWindows,
+) -> None:
+    shown = window(windows)
+    saved: list[bool] = []
+    shown.saved_sentences_wanted.connect(lambda: saved.append(True))
+
+    shown.buttons["saved_sentences"].click()
+
+    # panel-1 makes the nearby panel the one-press destination; its header
+    # retains the explicit route to Saved sentences in the main window.
+    assert saved == []
+    assert shown.side_panel is not None and shown.side_panel.isVisible()
+    assert shown.side_panel.tabs.currentIndex() == 0
+    assert shown.minimumWidth() <= shown.width()
 
 
 # -- Ctrl+C (selection and hovered caption, including over another app) ---------------

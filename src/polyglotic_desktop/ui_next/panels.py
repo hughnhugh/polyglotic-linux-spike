@@ -87,7 +87,7 @@ from polyglotic_desktop.core.listening.offers import offered as timing_offer
 from polyglotic_desktop.core.listening.playout import Ahead, ReadingPath
 from polyglotic_desktop.core.listening.timing import OFFERED_MODES, CaptionMode
 from polyglotic_desktop.perf import spans
-from polyglotic_desktop.ui_next import caption_faces, style
+from polyglotic_desktop.ui_next import caption_faces, style, window_backdrop
 from polyglotic_desktop.ui_next.caption_preview import CaptionPreview
 from polyglotic_desktop.ui_next.colour_controls import (
     CaptionTextSliders,
@@ -113,6 +113,7 @@ from polyglotic_desktop.ui_next.languages import (
     target_languages,
 )
 from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux, pc_or_mac
+from polyglotic_desktop.ui_next.preview_pin import PreviewSlot
 from polyglotic_desktop.ui_next.spoken_list import SpokenPicker
 from polyglotic_desktop.ui_next.timing_popover import (
     menu_recommendation,
@@ -959,9 +960,12 @@ class LookPanel(_LookGroup):
         value = view.value
 
         self.preview: CaptionPreview | None = None
+        self.preview_slot: PreviewSlot | None = None
         if preview:
             self.preview = CaptionPreview(view, languages=languages)
-            self.add(self.preview)
+            # its room here; pinned by the page as it scrolls (polyglotic-hq 1110)
+            self.preview_slot = PreviewSlot(self.preview, self)
+            self.add(self.preview_slot)
         self.recommended = RecommendedTiles()  # whole looks (polyglotic-hq 532)
         self.recommended.setObjectName("look.recommended")
         self.recommended.chosen.connect(view.set_recommended)
@@ -1059,6 +1063,18 @@ class LookPanel(_LookGroup):
             ),
             background,
         )
+        self.frosted = self._switch(  # the panel over the system's blur (1105)
+            "frosted",
+            _tr("Frosted"),
+            _tr(
+                "Blurs what's behind the panel and its menus. Your colour stays on top."
+            )
+            if window_backdrop.offered()
+            else _tr(
+                "Your system doesn't blur behind windows, so this is a plain tint."
+            ),
+            view.set_frosted,
+        )
 
         self.original = self._switch(
             "show_original",
@@ -1128,6 +1144,7 @@ class LookPanel(_LookGroup):
         self.original.set_quietly(value.show_original)
         self.language.set_quietly(value.show_language)
         self.source.set_quietly(value.show_source)
+        self.frosted.set_quietly(value.frosted)
 
 
 class WordLinksPanel(_LookGroup):
@@ -1451,8 +1468,8 @@ class ReadingLinesPanel(_LookGroup):
             _tr("Jyutping above Cantonese"),
             _tr(
                 "A small syllable over each Cantonese character, its tone as a "
-                "raised number (hai⁶), from the Cantonese dictionary - once you "
-                "learn Cantonese and its dictionary is here."
+                "raised number (hai⁶), from the Cantonese dictionary - once its "
+                "dictionary is here."
             ),
             lambda on: view.set_reading_line("yue", on),
         )
@@ -1489,8 +1506,8 @@ class ReadingLinesPanel(_LookGroup):
             _tr(
                 "An accent over the stressed vowel of each Russian word (молоко́), "
                 "from the Russian dictionary - none where the dictionary has a word "
-                "stressed two ways (ру́ки, руки́): its card shows both. Once you "
-                "learn Russian and its dictionary is here."
+                "stressed two ways (ру́ки, руки́): its card shows both. Shows once "
+                "the Russian dictionary is here."
             ),
             lambda on: view.set_reading_line("ru", on),
         )

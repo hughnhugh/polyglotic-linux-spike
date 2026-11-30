@@ -67,6 +67,8 @@ class Glyph(StrEnum):
     """A caption's Copy button (polyglotic-hq 950): two overlapping pages."""
     SAVE = "save"
     """A caption's Save button (polyglotic-hq 950): a bookmark ribbon."""
+    SAVE_FILLED = "save_filled"
+    """A caption already in Saved sentences: the filled bookmark ribbon."""
     SPEAKER = "speaker"
     """The lookup card's "say it" (polyglotic-hq 286): a speaker, one wave."""
     SPEAKING = "speaking"
@@ -250,7 +252,8 @@ def _outline(glyph: Glyph) -> tuple[QPainterPath, QPainterPath]:
         lines.lineTo(2.25, 9.75)
         lines.quadTo(2.25, 11.0, 3.5, 11.0)
         lines.lineTo(5.5, 11.0)
-    elif glyph is Glyph.SAVE:  # a bookmark ribbon (polyglotic-hq 950)
+    elif glyph in (Glyph.SAVE, Glyph.SAVE_FILLED):
+        # a bookmark ribbon (polyglotic-hq 950); filled is the durable saved state
         lines.moveTo(3.5, 14.0)
         lines.lineTo(3.5, 3.25)
         lines.quadTo(3.5, 2.0, 4.75, 2.0)
@@ -259,6 +262,9 @@ def _outline(glyph: Glyph) -> tuple[QPainterPath, QPainterPath]:
         lines.lineTo(12.5, 14.0)
         lines.lineTo(8.0, 10.75)
         lines.closeSubpath()
+        if glyph is Glyph.SAVE_FILLED:
+            dots.addPath(lines)
+            lines = QPainterPath()
     elif glyph is Glyph.FILL:  # four lines edge to edge: text filling its width
         for y in (2.5, 6.0, 10.0, 13.5):
             lines.moveTo(1.75, y)

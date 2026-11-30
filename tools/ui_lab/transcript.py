@@ -288,6 +288,7 @@ def scrolled_back(lab: Lab) -> QWidget:
     beside = caption_window(lab)
     lab.closing.append(beside.close)
     shown = window(lab)
+    shown.set_live_keys("Space")
     shown.list.scroll_by(2_000)
     shown.refresh()
     new_captions(lab, shown, beside)

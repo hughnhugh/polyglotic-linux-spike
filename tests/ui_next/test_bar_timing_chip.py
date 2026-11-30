@@ -310,7 +310,8 @@ def test_labels_shorten_at_measured_widths_and_keep_all_icons_at_the_minimum(
     assert list(states) == [StripLabels.ICONS, StripLabels.SHORT, StripLabels.FULL]
     assert states[StripLabels.ICONS] == least
     window.resize(states[StripLabels.FULL], 300)
-    assert window.tag.width() < window.tag.sizeHint().width()
+    # the chips' full words only beside the source's whole name (1097)
+    assert window.tag.width() >= whole_name(window)
     assert window.chip.text() == "Detect → English  ▾"
     assert window.preset_chip.text() == "Video, film && TV ▾"
     window.resize(states[StripLabels.SHORT], 300)
@@ -323,6 +324,71 @@ def test_labels_shorten_at_measured_widths_and_keep_all_icons_at_the_minimum(
     assert window.strip_labels is StripLabels.ICONS
     assert window._minimum().width == least
     qapp.processEvents()
+
+
+def whole_name(window: CaptionWindow) -> int:
+    """The room the source's dot, mic mark and whole name take."""
+    return window.tag.icon_width() + window.tag.name_width
+
+
+def test_the_source_s_whole_name_shows_at_the_default_width(
+    qapp: QApplication, window: CaptionWindow
+) -> None:
+    """polyglotic-hq 1097: at a new window's width on a 1920 px screen,
+    "Everything the PC plays" was cut to "Everything the P…" while the
+    language chip kept "Detect → English". The source's name says what's
+    captioned: when room does run out, the language chip steps down to its
+    code first."""
+    from polyglotic_desktop.ui_next.views import placement
+
+    window.set_labels(
+        {window.source: SourceLabel("Everything the PC plays", "#4dd0e1")}, "You"
+    )
+    window.set_presets(PresetMenu(ITEMS, "everyday"))
+    width = placement.default_size(placement.Rect(0, 0, 1920, 1040)).width
+    window.resize(width, 300)
+    qapp.processEvents()
+    assert window.tag.width() >= whole_name(window)
+    assert window.preset_chip.text() == "Everyday ▾"
+
+    for narrower in range(width - 1, window._minimum().width - 1, -1):
+        window.resize(narrower, 300)
+        if window.chip.text().startswith("→ EN"):
+            break
+    else:
+        pytest.fail("the language chip did not step down before the minimum")
+    assert window.chip.text() == "→ EN  ▾"
+    assert window.tag.width() >= whole_name(window)
+
+
+def test_the_source_s_name_gives_way_last(
+    qapp: QApplication, window: CaptionWindow
+) -> None:
+    """Narrowing the window: the language chip steps down to its code while
+    the preset keeps its words and the source its whole name; then the
+    preset shortens; only then is the name cut, and then come the icons."""
+    window.set_labels(
+        {window.source: SourceLabel("Polyglotic Test Player", "#4dd0e1")}, "You"
+    )
+    window.set_presets(PresetMenu(ITEMS, "video"))
+    whole = whole_name(window)
+    steps: list[tuple[str, str, bool]] = []
+    for width in range(1400, window._minimum().width - 1, -1):
+        window.resize(width, 300)
+        language = "code" if window.chip.text().startswith("→ EN") else "words"
+        preset = "cut" if window.preset_chip.text().endswith("… ▾") else "words"
+        if window.strip_labels is StripLabels.ICONS:
+            language = preset = "icon"
+        step = (language, preset, window.tag.width() >= whole)
+        if not steps or steps[-1] != step:
+            steps.append(step)
+    assert steps[:4] == [
+        ("words", "words", True),
+        ("code", "words", True),
+        ("code", "cut", True),
+        ("code", "cut", False),
+    ]
+    assert steps[4:] and all(language == "icon" for language, _, _ in steps[4:])
 
 
 def test_below_icon_minimum_the_gear_opens_each_overflowed_dropdown(

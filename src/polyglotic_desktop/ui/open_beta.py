@@ -32,9 +32,14 @@ from PySide6.QtWidgets import (
 )
 
 from polyglotic_desktop.core.shared.open_beta import CHANGE_CONFIRMATION_HOLD, Account
-from polyglotic_desktop.core.shared.papers import MAINLAND_PRIVACY_NOTICE
+from polyglotic_desktop.core.shared.papers import (
+    CONTACT_EMAIL,
+    MAINLAND_PRIVACY_NOTICE,
+    MINIMUM_AGE,
+    minimum_age,
+)
 from polyglotic_desktop.ports.open_beta import AccountError, Region
-from polyglotic_desktop.ui.first_run import add_back
+from polyglotic_desktop.ui.first_run import add_back, add_step
 from polyglotic_desktop.ui.sign_in import Redeem, SignInDialog
 from polyglotic_desktop.ui.widgets import TextDialog, page_button
 
@@ -43,9 +48,11 @@ EMAIL_LENGTH = 254  # SMTP mailbox limit, in bytes at the server
 log = logging.getLogger(__name__)
 
 PIPL_NOTICE = (
-    "为提供实时字幕、翻译和账户服务，Polyglotic 在澳大利亚处理您的音频和账户数据。"
+    f"境外接收方为澳大利亚的 Polyglotic，联系方式为 {CONTACT_EMAIL}。"
+    "我们通过安全网络传输并处理音频和账户数据，以提供实时字幕、翻译和账户服务。"
     "音频仅用于生成字幕和翻译，处理后不保存；账户信息在提供服务所需期间保存。"
-    "您可通过简体中文隐私声明中的联系方式联系 Polyglotic、撤回同意或行使个人信息权利。"
+    f"您可发送电子邮件至 {CONTACT_EMAIL}，向 Polyglotic 行使查阅、更正、删除等个人信息权利，"
+    "或撤回本同意。"
 )
 PIPL_CONSENT = "我单独同意上述跨境处理。"
 
@@ -291,6 +298,7 @@ class EmailSignIn(TextDialog):
         self._work = AccountWork(self)
 
         layout = QVBoxLayout(self)
+        self.step = add_step(layout, 3)
         title = QLabel(self.windowTitle())
         title.setObjectName("PageTitle")
         layout.addWidget(title)
@@ -322,6 +330,11 @@ class EmailSignIn(TextDialog):
         )
         self.marketing.setVisible(not restoring)
         layout.addWidget(self.marketing)
+        self.age = QCheckBox()
+        self.age.setObjectName("email_sign_in.age")
+        self.age.hide()
+        self.age.toggled.connect(self._buttons)
+        layout.addWidget(self.age)
         self.notice, self.consent = _cross_border_fields(layout)
         self.notice.hide()
         self.consent.hide()
@@ -366,7 +379,9 @@ class EmailSignIn(TextDialog):
     def _buttons(self) -> None:
         idle = not self._work.busy
         self.ok.setEnabled(
-            idle and (not self._needs_consent or self.consent.isChecked())
+            idle
+            and (not self._region_ready or self.age.isChecked())
+            and (not self._needs_consent or self.consent.isChecked())
         )
         self.invite.setEnabled(idle)
         self.back.setEnabled(idle)
@@ -386,6 +401,17 @@ class EmailSignIn(TextDialog):
             self.message.setText(account_error(result))
         else:
             self._region_ready = True
+            age = minimum_age(result.country)
+            if age > MINIMUM_AGE:
+                self.age.setText(
+                    _tr("I confirm that I am at least {age} years old.").format(
+                        age=QLocale().toString(age)
+                    )
+                )
+                self.age.show()
+            else:
+                self.age.setChecked(True)
+                self.age.hide()
             self._consent_needed(result.needs_consent)
         self._buttons()
 

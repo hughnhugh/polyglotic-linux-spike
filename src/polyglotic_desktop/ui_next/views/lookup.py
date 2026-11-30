@@ -223,6 +223,13 @@ class Learner(Protocol):
         decision 0175)."""
         ...
 
+    def pack_of(self, language: str | None) -> BasicDictionary | None:
+        """The pack on this PC for a row in `language`, learned or not - its
+        own learner's once learned (`of`), else the one its lookups use -
+        or None: no pack of its language here. What its reading line is
+        read from (`reading_lines.reader`; polyglotic-hq 1010)."""
+        ...
+
     def knowledge_of(self, language: str | None) -> Knowledge | None:
         """What the learner knows in a row's `language`: the one answer per
         word (polyglotic-hq 373) - None where no dictionary here knows its
@@ -340,7 +347,7 @@ class Card:
     0197), so a Traditional learner's card plays that recording. () for a
     word read as written (`Lookup._simplified`)."""
     base: str = ""
-    """An inflected English word's entry ("ran" counts for "run")."""
+    """An inflected word's dictionary form ("supe" counts for "saber")."""
     chengyu: bool = False
     status: WordStatus | None = None
     saved_in: Category | None = None
@@ -567,9 +574,28 @@ class Lookup:
         learned or not."""
         return self.basic or isinstance(self._tools().dictionary, BasicDictionary)
 
+    def follow(self, context: LookupContext) -> bool:
+        """The word shown's line as its caption holds it now - finished,
+        translated, its word links come (the card's "Here:" line;
+        polyglotic-hq 1111). Nothing is looked up or reported again: the
+        same lookup, in its line as it stands. False if nothing's shown or
+        the line is as it was."""
+        shown = self._shown
+        if shown is None or shown.context == context:
+            return False
+        shown.context = context
+        return True
+
     def close(self) -> None:
         self._shown = None
         self.pinned = False
+
+    def uses_dictionary(self, language: str) -> bool:
+        """Whether the open card is using `language`'s dictionary."""
+        return (
+            self._shown is not None
+            and learned_code(self._shown.language or "") == language
+        )
 
     def part(self, index: int) -> None:
         """Looks up the card's `index`th part (or Chinese word) - Back
@@ -609,6 +635,12 @@ class Lookup:
         `names_first`, polyglotic-hq 464)."""
         entries = self._tools().lookup(word)
         shown = self._shown
+        if not entries and self.pinned and shown is not None and not shown.history:
+            tools = self._tools()
+            report = getattr(tools, "empty_lookup", None)
+            language = shown.language or getattr(tools, "language", None)
+            if report is not None and language is not None:
+                report(word, language)
         if (
             shown is not None
             and not shown.history
@@ -1089,20 +1121,28 @@ class Lookup:
         )
 
 
-def place(word: Rect, row: Rect, size: Size, area: Rect) -> tuple[Rect, bool]:
+def place(
+    word: Rect, row: Rect, size: Size, area: Rect, side: bool | None = None
+) -> tuple[Rect, bool]:
     """Where a card of `size` goes for `word` (on screen), in `row` - the
     row being read - on the work area `area`; and whether it's above.
 
     Above the row, centred on the word; below the row when there's no room
     above; kept on the work area. If it fits on neither side whole, the
-    side with more room, held on the area (it may then cover the row)."""
+    side with more room, held on the area (it may then cover the row).
+    `side`: the side an open card is on (True above) - kept while it fits
+    there whole, so a card that grows in place doesn't jump across its
+    word (polyglotic-hq 1111)."""
     x = word.x + word.width // 2 - size.width // 2
     x = min(max(x, area.x + MARGIN), area.right - MARGIN - size.width)
     above = row.y - GAP - size.height
+    below = row.bottom + GAP
+    fits_below = below + size.height <= area.bottom - MARGIN
+    if side is False and fits_below:
+        return Rect(x, below, size.width, size.height), False
     if above >= area.y + MARGIN:
         return Rect(x, above, size.width, size.height), True
-    below = row.bottom + GAP
-    if below + size.height <= area.bottom - MARGIN:
+    if fits_below:
         return Rect(x, below, size.width, size.height), False
     if row.y - area.y >= area.bottom - row.bottom:
         return Rect(x, area.y + MARGIN, size.width, size.height), True

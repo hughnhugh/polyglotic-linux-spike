@@ -407,3 +407,494 @@ The page title in the default heading face (Literata), as the app draws it: the 
 
 - ui_next.qt_feedback_suggestion: a different size from its golden - approved
 - ui_next.qt_problem_report: a different size from its golden - approved
+
+## 2026-11-29: 217 golden(s)
+
+#1295 (1010), the caption window for 0.1.14: no speaking pace unless chosen, the language named only when it changes, Saved sentences and Open Polyglotic on the bar (92 px wider where a picture is the bar's own width), Japanese readings drawn and Both by default, and Settings > Readings' notes. Pixel-equal to #1295's own render on GitHub's Windows (1010-cloud run 46143618693, its base equal to these goldens), but for the listening mark's sweep, glyphs only GitHub's runner draws differently, and Settings > Readings, whose notes changed after that render (3b473de7). Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.known_beginner: 1469 pixels differ (0.43 %) - approved
+- ui_next.known_intermediate: 1469 pixels differ (0.43 %) - approved
+- ui_next.known_near_native: 1469 pixels differ (0.43 %) - approved
+- ui_next.known_orange_blue: 1469 pixels differ (0.43 %) - approved
+- ui_next.known_paper: 988 pixels differ (0.51 %) - approved
+- ui_next.look_broadcast: 1026 pixels differ (0.30 %) - approved
+- ui_next.look_paper: 991 pixels differ (0.29 %) - approved
+- ui_next.look_quiet: 1250 pixels differ (0.36 %) - approved
+- ui_next.look_quiet_mixed: 1260 pixels differ (0.44 %) - approved
+- ui_next.preset_broadcast: 1003 pixels differ (0.35 %) - approved
+- ui_next.preset_broadcast_bar: 3990 pixels differ (1.39 %) - approved
+- ui_next.preset_classic: 994 pixels differ (0.35 %) - approved
+- ui_next.preset_classic_bar: 3966 pixels differ (1.38 %) - approved
+- ui_next.preset_clear: 1003 pixels differ (0.35 %) - approved
+- ui_next.preset_clear_bar: 3990 pixels differ (1.39 %) - approved
+- ui_next.preset_ember: 984 pixels differ (0.34 %) - approved
+- ui_next.preset_ember_bar: 3939 pixels differ (1.37 %) - approved
+- ui_next.preset_forest: 987 pixels differ (0.34 %) - approved
+- ui_next.preset_forest_bar: 3938 pixels differ (1.37 %) - approved
+- ui_next.preset_high_contrast: 1003 pixels differ (0.35 %) - approved
+- ui_next.preset_high_contrast_bar: 3990 pixels differ (1.39 %) - approved
+- ui_next.preset_paper: 988 pixels differ (0.34 %) - approved
+- ui_next.preset_paper_bar: 3881 pixels differ (1.35 %) - approved
+- ui_next.preset_quiet: 984 pixels differ (0.34 %) - approved
+- ui_next.preset_quiet_bar: 3935 pixels differ (1.37 %) - approved
+- ui_next.preset_teletext: 1003 pixels differ (0.35 %) - approved
+- ui_next.preset_teletext_bar: 3990 pixels differ (1.39 %) - approved
+- ui_next.preset_violet: 984 pixels differ (0.34 %) - approved
+- ui_next.preset_violet_bar: 3938 pixels differ (1.37 %) - approved
+- ui_next.sidebar_selected_settings: 329 pixels differ (0.03 %) - approved
+- ui_next.text_largest_w1_settings_popover: 340 pixels differ (0.13 %) - approved
+- ui_next.text_largest_w3_english_card: 1250 pixels differ (0.21 %) - approved
+- ui_next.text_largest_w3_japanese_machine_english_fallback: 1308 pixels differ (0.27 %) - approved
+- ui_next.text_largest_w3_japanese_machine_simplified: 1308 pixels differ (0.27 %) - approved
+- ui_next.text_largest_w3_japanese_machine_traditional: 1308 pixels differ (0.27 %) - approved
+- ui_next.text_largest_w3_japanese_person_then_machine: 1308 pixels differ (0.23 %) - approved
+- ui_next.text_largest_w3_pinned: 1295 pixels differ (0.13 %) - approved
+- ui_next.text_smaller_w1_settings_popover: 340 pixels differ (0.31 %) - approved
+- ui_next.text_smaller_w3_english_card: 756 pixels differ (0.18 %) - approved
+- ui_next.text_smaller_w3_japanese_machine_english_fallback: 814 pixels differ (0.21 %) - approved
+- ui_next.text_smaller_w3_japanese_machine_simplified: 814 pixels differ (0.21 %) - approved
+- ui_next.text_smaller_w3_japanese_machine_traditional: 814 pixels differ (0.21 %) - approved
+- ui_next.text_smaller_w3_japanese_person_then_machine: 814 pixels differ (0.21 %) - approved
+- ui_next.text_smaller_w3_pinned: 801 pixels differ (0.11 %) - approved
+- ui_next.w1_arriving: 1469 pixels differ (0.51 %) - approved
+- ui_next.w1_bar_overflow: a different size from its golden - approved
+- ui_next.w1_bar_short_labels: a different size from its golden - approved
+- ui_next.w1_bar_timing: 5273 pixels differ (1.95 %) - approved
+- ui_next.w1_caption_hovered: 986 pixels differ (0.34 %) - approved
+- ui_next.w1_caption_info_off: 3491 pixels differ (1.21 %) - approved
+- ui_next.w1_copied_toast: 986 pixels differ (0.34 %) - approved
+- ui_next.w1_empty: 3491 pixels differ (1.21 %) - approved
+- ui_next.w1_faces: 519 pixels differ (0.11 %) - approved
+- ui_next.w1_faces_light: 517 pixels differ (0.11 %) - approved
+- ui_next.w1_faces_still_spoken: 519 pixels differ (0.11 %) - approved
+- ui_next.w1_filled: 1944 pixels differ (0.68 %) - approved
+- ui_next.w1_filled_lines: 993 pixels differ (0.82 %) - approved
+- ui_next.w1_first_heard: 1513 pixels differ (0.53 %) - approved
+- ui_next.w1_flow_arrows: 519 pixels differ (0.18 %) - approved
+- ui_next.w1_flow_evenly: 993 pixels differ (0.34 %) - approved
+- ui_next.w1_flow_nearest: 993 pixels differ (0.34 %) - approved
+- ui_next.w1_flow_run_on: 2042 pixels differ (0.71 %) - approved
+- ui_next.w1_flow_selected: 990 pixels differ (0.34 %) - approved
+- ui_next.w1_hovered: 3966 pixels differ (1.38 %) - approved
+- ui_next.w1_idle: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_japanese_reading_both: 18502 pixels differ (5.35 %) - approved
+- ui_next.w1_japanese_reading_kana: 17807 pixels differ (5.15 %) - approved
+- ui_next.w1_japanese_reading_off: 1962 pixels differ (0.57 %) - approved
+- ui_next.w1_japanese_reading_romaji: 21255 pixels differ (6.15 %) - approved
+- ui_next.w1_japanese_translation_both: 25709 pixels differ (7.44 %) - approved
+- ui_next.w1_languages_chip: 3815 pixels differ (1.32 %) - approved
+- ui_next.w1_linked_and_in_deck: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_linked_arrows: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_links_bold: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_links_crisp: 999 pixels differ (0.29 %) - approved
+- ui_next.w1_links_crisp_paper: 996 pixels differ (0.29 %) - approved
+- ui_next.w1_links_light: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_links_muted: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_links_muted_paper: 991 pixels differ (0.29 %) - approved
+- ui_next.w1_links_on_hover: 993 pixels differ (0.20 %) - approved
+- ui_next.w1_links_outline: 1444 pixels differ (0.42 %) - approved
+- ui_next.w1_links_outline_paper: 1453 pixels differ (0.42 %) - approved
+- ui_next.w1_links_shadow: 1145 pixels differ (0.33 %) - approved
+- ui_next.w1_links_shadow_paper: 1187 pixels differ (0.34 %) - approved
+- ui_next.w1_links_soft: 981 pixels differ (0.28 %) - approved
+- ui_next.w1_links_soft_paper: 984 pixels differ (0.28 %) - approved
+- ui_next.w1_links_vivid: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_links_vivid_paper: 991 pixels differ (0.29 %) - approved
+- ui_next.w1_listening: 1020 pixels differ (0.35 %) - approved
+- ui_next.w1_listening_live: 1004 pixels differ (0.35 %) - approved
+- ui_next.w1_listening_preview: 1052 pixels differ (0.37 %) - approved
+- ui_next.w1_listening_still: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_locked: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_locked_later: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_long_translation_100: 519 pixels differ (0.32 %) - approved
+- ui_next.w1_long_translation_200: 519 pixels differ (0.32 %) - approved
+- ui_next.w1_lyrics: 3797 pixels differ (1.15 %) - approved
+- ui_next.w1_maintenance_during: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_maintenance_soon: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_menu: 4318 pixels differ (0.64 %) - approved
+- ui_next.w1_mic_dictation_hold: 1959 pixels differ (0.68 %) - approved
+- ui_next.w1_my_speech: 5835 pixels differ (2.03 %) - approved
+- ui_next.w1_narrow_bar: a different size from its golden - approved
+- ui_next.w1_narrow_menu: a different size from its golden - approved
+- ui_next.w1_new: 519 pixels differ (0.18 %) - approved
+- ui_next.w1_notice: 3965 pixels differ (1.38 %) - approved
+- ui_next.w1_notices: 2595 pixels differ (0.35 %) - approved
+- ui_next.w1_original_only: 4916 pixels differ (1.71 %) - approved
+- ui_next.w1_overflow_carry_100: 519 pixels differ (0.28 %) - approved
+- ui_next.w1_overflow_carry_200: 519 pixels differ (0.14 %) - approved
+- ui_next.w1_overflow_carry_video_100: 519 pixels differ (0.28 %) - approved
+- ui_next.w1_overflow_carry_video_200: 519 pixels differ (0.14 %) - approved
+- ui_next.w1_overflow_display_new_lines_100: 519 pixels differ (0.28 %) - approved
+- ui_next.w1_overflow_display_new_lines_200: 519 pixels differ (0.14 %) - approved
+- ui_next.w1_overflow_display_new_lines_video_100: 519 pixels differ (0.28 %) - approved
+- ui_next.w1_overflow_display_new_lines_video_200: 9607 pixels differ (2.58 %) - approved
+- ui_next.w1_pace_30: 4358 pixels differ (2.27 %) - approved
+- ui_next.w1_pace_82: 3839 pixels differ (2.00 %) - approved
+- ui_next.w1_pace_hidden: 3446 pixels differ (1.79 %) - approved
+- ui_next.w1_pace_normal: 3447 pixels differ (1.80 %) - approved
+- ui_next.w1_pace_transparent: 3804 pixels differ (1.98 %) - approved
+- ui_next.w1_paused: 2056 pixels differ (0.71 %) - approved
+- ui_next.w1_pick_app: 352 pixels differ (0.14 %) - approved
+- ui_next.w1_pinyin_custom: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_pinyin_in_link_colours: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_pinyin_in_link_colours_paper: 991 pixels differ (0.29 %) - approved
+- ui_next.w1_presets_undo: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_preview_line: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_quiet: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_bold: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_crisp: 999 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_crisp_paper: 996 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_hover: 519 pixels differ (0.13 %) - approved
+- ui_next.w1_quiet_light: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_muted: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_muted_paper: 991 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_outline: 1444 pixels differ (0.42 %) - approved
+- ui_next.w1_quiet_outline_paper: 1453 pixels differ (0.42 %) - approved
+- ui_next.w1_quiet_paper: 991 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_shadow: 1145 pixels differ (0.33 %) - approved
+- ui_next.w1_quiet_shadow_paper: 1187 pixels differ (0.34 %) - approved
+- ui_next.w1_quiet_soft: 981 pixels differ (0.28 %) - approved
+- ui_next.w1_quiet_soft_paper: 984 pixels differ (0.28 %) - approved
+- ui_next.w1_quiet_vivid: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_quiet_vivid_paper: 991 pixels differ (0.29 %) - approved
+- ui_next.w1_respoken: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_selected: 993 pixels differ (0.34 %) - approved
+- ui_next.w1_set_up: 1062 pixels differ (0.16 %) - approved
+- ui_next.w1_set_up_spoken: 1062 pixels differ (0.13 %) - approved
+- ui_next.w1_settings_popover: 352 pixels differ (0.21 %) - approved
+- ui_next.w1_speaker_typing_hold: 994 pixels differ (0.35 %) - approved
+- ui_next.w1_spoken_question: 993 pixels differ (0.34 %) - approved
+- ui_next.w1_steady_acquisition: 1941 pixels differ (0.56 %) - approved
+- ui_next.w1_steady_cards: 1916 pixels differ (0.55 %) - approved
+- ui_next.w1_steady_follow: 1941 pixels differ (0.56 %) - approved
+- ui_next.w1_steady_two_zones: 1941 pixels differ (0.56 %) - approved
+- ui_next.w1_subtitles: 14049 pixels differ (2.81 %) - approved
+- ui_next.w1_subtitles_1440p: 23405 pixels differ (2.61 %) - approved
+- ui_next.w1_subtitles_back: 334 pixels differ (0.07 %) - approved
+- ui_next.w1_three_windows: 897 pixels differ (0.18 %) - approved
+- ui_next.w1_timing_learning: 91926 pixels differ (14.93 %) - approved
+- ui_next.w1_timing_video: 56216 pixels differ (20.82 %) - approved
+- ui_next.w1_translation_in_link_colours: 993 pixels differ (0.29 %) - approved
+- ui_next.w1_usage_ring: 5653 pixels differ (2.09 %) - approved
+- ui_next.w1_usage_ring_icons: a different size from its golden - approved
+- ui_next.w1_usage_ring_overflow: a different size from its golden - approved
+- ui_next.w1_usage_ring_short: a different size from its golden - approved
+- ui_next.w1_zhuyin: 993 pixels differ (0.29 %) - approved
+- ui_next.w1j_column_popover: 5564 pixels differ (1.05 %) - approved
+- ui_next.w1j_hovered: 6536 pixels differ (1.13 %) - approved
+- ui_next.w1j_idle: 4511 pixels differ (0.78 %) - approved
+- ui_next.w1j_notice: 2329 pixels differ (0.61 %) - approved
+- ui_next.w1j_paused: 3843 pixels differ (0.67 %) - approved
+- ui_next.w1j_set_up_in_a_column: 3048 pixels differ (0.23 %) - approved
+- ui_next.w1j_set_up_kept: 2055 pixels differ (0.16 %) - approved
+- ui_next.w1j_two_apps: 2849 pixels differ (0.74 %) - approved
+- ui_next.w1j_window_popover: 6679 pixels differ (1.16 %) - approved
+- ui_next.w3_better_voice: 993 pixels differ (0.10 %) - approved
+- ui_next.w3_counterpart_long: 948 pixels differ (0.25 %) - approved
+- ui_next.w3_counterpart_no_dictionary: 930 pixels differ (0.22 %) - approved
+- ui_next.w3_counterpart_none: 519 pixels differ (0.09 %) - approved
+- ui_next.w3_counterpart_vietnamese: 948 pixels differ (0.20 %) - approved
+- ui_next.w3_dictionary_out: 993 pixels differ (0.17 %) - approved
+- ui_next.w3_english_card: 948 pixels differ (0.20 %) - approved
+- ui_next.w3_english_card_in_english: 948 pixels differ (0.16 %) - approved
+- ui_next.w3_german_compound: 519 pixels differ (0.13 %) - approved
+- ui_next.w3_hover: 993 pixels differ (0.20 %) - approved
+- ui_next.w3_japanese_card: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_japanese_card_both: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_japanese_card_off: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_japanese_card_romaji: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_japanese_machine_english_fallback: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_japanese_machine_simplified: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_japanese_machine_traditional: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_japanese_person_then_machine: 1006 pixels differ (0.22 %) - approved
+- ui_next.w3_learn_too: 1006 pixels differ (0.21 %) - approved
+- ui_next.w3_learning_action: 993 pixels differ (0.12 %) - approved
+- ui_next.w3_no_voice: 993 pixels differ (0.10 %) - approved
+- ui_next.w3_not_found: 519 pixels differ (0.11 %) - approved
+- ui_next.w3_part: 993 pixels differ (0.17 %) - approved
+- ui_next.w3_pinned: 993 pixels differ (0.12 %) - approved
+- ui_next.w3_russian_card: 1373 pixels differ (0.32 %) - approved
+- ui_next.w3_save_to: 519 pixels differ (0.08 %) - approved
+- ui_next.w3_say_it: 993 pixels differ (0.12 %) - approved
+- ui_next.w3_say_it_long: 519 pixels differ (0.06 %) - approved
+- ui_next.w3_sense_classes_chinese: 519 pixels differ (0.10 %) - approved
+- ui_next.w3_sense_classes_english: 532 pixels differ (0.12 %) - approved
+- ui_next.w3_sense_classes_japanese: 1006 pixels differ (0.25 %) - approved
+- ui_next.w3_sentence_reading: 1467 pixels differ (0.39 %) - approved
+- ui_next.w4_settings: 329 pixels differ (0.03 %) - approved
+- ui_next.w4_settings_minimum: 329 pixels differ (0.03 %) - approved
+- ui_next.w4_settings_readings: 51601 pixels differ (4.13 %) - approved
+- ui_next.w4_settings_readings_japanese_dictionary_missing: 51601 pixels differ (4.13 %) - approved
+- ui_next.w4_settings_readings_japanese_failed: 51554 pixels differ (4.12 %) - approved
+- ui_next.w4_settings_readings_japanese_missing: 51601 pixels differ (4.13 %) - approved
+- ui_next.w4_settings_readings_japanese_ready: 53475 pixels differ (4.28 %) - approved
+- ui_next.w4_settings_readings_japanese_runtime_unavailable: 51554 pixels differ (4.12 %) - approved
+
+## 2026-11-29: 3 golden(s)
+
+#1295 (1010): at the least width (416 px) the language, preset and timing chips fold into the gear menu, where they stay reachable; Saved sentences and Open Polyglotic are never folded (`DESTINATIONS`). The intended trade: #1282's least width holds (1010's brief, item 3). Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.w1_narrow: 1888 pixels differ (2.52 %) - approved
+- ui_next.w1_pace_minimum: 1369 pixels differ (1.65 %) - approved
+- ui_next.w1_pace_short: 1365 pixels differ (2.73 %) - approved
+
+## 2026-11-29: 3 golden(s)
+
+#1295 (1010): with the bar's two new buttons, the chips' intended step-down at 800 px (the language as its code, the preset cut) and 900 px (the source's name cut). They change again with #1356, where the source's name gives way last. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.w1_sizes_apart: 5998 pixels differ (0.93 %) - approved
+- ui_next.w1_type_theirs_held: 3820 pixels differ (1.33 %) - approved
+- ui_next.w1_type_theirs_no_speech: 3820 pixels differ (1.33 %) - approved
+
+## 2026-11-29: 1 golden(s)
+
+#1295 (1010): at the default width (960 px), "Everything the PC plays" is cut to "Everything the P..." - a defect, fixed by #1356 (the source's name gives way last); approved now so the next home run shows that fix as its own change. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.w1_everything_empty: 4979 pixels differ (1.73 %) - approved
+
+## 2026-11-29: 15 golden(s)
+
+#1320 (1043, on 1012): Words' section links with their counts, and Play on saved words and saved sentences. "Your level (0)" beside the learner's level is a defect, fixed by #1355 (1098); approved now so the next home run shows that fix as its own change. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.sidebar_selected_words: 202735 pixels differ (16.21 %) - approved
+- ui_next.text_largest_w4_words_full: 80884 pixels differ (6.47 %) - approved
+- ui_next.text_smaller_w4_words_full: 111842 pixels differ (15.11 %) - approved
+- ui_next.w4_words_empty: 202735 pixels differ (16.21 %) - approved
+- ui_next.w4_words_full: 207276 pixels differ (16.57 %) - approved
+- ui_next.w4_words_heard_heavy: 280444 pixels differ (22.42 %) - approved
+- ui_next.w4_words_heard_month: 217645 pixels differ (17.40 %) - approved
+- ui_next.w4_words_heard_new: 216239 pixels differ (17.29 %) - approved
+- ui_next.w4_words_met_1000: 214262 pixels differ (17.13 %) - approved
+- ui_next.w4_words_met_10000: 215993 pixels differ (17.27 %) - approved
+- ui_next.w4_words_met_30000: 216225 pixels differ (17.29 %) - approved
+- ui_next.w4_words_minimum: 187536 pixels differ (17.00 %) - approved
+- ui_next.w4_words_reading: 19696 pixels differ (1.57 %) - approved
+- ui_next.w4_words_sentences: 30960 pixels differ (2.48 %) - approved
+- ui_next.w4_words_two_languages: 197184 pixels differ (15.77 %) - approved
+
+## 2026-11-29: 18 golden(s)
+
+#1310 (1036): word introductions off by default and moved to the Lab - the Learning page without its card and with a shorter introduction; the Lab with it. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.sidebar_selected_learning: 8721 pixels differ (0.70 %) - approved
+- ui_next.w4_learning: 99345 pixels differ (7.94 %) - approved
+- ui_next.w4_learning_both_open: 8709 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_built_in_recorded: 8763 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_japanese_dictionary_missing: 8751 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_japanese_runtime_unavailable: 8763 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_pack_downloading: 8733 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_pack_failed: 8739 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_pack_installed: 8517 pixels differ (0.68 %) - approved
+- ui_next.w4_learning_pack_none_yet: 8529 pixels differ (0.68 %) - approved
+- ui_next.w4_learning_pack_offer: 8751 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_pack_offer_recorded: 8751 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_pack_recorded: 8751 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_pack_unchecked: 8751 pixels differ (0.70 %) - approved
+- ui_next.w4_learning_several: 8409 pixels differ (0.67 %) - approved
+- ui_next.w4_learning_window_custom: 35095 pixels differ (2.81 %) - approved
+- ui_next.w4_learning_window_unlimited: 39252 pixels differ (3.14 %) - approved
+- ui_next.w4_settings_lab: 37684 pixels differ (3.01 %) - approved
+
+## 2026-11-29: 19 golden(s)
+
+#1312 (1040), the app's public words without call mentions (RULES #34, #60): Help's "Captioning other people", Home's line without "a call's voices too", the Conversation preset's description. The preset line also lists Learning's word introductions, now that Everyday has them off (#1310); the presets popover also moves with #1295's two bar buttons. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.beta_exhausted: 2933 pixels differ (0.23 %) - approved
+- ui_next.sidebar_dark: 2933 pixels differ (0.23 %) - approved
+- ui_next.sidebar_largest: 4831 pixels differ (0.21 %) - approved
+- ui_next.sidebar_light: 2946 pixels differ (0.24 %) - approved
+- ui_next.sidebar_narrow: 2920 pixels differ (0.74 %) - approved
+- ui_next.sidebar_selected_help: 668 pixels differ (0.05 %) - approved
+- ui_next.sidebar_selected_home: 2933 pixels differ (0.23 %) - approved
+- ui_next.sidebar_windows_200: 6884 pixels differ (0.18 %) - approved
+- ui_next.text_smaller_w4_help: 406 pixels differ (0.05 %) - approved
+- ui_next.w1_presets: 111682 pixels differ (14.76 %) - approved
+- ui_next.w1_presets_conversation: 113720 pixels differ (15.03 %) - approved
+- ui_next.w1_presets_edited: 111545 pixels differ (14.75 %) - approved
+- ui_next.w4_everything: 2933 pixels differ (0.23 %) - approved
+- ui_next.w4_help: 668 pixels differ (0.05 %) - approved
+- ui_next.w4_help_learning_set_aside: 668 pixels differ (0.05 %) - approved
+- ui_next.w4_preset_line: 4820 pixels differ (0.39 %) - approved
+- ui_next.w4_preset_line_edited: 4820 pixels differ (0.39 %) - approved
+- ui_next.w4_preset_line_save_as: 4820 pixels differ (0.39 %) - approved
+- ui_next.w4_settings_presets: 1339 pixels differ (0.11 %) - approved
+
+## 2026-11-29: 7 golden(s)
+
+Your data: "You choose what to share" (#1313, 1041: usage statistics on by default in AU, US, CA and NZ), the example apps Chrome, Spotify or Steam (#1312, 1040), and the fourth choice, Help improve the dictionaries (#1318, 1056), below the fold at the lab's 760 px as the golden already scrolled. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.first_run_consent_glaze_dark: 7589 pixels differ (1.39 %) - approved
+- ui_next.first_run_consent_glaze_light: 7598 pixels differ (1.39 %) - approved
+- ui_next.first_run_consent_margin_dark: 7556 pixels differ (1.38 %) - approved
+- ui_next.first_run_consent_margin_light: 7577 pixels differ (1.38 %) - approved
+- ui_next.first_run_consent_signal_dark: 7590 pixels differ (1.39 %) - approved
+- ui_next.first_run_consent_signal_light: 7595 pixels differ (1.39 %) - approved
+- ui_next.first_run_consent_tester: 7556 pixels differ (1.38 %) - approved
+
+## 2026-11-29: 10 golden(s)
+
+#1316 (1051), the app for the world: Upgrade's Check connection, and the mainland sign-in's age step (14) and its notice in Chinese with the contact. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.beta_sign_in_mainland: a different size from its golden - approved
+- ui_next.beta_upgrade_code: 5820 pixels differ (0.47 %) - approved
+- ui_next.beta_upgrade_code_percent: 44557 pixels differ (3.56 %) - approved
+- ui_next.beta_upgrade_ending: 37906 pixels differ (3.03 %) - approved
+- ui_next.beta_upgrade_lite: 42766 pixels differ (3.42 %) - approved
+- ui_next.beta_upgrade_mainland: 8238 pixels differ (0.66 %) - approved
+- ui_next.beta_upgrade_pass_stack: 6304 pixels differ (0.50 %) - approved
+- ui_next.beta_upgrade_preview: 36490 pixels differ (2.92 %) - approved
+- ui_next.beta_upgrade_preview_down: 39420 pixels differ (3.15 %) - approved
+- ui_next.beta_upgrade_renewing: 37906 pixels differ (3.03 %) - approved
+
+## 2026-11-29: 1 golden(s)
+
+#1316 (1051): Upgrade's Check connection. The empty band under it (its result label always takes a slot) is a defect, fixed by #1353 (1098); approved now so the next home run shows that fix as its own change. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.beta_upgrade: 55910 pixels differ (4.47 %) - approved
+
+## 2026-11-29: 3 golden(s)
+
+#1294 (1009): the crash offer, new - short, with its details, and right to left. Judged by 1097 from the 0.1.14 train's home run (run 46202843813, renders at b990081d3, Normal text size) beside each car's diff, and by Claude by eye.
+
+- ui_next.crash_offer: no golden yet - approved
+- ui_next.crash_offer_details: no golden yet - approved
+- ui_next.crash_offer_right_to_left: no golden yet - approved
+
+## 2026-11-29: 10 golden(s)
+
+#1353 (1098): the connection result takes no room until there's one, so no gap under Check connection. Judged by Claude by eye (2026-11-29 13:15) from the 0.1.14 train's home run (run 46211485608, renders at 8697584fd, Normal text size).
+
+- ui_next.beta_upgrade: 36418 pixels differ (2.91 %) - approved
+- ui_next.beta_upgrade_code: 202 pixels differ (0.02 %) - approved
+- ui_next.beta_upgrade_code_percent: 30318 pixels differ (2.42 %) - approved
+- ui_next.beta_upgrade_ending: 31147 pixels differ (2.49 %) - approved
+- ui_next.beta_upgrade_lite: 22645 pixels differ (1.81 %) - approved
+- ui_next.beta_upgrade_mainland: 589 pixels differ (0.05 %) - approved
+- ui_next.beta_upgrade_pass_stack: 619 pixels differ (0.05 %) - approved
+- ui_next.beta_upgrade_preview: 24335 pixels differ (1.95 %) - approved
+- ui_next.beta_upgrade_preview_down: 24931 pixels differ (1.99 %) - approved
+- ui_next.beta_upgrade_renewing: 31147 pixels differ (2.49 %) - approved
+
+## 2026-11-29: 13 golden(s)
+
+#1355 (1098): Your level's link is its name alone, with no "(0)". The links re-wrap. Judged by Claude by eye (2026-11-29 13:15) from the 0.1.14 train's home run (run 46211485608, renders at 8697584fd, Normal text size).
+
+- ui_next.sidebar_selected_words: 5642 pixels differ (0.45 %) - approved
+- ui_next.text_largest_w4_words_full: 6375 pixels differ (0.51 %) - approved
+- ui_next.text_smaller_w4_words_full: 3190 pixels differ (0.43 %) - approved
+- ui_next.w4_words_empty: 5642 pixels differ (0.45 %) - approved
+- ui_next.w4_words_full: 7656 pixels differ (0.61 %) - approved
+- ui_next.w4_words_heard_heavy: 5153 pixels differ (0.41 %) - approved
+- ui_next.w4_words_heard_month: 5172 pixels differ (0.41 %) - approved
+- ui_next.w4_words_heard_new: 5185 pixels differ (0.41 %) - approved
+- ui_next.w4_words_met_1000: 4979 pixels differ (0.40 %) - approved
+- ui_next.w4_words_met_10000: 5496 pixels differ (0.44 %) - approved
+- ui_next.w4_words_met_30000: 5567 pixels differ (0.45 %) - approved
+- ui_next.w4_words_minimum: 4990 pixels differ (0.45 %) - approved
+- ui_next.w4_words_two_languages: 7656 pixels differ (0.61 %) - approved
+
+## 2026-11-29: 17 golden(s)
+
+#1357 (1098): the dictionary lines no longer list word introductions (they're the Lab's). Judged by Claude by eye (2026-11-29 13:15) from the 0.1.14 train's home run (run 46211485608, renders at 8697584fd, Normal text size).
+
+- ui_next.sidebar_selected_learning: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_both_open: 5437 pixels differ (0.43 %) - approved
+- ui_next.w4_learning_built_in_recorded: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_japanese_dictionary_missing: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_japanese_runtime_unavailable: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_pack_downloading: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_pack_failed: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_pack_installed: 5474 pixels differ (0.44 %) - approved
+- ui_next.w4_learning_pack_none_yet: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_pack_offer: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_pack_offer_recorded: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_pack_recorded: 5474 pixels differ (0.44 %) - approved
+- ui_next.w4_learning_pack_unchecked: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_several: 5437 pixels differ (0.43 %) - approved
+- ui_next.w4_learning_window_custom: 2732 pixels differ (0.22 %) - approved
+- ui_next.w4_learning_window_unlimited: 2732 pixels differ (0.22 %) - approved
+
+## 2026-11-29: 2 golden(s)
+
+#1358 (1098): the link reads "Hide what's sent" while the details show. Judged by Claude by eye (2026-11-29 13:15) from the 0.1.14 train's home run (run 46211485608, renders at 8697584fd, Normal text size).
+
+- ui_next.crash_offer_details: 939 pixels differ (0.39 %) - approved
+- ui_next.crash_offer_right_to_left: 502 pixels differ (0.21 %) - approved
+
+## 2026-11-29: 4 golden(s)
+
+#1356 (1097): the source's name is the last to shorten; the language chip steps to "→ EN" first. Judged by Claude by eye (2026-11-29 13:15) from the 0.1.14 train's home run (run 46211485608, renders at 8697584fd, Normal text size).
+
+- ui_next.w1_everything_empty: 1276 pixels differ (0.44 %) - approved
+- ui_next.w1_sizes_apart: 1243 pixels differ (0.19 %) - approved
+- ui_next.w1_type_theirs_held: 533 pixels differ (0.19 %) - approved
+- ui_next.w1_type_theirs_no_speech: 533 pixels differ (0.19 %) - approved
+
+## 2026-11-29: 3 golden(s)
+
+#1362 (1100): Back to live stands whole in the caption window, sized by its words' line height and its keycap; #1354 (1097) added the keycap to both windows' pills. Judged by Claude by eye (2026-11-29 14:55) from the 0.1.14 train's home run (run 46219194333, renders at 2416a388a, Normal text size).
+
+- ui_next.w1_scrollbar: 2101 pixels differ (0.73 %) - approved
+- ui_next.w1_scrolled_back: 5528 pixels differ (1.92 %) - approved
+- ui_next.w2_scrolled_back: 5636 pixels differ (1.04 %) - approved
+
+## 2026-11-29: 49 golden(s)
+
+0.1.14 train: polyglotic-hq 1132 (#1381) removed the caption bar's Open Polyglotic button - bars lose one button, narrow bars are narrower, popovers anchored to the bar shift
+
+- ui_next.preset_broadcast_bar: 2867 pixels differ (1.00 %) - approved
+- ui_next.preset_classic_bar: 2851 pixels differ (0.99 %) - approved
+- ui_next.preset_clear_bar: 2867 pixels differ (1.00 %) - approved
+- ui_next.preset_ember_bar: 2835 pixels differ (0.98 %) - approved
+- ui_next.preset_forest_bar: 2829 pixels differ (0.98 %) - approved
+- ui_next.preset_high_contrast_bar: 2867 pixels differ (1.00 %) - approved
+- ui_next.preset_paper_bar: 2784 pixels differ (0.97 %) - approved
+- ui_next.preset_quiet_bar: 2828 pixels differ (0.98 %) - approved
+- ui_next.preset_teletext_bar: 2867 pixels differ (1.00 %) - approved
+- ui_next.preset_violet_bar: 2834 pixels differ (0.98 %) - approved
+- ui_next.w1_bar_overflow: a different size from its golden - approved
+- ui_next.w1_bar_short_labels: a different size from its golden - approved
+- ui_next.w1_bar_timing: 3901 pixels differ (1.44 %) - approved
+- ui_next.w1_caption_info_off: 2851 pixels differ (0.99 %) - approved
+- ui_next.w1_empty: 2851 pixels differ (0.99 %) - approved
+- ui_next.w1_everything_empty: 3656 pixels differ (1.27 %) - approved
+- ui_next.w1_hovered: 2851 pixels differ (0.99 %) - approved
+- ui_next.w1_languages_chip: 2835 pixels differ (0.98 %) - approved
+- ui_next.w1_lyrics: 2835 pixels differ (0.86 %) - approved
+- ui_next.w1_menu: 2851 pixels differ (0.42 %) - approved
+- ui_next.w1_my_speech: 4365 pixels differ (1.52 %) - approved
+- ui_next.w1_narrow: 917 pixels differ (1.22 %) - approved
+- ui_next.w1_narrow_bar: a different size from its golden - approved
+- ui_next.w1_narrow_menu: a different size from its golden - approved
+- ui_next.w1_notice: 2851 pixels differ (0.99 %) - approved
+- ui_next.w1_original_only: 2851 pixels differ (0.99 %) - approved
+- ui_next.w1_pace_30: 2828 pixels differ (1.47 %) - approved
+- ui_next.w1_pace_82: 2846 pixels differ (1.48 %) - approved
+- ui_next.w1_pace_hidden: 2851 pixels differ (1.48 %) - approved
+- ui_next.w1_pace_minimum: 917 pixels differ (1.10 %) - approved
+- ui_next.w1_pace_normal: 2851 pixels differ (1.48 %) - approved
+- ui_next.w1_pace_short: 915 pixels differ (1.83 %) - approved
+- ui_next.w1_pace_transparent: 2828 pixels differ (1.47 %) - approved
+- ui_next.w1_paused: 1062 pixels differ (0.37 %) - approved
+- ui_next.w1_presets: 68128 pixels differ (9.01 %) - approved
+- ui_next.w1_presets_conversation: 68947 pixels differ (9.11 %) - approved
+- ui_next.w1_presets_edited: 68042 pixels differ (8.99 %) - approved
+- ui_next.w1_sizes_apart: 3826 pixels differ (0.59 %) - approved
+- ui_next.w1_timing_learning: 56926 pixels differ (9.25 %) - approved
+- ui_next.w1_timing_video: 33625 pixels differ (12.45 %) - approved
+- ui_next.w1_type_theirs_held: 2387 pixels differ (0.83 %) - approved
+- ui_next.w1_type_theirs_no_speech: 2387 pixels differ (0.83 %) - approved
+- ui_next.w1_usage_ring: 4150 pixels differ (1.54 %) - approved
+- ui_next.w1_usage_ring_icons: a different size from its golden - approved
+- ui_next.w1_usage_ring_overflow: a different size from its golden - approved
+- ui_next.w1_usage_ring_short: a different size from its golden - approved
+- ui_next.w1j_column_popover: 2067 pixels differ (0.39 %) - approved
+- ui_next.w1j_hovered: 2067 pixels differ (0.36 %) - approved
+- ui_next.w1j_window_popover: 2067 pixels differ (0.36 %) - approved
+
+## 2026-11-30: 1 golden(s)
+
+1110: the Look preview pinned over the Look tab, a new state
+
+- ui_next.w4_settings_look_pinned: no golden yet - approved

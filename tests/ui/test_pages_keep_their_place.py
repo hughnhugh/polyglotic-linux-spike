@@ -134,12 +134,6 @@ CLICKED: list[tuple[str, Callable[[Built], QWidget]]] = [
         lambda built: choice_named(card(built, "ru").links, LinkChoice.OFF),
     ),
     ("Mark known", mark_known),
-    (
-        "word introductions",
-        lambda built: choice_named(
-            built.hub.learning.introductions, WordIntroductions.EVERY
-        ),
-    ),
 ]
 """Each control clicked: found again after, on its card made again."""
 
@@ -156,8 +150,7 @@ def test_a_click_on_learning_leaves_the_page_and_the_keyboard_where_they_were(
     clicked(qapp, lambda: control(learning))
     assert page.verticalScrollBar().value() == at
     assert QApplication.focusWidget() is control(learning)
-    if control is not CLICKED[-1][1]:  # word introductions are no card's
-        assert page.cards != before  # made again: what the bug needed
+    assert page.cards != before  # made again: what the bug needed
 
 
 def test_where_links_start_chosen_from_its_list_leaves_the_page_where_it_was(

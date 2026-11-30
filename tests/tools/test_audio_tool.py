@@ -98,6 +98,7 @@ def test_chinese_is_said_by_the_pinned_chatterbox_pack_and_says_so() -> None:
         "voice",
         "licence",
         "made",
+        "generated",
     }
     assert audio.CHATTERBOX_FIXED == ("tokenizer._mel_filters", "tokenizer.window")
 

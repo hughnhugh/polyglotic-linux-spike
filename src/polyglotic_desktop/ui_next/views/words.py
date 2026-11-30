@@ -16,6 +16,7 @@ from typing import Protocol
 from polyglotic_desktop.core.learning.levels import KnownLine
 from polyglotic_desktop.core.learning.saved_words import SavedWord
 from polyglotic_desktop.core.learning.vocabulary import EntryText, Vocabulary
+from polyglotic_desktop.core.learning.words_index import SEARCH_LINES, search_line
 from polyglotic_desktop.core.lexicon.entries import SCHEMES
 from polyglotic_desktop.core.shared import EntryId
 from polyglotic_desktop.ports.anki_deck import AnkiDeckWriter
@@ -68,6 +69,13 @@ class WordsLearner(Protocol):
         at the start, so a search reads nothing (polyglotic-hq 220)."""
         ...
 
+    @property
+    def search_lines(self) -> Mapping[EntryId, str]:
+        """Each word's search line (`search_line`), made from the text read
+        ahead for it (`describe`) on the dictionary's thread: a first search
+        makes none (polyglotic-hq 1044)."""
+        ...
+
     def band_sizes(self) -> tuple[list[int], Mapping[int, int]]: ...
 
 
@@ -93,16 +101,9 @@ class WordText:
 
     @property
     def search_text(self) -> str:
-        """What a search looks in: the four, in lower case, a line each. A
-        query without a line break is in it just when it `matches`: it can
-        only be found within one line, and each line is part of one text."""
-        return SEARCH_LINES.join(
-            (self.headword, self.other, self.reading, self.meaning)
-        ).lower()
-
-
-SEARCH_LINES = "\n"
-"""Between a word's texts in its `WordText.search_text`."""
+        """What a search looks in (`search_line`): a query without a line
+        break is in it just when it `matches`."""
+        return search_line(self.headword, self.other, self.reading, self.meaning)
 
 
 def word_text(text: EntryText | None, saved: SavedWord | None) -> WordText | None:
@@ -120,10 +121,16 @@ class WordRows:
     """Rows of words, each one's text looked up the first time it is asked
     for and kept (a dictionary entry doesn't change while the app runs) -
     and, once searched, each word's `search_text`: one look per word, not
-    four (polyglotic-hq 220)."""
+    four (polyglotic-hq 220). A search line read ahead (`ahead`:
+    `WordsLearner.search_lines`) is used as it is (polyglotic-hq 1044)."""
 
-    def __init__(self, text: Callable[[EntryId], WordText | None]) -> None:
+    def __init__(
+        self,
+        text: Callable[[EntryId], WordText | None],
+        ahead: Mapping[EntryId, str] | None = None,
+    ) -> None:
         self._text = text
+        self._ahead: Mapping[EntryId, str] = {} if ahead is None else ahead
         self._known: dict[EntryId, WordText | None] = {}
         self._searched: dict[EntryId, str] = {}
 
@@ -144,9 +151,11 @@ class WordRows:
                 for entry_id in entry_ids
                 if (text := self.text(entry_id)) is not None and text.matches(query)
             ]
-        searched, found = self._searched, []
+        ahead, searched, found = self._ahead, self._searched, []
         for entry_id in entry_ids:
-            search_text = searched.get(entry_id)
+            search_text = ahead.get(entry_id)
+            if search_text is None:
+                search_text = searched.get(entry_id)
             if search_text is None:
                 text = self._known.get(entry_id) or self._text(entry_id)
                 search_text = searched[entry_id] = text.search_text if text else ""

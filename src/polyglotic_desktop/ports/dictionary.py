@@ -58,6 +58,8 @@ class EntryRecord:
     """One value per meaning, or empty for a pack without class evidence."""
     sense_prefixes: tuple[int, ...] = ()
     """Lengths of legacy class labels identified by the builder, by ordinal."""
+    sense_dialects: tuple[str, ...] = ()
+    """One dialect code per meaning ("" for standard/untagged), or empty."""
 
 
 class DictionaryFile(Protocol):

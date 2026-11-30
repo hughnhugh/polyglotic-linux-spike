@@ -270,8 +270,12 @@ BY_PACK = {face.pack: face for face in PACKED}
 
 SCRIPTS = {
     "zh": "zh",
+    "zh-hans": "zh",
     "zh-hant": "zh-hant",
     "yue": "yue",
+    "wuu": "zh",
+    "hak": "zh",
+    "nan": "zh",
     "ja": "ja",
     "ko": "ko",
     "th": "th",
@@ -475,7 +479,7 @@ provisional line alike (polyglotic-hq 526, DECISIONS #230 item 3)."""
 
 def script(language: str | None) -> str:
     """The script a caption language is written in (`SCRIPTS`)."""
-    return SCRIPTS.get(language or "", "latin")
+    return SCRIPTS.get((language or "").lower(), "latin")
 
 
 def own(script_: str, system: str = sys.platform) -> tuple[str, ...]:

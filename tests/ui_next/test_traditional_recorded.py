@@ -123,6 +123,13 @@ def test_a_traditional_form_plays_the_recording_of_its_simplified_one(
     assert said(card, "電腦", "电脑") == f"电脑 {OURS.id}"
 
 
+def test_a_traditional_surface_uses_only_the_simplified_recording(
+    card: LookupCard,
+) -> None:
+    """The mapped script form wins even though the clicked form differs."""
+    assert said(card, "乾淨", "干净") == f"干净 {OURS.id}"
+
+
 def test_a_traditional_form_for_two_words_plays_the_one_the_card_shows(
     card: LookupCard,
 ) -> None:

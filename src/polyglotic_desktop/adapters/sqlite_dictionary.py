@@ -27,6 +27,8 @@ Tables:
   Optional and versioned separately within format 1.
 - `sense_prefixes`: lengths of redundant labels in the legacy gloss text,
   for display alongside the optional typed classes.
+- `sense_dialects`: optional dialect codes by entry number and gloss ordinal
+  (e.g. Arabic dialects "arz", "ajp"). Older apps ignore it.
 """
 
 from __future__ import annotations
@@ -98,6 +100,14 @@ CREATE TABLE sense_prefixes (
     length INTEGER NOT NULL CHECK (length > 0),
     PRIMARY KEY (n, ordinal),
     FOREIGN KEY (n, ordinal) REFERENCES sense_classes(n, ordinal)
+) WITHOUT ROWID
+"""
+_SENSE_DIALECTS_SCHEMA = """
+CREATE TABLE sense_dialects (
+    n INTEGER NOT NULL REFERENCES entries(n),
+    ordinal INTEGER NOT NULL CHECK (ordinal >= 0),
+    dialect TEXT NOT NULL CHECK (dialect <> ''),
+    PRIMARY KEY (n, ordinal)
 ) WITHOUT ROWID
 """
 _QUERY_CHUNK = 500  # parameters per query, within SQLite's variable limit
@@ -194,6 +204,12 @@ class SqliteDictionary:
                 "AND type = 'table'"
             ).fetchone()
         )
+        self._sense_dialects = bool(
+            self._db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = 'sense_dialects' "
+                "AND type = 'table'"
+            ).fetchone()
+        )
         self._sense_classes = False
         self._sense_prefixes = False
         if self.info.get("sense_classes_version") == SENSE_CLASSES_VERSION:
@@ -265,49 +281,71 @@ class SqliteDictionary:
                     chunk,
                 ):
                     found[n] = replace(found[n], meanings=tuple(text.split("\n")))
-        if not self._sense_classes:
-            return found
-        classes: dict[int, list[SenseClasses]] = {}
-        prefixes: dict[int, list[int]] = {}
-        columns = "s.n, s.ordinal, s.classes"
-        table = "sense_classes AS s"
-        if self._sense_prefixes:
-            columns += ", p.length"
-            table += " LEFT JOIN sense_prefixes AS p USING (n, ordinal)"
-        else:
-            columns += ", NULL"
-        numbers = list(found)
-        for start in range(0, len(numbers), _QUERY_CHUNK):
-            chunk = numbers[start : start + _QUERY_CHUNK]
-            marks = ", ".join("?" * len(chunk))
-            for n, ordinal, mask, prefix in self._db.execute(
-                f"SELECT {columns} FROM {table} WHERE s.n IN ({marks})",
-                chunk,
-            ):
-                count = len(found[n].meanings)
-                if (
-                    isinstance(ordinal, int)
-                    and 0 <= ordinal < count
-                    and isinstance(mask, int)
-                    and 0 <= mask <= _ALL_CLASSES
+        if self._sense_classes:
+            classes: dict[int, list[SenseClasses]] = {}
+            prefixes: dict[int, list[int]] = {}
+            columns = "s.n, s.ordinal, s.classes"
+            table = "sense_classes AS s"
+            if self._sense_prefixes:
+                columns += ", p.length"
+                table += " LEFT JOIN sense_prefixes AS p USING (n, ordinal)"
+            else:
+                columns += ", NULL"
+            numbers = list(found)
+            for start in range(0, len(numbers), _QUERY_CHUNK):
+                chunk = numbers[start : start + _QUERY_CHUNK]
+                marks = ", ".join("?" * len(chunk))
+                for n, ordinal, mask, prefix in self._db.execute(
+                    f"SELECT {columns} FROM {table} WHERE s.n IN ({marks})",
+                    chunk,
                 ):
-                    if n not in classes:
-                        classes[n] = [None] * count
-                    classes[n][ordinal] = tuple(
-                        cls for cls, bit in _CLASS_BITS.items() if mask & bit
-                    )
-                    if isinstance(prefix, int) and 0 < prefix < len(
-                        found[n].meanings[ordinal]
+                    count = len(found[n].meanings)
+                    if (
+                        isinstance(ordinal, int)
+                        and 0 <= ordinal < count
+                        and isinstance(mask, int)
+                        and 0 <= mask <= _ALL_CLASSES
                     ):
-                        if n not in prefixes:
-                            prefixes[n] = [0] * count
-                        prefixes[n][ordinal] = prefix
-        for n, labels in classes.items():
-            found[n] = replace(
-                found[n],
-                sense_classes=tuple(labels),
-                sense_prefixes=tuple(prefixes.get(n, ())),
-            )
+                        if n not in classes:
+                            classes[n] = [None] * count
+                        classes[n][ordinal] = tuple(
+                            cls for cls, bit in _CLASS_BITS.items() if mask & bit
+                        )
+                        if isinstance(prefix, int) and 0 < prefix < len(
+                            found[n].meanings[ordinal]
+                        ):
+                            if n not in prefixes:
+                                prefixes[n] = [0] * count
+                            prefixes[n][ordinal] = prefix
+            for n, labels in classes.items():
+                found[n] = replace(
+                    found[n],
+                    sense_classes=tuple(labels),
+                    sense_prefixes=tuple(prefixes.get(n, ())),
+                )
+        if self._sense_dialects:
+            dialects: dict[int, list[str]] = {}
+            numbers = list(found)
+            for start in range(0, len(numbers), _QUERY_CHUNK):
+                chunk = numbers[start : start + _QUERY_CHUNK]
+                marks = ", ".join("?" * len(chunk))
+                for n, ordinal, dialect in self._db.execute(
+                    "SELECT n, ordinal, dialect FROM sense_dialects "
+                    f"WHERE n IN ({marks})",
+                    chunk,
+                ):
+                    count = len(found[n].meanings)
+                    if (
+                        isinstance(ordinal, int)
+                        and 0 <= ordinal < count
+                        and isinstance(dialect, str)
+                        and dialect
+                    ):
+                        if n not in dialects:
+                            dialects[n] = [""] * count
+                        dialects[n][ordinal] = dialect
+            for n, tags in dialects.items():
+                found[n] = replace(found[n], sense_dialects=tuple(tags))
         return found
 
     @reads
@@ -535,6 +573,7 @@ def write_dictionary(
     to current ones; `form_readings` maps written forms to how each is
     said."""
     with_prefixes = False
+    with_dialects = False
     for record in records:
         if any("\n" in m for m in record.meanings):
             raise ValueError(f"{record.entry_id}: a meaning with a line break")
@@ -566,6 +605,13 @@ def write_dictionary(
                 )
             ):
                 raise ValueError(f"{record.entry_id}: invalid legacy sense prefix")
+        if record.sense_dialects:
+            if len(record.sense_dialects) != len(record.meanings):
+                raise ValueError(
+                    f"{record.entry_id}: dialects must follow the stored glosses"
+                )
+            if any(d for d in record.sense_dialects):
+                with_dialects = True
     if traditional_glosses:
         base = {r.entry_id: r.meanings for r in records}
         for entry_id, glosses in traditional_glosses.items():
@@ -589,6 +635,8 @@ def write_dictionary(
             info = {**info, "sense_classes_version": SENSE_CLASSES_VERSION}
         if with_prefixes:
             db.execute(_SENSE_PREFIXES_SCHEMA)
+        if with_dialects:
+            db.execute(_SENSE_DIALECTS_SCHEMA)
         db.executemany(
             "INSERT INTO info VALUES (?, ?)", sorted({**info, "format": FORMAT}.items())
         )
@@ -639,6 +687,16 @@ def write_dictionary(
                     for r in records
                     for ordinal, prefix in enumerate(r.sense_prefixes)
                     if prefix
+                ),
+            )
+        if with_dialects:
+            db.executemany(
+                "INSERT INTO sense_dialects VALUES (?, ?, ?)",
+                (
+                    (number[r.entry_id], ordinal, dialect)
+                    for r in records
+                    for ordinal, dialect in enumerate(r.sense_dialects)
+                    if dialect
                 ),
             )
         if traditional_glosses:

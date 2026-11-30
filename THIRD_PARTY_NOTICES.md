@@ -185,9 +185,12 @@ in the app: each is downloaded when its language is learned (decision
 0122), into `dictionaries` in your data folder, as a separate, unlocked
 file with its own `<name>.CREDITS.md` beside it (written by
 `tools/dictionaries/packs.py`, carried in the signed list of packs):
-Spanish, Russian and Vietnamese from Wiktionary's contributors (CC BY-SA
-4.0 and GFDL), as extracted by kaikki.org, with Chinese meanings
-(Spanish's and Russian's) from the Chinese edition of Wiktionary; Japanese
+Spanish, Russian, Vietnamese, Arabic (including the Egyptian, South and
+North Levantine, Gulf, Hijazi, Moroccan and Tunisian Arabic Wiktionary
+sections) and the other Wiktionary-based packs from Wiktionary's
+contributors (CC BY-SA 4.0 and GFDL), as extracted by kaikki.org
+(wiktextract), with Chinese meanings (Spanish's and Russian's) from the
+Chinese edition of Wiktionary; Japanese
 from JMdict (EDRDG, CC BY-SA 4.0) and Jonathan Waller's JLPT lists
 (CC BY); frequency ranks from wordfreq (CC BY-SA 4.0), and for Russian
 also from FrequencyWords' counts of OPUS OpenSubtitles 2018 (Hermit Dave,

@@ -166,13 +166,12 @@ def test_cog_pace_is_a_plain_switch_and_reopens_saved(
     assert popover.rows["show_pace"] is popover.pace_switch
     assert popover.pace_switch.text() == "Show speaking pace (WPM)"
     assert popover.pace_switch.accessibleName() == "Show speaking pace (WPM)"
-    assert popover.pace_switch.isChecked()
+    assert not popover.pace_switch.isChecked()
     assert popover.findChild(QPushButton, "settings_popover.pace_undo") is None
     popover.pace_switch.click()
-    assert window.pace.isHidden()
+    assert window.pace.isVisible()
     popover.pace_switch.click()
-    assert window.choices.show_pace and window.pace.isVisible()
-    popover.pace_switch.click()
+    assert not window.choices.show_pace and window.pace.isHidden()
     windows.save_now()
     restored = CaptionWindows(store, MIC, lambda: [FULL_HD])
     try:
@@ -457,3 +456,19 @@ def test_video_selects_its_own_renderer(
     assert window.deck is None
     windows.set_subtitles(None)
     assert not window.video_enabled
+
+
+def test_video_default_has_no_pace_readout_and_one_reading_row(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    from polyglotic_desktop.ui import use_presets
+    from polyglotic_desktop.ui.settings import AppSettings
+
+    window = opened(windows, qapp)
+    value = use_presets.chosen(AppSettings(), use_presets.VIDEO)
+    windows.set_presets(replace(MENU, video_lines_shown=value.video_lines_shown))
+    window.set_show_pace(True)
+    windows.set_subtitles((value.subtitle_size, value.subtitle_width))
+    window._place_pace()
+    assert window.pace.isHidden()
+    assert window.preset_menu.video_lines_shown == 1

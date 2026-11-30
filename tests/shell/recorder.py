@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import faulthandler
 import functools
 import importlib.util
 import io
 import json
+import logging
 import os
+import signal
 import sys
 import threading
 import time
@@ -40,6 +43,10 @@ from polyglotic_desktop.adapters import signed_feed
 from polyglotic_desktop.adapters.json_settings import JsonSettingsStore
 from polyglotic_desktop.adapters.sqlite_dictionary import write_dictionary
 from polyglotic_desktop.adapters.sqlite_outbox import SqliteOutbox
+from polyglotic_desktop.adapters.windows_session import (
+    WM_ENDSESSION,
+    WM_QUERYENDSESSION,
+)
 from polyglotic_desktop.connection import sign_in, tls
 from polyglotic_desktop.connection.reconnect import StopReason
 from polyglotic_desktop.connection.session import SessionState, Status
@@ -78,6 +85,22 @@ CHECK_KEY = SigningKey(b"\x07" * 32)
 # Faults that mutate `main.py` purely in memory inside this subprocess so
 # tests can prove the shell net catches regressions without editing `src/`.
 FAULTS = ("swapped_close", "doubled_about_to_quit", "doubled_connection")
+# Parts that `--hang` makes never return, to prove the quit's 3 s limit
+# (polyglotic-hq 1009): the subprocess then ends by the limit's own exit.
+HANGS = ("connection.close",)
+QUIT_STARTED = "quit_started"
+"""A file in the work folder: the time the one quit path began (`time.time()`)."""
+HANG_STARTED = "hang_started"
+"""A file in the work folder: the time a `--hang` part began to hang."""
+# Short times for the freeze scenario, so a test can block the interface
+# thread for a second and a half rather than the product's ten.
+FREEZE_SHORT = {"after": 0.5, "poll": 0.05, "heartbeat_ms": 50}
+APP_LINE = "polyglotic_desktop.shell_net"
+"""An app logger of the net's own, for the lines it plants in a run's log."""
+OTHER_LINE = "websockets.client"
+"""A library's logger: its lines never go into crash details."""
+PLANTED = "PLANTED-caption-heron"
+"""A caption-like value planted in a run's log: never in crash details."""
 
 
 def load_main_module(fault: str | None, work_dir: Path) -> Any:
@@ -99,8 +122,11 @@ def load_main_module(fault: str | None, work_dir: Path) -> Any:
             "        interface.close()  # the windows' choices saved"
         )
     elif fault == "doubled_about_to_quit":
-        old = "    app.aboutToQuit.connect(stop)\n"
-        new = "    app.aboutToQuit.connect(stop)\n    app.aboutToQuit.connect(stop)\n"
+        old = "    app.aboutToQuit.connect(quit_cleanly)\n"
+        new = (
+            "    app.aboutToQuit.connect(quit_cleanly)\n"
+            "    app.aboutToQuit.connect(quit_cleanly)\n"
+        )
     elif fault == "doubled_connection":
         old = "    desktop.settings.changed.connect(settings_changed)\n"
         new = (
@@ -472,6 +498,7 @@ def _make_os_adapters(
         os_name=lambda: os_name,
         os_version=lambda: "1.0",
         data_folder=lambda: data,
+        settings_folder=lambda: data,
         show_error=lambda title, _text: log.record(f"show_error({title})"),
         seconds_since_launch=lambda: 0.1,
         read_fonts=lambda: False,
@@ -674,6 +701,88 @@ def _wrap_deferred_modules(
     dictation_mic.DictationMic.stop = dmic_stop  # type: ignore[method-assign]
 
 
+def _install_run_health_wrappers(
+    main_mod: Any,
+    log: EventLog,
+    state: dict[str, Any],
+    work_dir: Path,
+    *,
+    short_freeze: bool,
+    crash_before_paint: bool = False,
+) -> None:
+    """The running note's removal in the stop order, the quit path's start
+    time, Windows' session-end adapter, the crash offer and every report
+    sent (polyglotic-hq 1009)."""
+    orig_note_finish = main_mod.RunningNote.finish
+
+    def note_finish(self: Any) -> None:
+        log.record("running_note.finish", phase="stop")  # only as a run ends
+        orig_note_finish(self)
+
+    main_mod.RunningNote.finish = note_finish
+
+    if crash_before_paint:  # a fault while the window is built (997's)
+        orig_new_interface = main_mod.new_interface
+
+        def faulting_build(*args: Any, **kwargs: Any) -> Any:
+            plant_lines("early")
+            crash_with_fatal_error()
+            return orig_new_interface(*args, **kwargs)
+
+        main_mod.new_interface = faulting_build
+
+    orig_shutdown = main_mod.CleanShutdown
+
+    class TimedShutdown(orig_shutdown):  # type: ignore[valid-type, misc]
+        def __call__(self) -> None:
+            started = work_dir / QUIT_STARTED
+            if not started.exists():
+                started.write_text(repr(time.time()), encoding="utf-8")
+            super().__call__()
+
+    main_mod.CleanShutdown = TimedShutdown
+
+    orig_session_end = main_mod.WindowsSessionEnd
+
+    class SeenSessionEnd(orig_session_end):  # type: ignore[valid-type, misc]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            state["session_end"] = self
+
+    main_mod.WindowsSessionEnd = SeenSessionEnd
+
+    orig_offer = main_mod.offer_previous_crash
+
+    def seen_offer(*args: Any, **kwargs: Any) -> Any:
+        offer = orig_offer(*args, **kwargs)
+        state["crash_offer"] = offer
+        return offer
+
+    main_mod.offer_previous_crash = seen_offer
+
+    orig_submit = main_mod.submit_report_dialog
+    submitted: list[dict[str, Any]] = state.setdefault("submitted", [])
+
+    def seen_submit(
+        mode: Any, text: Any, ticked: Any, *args: Any, **kwargs: Any
+    ) -> Any:
+        submitted.append(
+            {
+                "mode": mode,
+                "ticked": sorted(ticked),
+                "log_text": kwargs.get("log_text"),
+            }
+        )
+        return orig_submit(mode, text, ticked, *args, **kwargs)
+
+    main_mod.submit_report_dialog = seen_submit
+
+    if short_freeze:
+        main_mod.start_freeze_watch = functools.partial(
+            main_mod.start_freeze_watch, **FREEZE_SHORT
+        )
+
+
 def _install_main_wrappers(
     main_mod: Any,
     log: EventLog,
@@ -683,6 +792,8 @@ def _install_main_wrappers(
     on_linux_override: bool | None,
     tray_available: bool,
     on_exec: Callable[[QApplication], None] | None,
+    hang: str | None = None,
+    work_dir: Path | None = None,
 ) -> None:
     """Instrument `main_mod` so every lifecycle step is recorded in order."""
     if on_linux_override is not None:
@@ -1110,6 +1221,9 @@ def _install_main_wrappers(
 
         def conn_close() -> None:
             log.record("connection.close", phase="stop")
+            if hang == "connection.close" and work_dir is not None:
+                (work_dir / HANG_STARTED).write_text(repr(time.time()), "utf-8")
+                threading.Event().wait()  # a part that never returns
             orig_conn_close()
 
         conn.close = conn_close
@@ -1225,6 +1339,7 @@ def run_scenario(
     work_dir: Path,
     *,
     fault: str | None = None,
+    hang: str | None = None,
 ) -> dict[str, Any]:
     """Run one named shell lifecycle scenario and return its recorded trace."""
     main_mod = load_main_module(fault, work_dir)
@@ -1252,6 +1367,8 @@ def run_scenario(
         "quit_update_restart_linux",
         "quit_update_restart_forced",
         "quit_windows_session_end",
+        "quit_ctrl_c",
+        *RUN_HEALTH_SCENARIOS,
     )
     if needs_server:
         server = FakeServer()
@@ -1268,6 +1385,8 @@ def run_scenario(
             updates_dir=updates_dir,
             report_path=report_path,
             server_url=server_url,
+            work_dir=work_dir,
+            hang=hang,
         )
     finally:
         if server is not None:
@@ -1285,6 +1404,8 @@ def _dispatch_scenario(
     updates_dir: Path,
     report_path: Path,
     server_url: str,
+    work_dir: Path,
+    hang: str | None = None,
 ) -> dict[str, Any]:
     base_settings: dict[str, object] = {
         "learning": "zh",
@@ -1591,23 +1712,44 @@ def _dispatch_scenario(
         seed_data_folder(data, settings=base_settings)
         tray_available = True
 
-        def inspect_session_end(app: QApplication) -> None:
-            hub = state["interface"].hub
+        def end_session(app: QApplication) -> None:
+            """Windows' own order (polyglotic-hq 1009): the query, which
+            another app could still cancel; a cancelled end; then the end,
+            whose handler must have quit cleanly before it returns. Through
+            the adapter `main` gave the native filter (on Windows only)."""
+            session_end = state["session_end"]
+            note = data / "running.json"
             commit_receivers = app.receivers("2commitDataRequest(QSessionManager&)")
             save_receivers = app.receivers("2saveStateRequest(QSessionManager&)")
             log.enter_stop()
-            # On Windows WM_QUERYENDSESSION, Qt emits commitDataRequest (0
-            # receivers here) and asks each top-level window to close.
-            close_accepted = hub.window.close()
-            app.processEvents()
+            session_end.message(WM_QUERYENDSESSION)
+            log.notes["after_query"] = {"stop": list(log.stop), "note": note.exists()}
+            session_end.message(WM_ENDSESSION, ending=False)
+            log.notes["after_cancelled_end"] = {
+                "stop": list(log.stop),
+                "note": note.exists(),
+            }
+            session_end.message(WM_ENDSESSION, ending=True)
+            log.notes["note_after_end"] = note.exists()
             log.notes["commitDataRequest_receivers"] = commit_receivers
             log.notes["saveStateRequest_receivers"] = save_receivers
-            log.notes["main_window_close_accepted"] = bool(close_accepted)
-            log.notes["quit_on_last_window_closed"] = app.quitOnLastWindowClosed()
-            log.notes["stop_during_action"] = list(log.stop)
-            QApplication.exit(0)
+            QApplication.exit(0)  # as Qt quits after the end's aboutToQuit
 
-        on_exec = inspect_session_end
+        on_exec = end_session
+
+    elif scenario == "quit_ctrl_c":
+        seed_data_folder(data, settings=base_settings)
+
+        def press_ctrl_c(_app: QApplication) -> None:
+            log.enter_stop()
+            signal.raise_signal(signal.SIGINT)  # as Ctrl+C in the console
+
+        on_exec = press_ctrl_c
+
+    elif scenario in RUN_HEALTH_SCENARIOS:
+        if not (data / "settings.json").exists():  # the runs before kept theirs
+            seed_data_folder(data, settings=base_settings)
+        on_exec = _run_health_action(scenario, state, log, data)
 
     else:
         raise ValueError(f"unknown scenario: {scenario!r}")
@@ -1633,6 +1775,16 @@ def _dispatch_scenario(
         on_linux_override=on_linux_override,
         tray_available=tray_available,
         on_exec=on_exec,
+        hang=hang,
+        work_dir=work_dir,
+    )
+    _install_run_health_wrappers(
+        main_mod,
+        log,
+        state,
+        work_dir,
+        short_freeze=scenario == "freeze_traced",
+        crash_before_paint=scenario == "crash_before_paint",
     )
 
     exit_code: int | str | None = None
@@ -1661,6 +1813,8 @@ def _dispatch_scenario(
         "exit_code": exit_code,
         "start": log.start,
         "stop": log.notes.get("stop_during_action", log.stop),
+        # not in the recorded orders: whether this run's note outlived it
+        "running_note_left": (data / "running.json").exists(),
     }
     if "connections" in state:
         result["connections"] = state["connections"]
@@ -1669,6 +1823,97 @@ def _dispatch_scenario(
             k: v for k, v in log.notes.items() if k != "stop_during_action"
         }
     return result
+
+
+RUN_HEALTH_SCENARIOS: tuple[str, ...] = (
+    "freeze_traced",
+    "crash_fatal",
+    "crash_before_paint",
+    "crash_offer_send",
+    "crash_offer_dont_send",
+)
+"""Runs one after another in one data folder (polyglotic-hq 1009): what
+they leave is what they test, not an order, so they're outside the
+recorded orders (`ALL_SCENARIOS`)."""
+
+
+def plant_lines(run: str) -> None:
+    """Lines a run writes in its log: one of the app's own, naming the run;
+    one of a library's and a value carried onto a line of its own, each
+    with a planted caption; and the home folder in one of the app's."""
+    ours = logging.getLogger(APP_LINE)
+    ours.info("shell net: run %s", run)
+    ours.info("shell net: a file under %s", Path.home() / "private.txt")
+    ours.info("shell net: a value over two lines\n%s", PLANTED)
+    logging.getLogger(OTHER_LINE).warning("shell net: %s", PLANTED)
+
+
+def block_interface_thread(seconds: float) -> None:
+    """The interface thread stuck, as a hung part would leave it."""
+    time.sleep(seconds)
+
+
+def crash_with_fatal_error() -> None:
+    """A fault no Python `except` catches, as one inside Qt would be."""
+    faulthandler._sigsegv()  # type: ignore[attr-defined]
+
+
+def _run_health_action(
+    scenario: str, state: dict[str, Any], log: EventLog, data: Path
+) -> Callable[[QApplication], None]:
+    """What each of `RUN_HEALTH_SCENARIOS` does once the app is running."""
+    trace = data / "logs" / "crash.log"
+
+    def freeze(app: QApplication) -> None:
+        plant_lines("A")
+        app.processEvents()  # a heartbeat or two first
+        block_interface_thread(1.5)  # three times the shortened limit
+        text = trace.read_text("utf-8", errors="replace")
+        log.notes["trace_has_blocker"] = "in block_interface_thread" in text
+        log.notes["trace_names_its_run"] = text.startswith("Polyglotic run ")
+        state["desktop"].quit.trigger()
+
+    def crash(_app: QApplication) -> None:
+        plant_lines("B")
+        crash_with_fatal_error()
+
+    def offered(choice: str) -> Callable[[QApplication], None]:
+        def act(app: QApplication) -> None:
+            offer = state.get("crash_offer")
+            submitted = state.setdefault("submitted", [])
+            log.notes["offer_shown"] = offer is not None and offer.isVisible()
+            log.notes["sent_before_a_choice"] = list(submitted)
+            if offer is not None:
+                offer.see.click()
+                log.notes["preview_shown"] = offer.preview.isVisible()
+                log.notes["preview"] = offer.preview.toPlainText()
+                (offer.send if choice == "send" else offer.dismiss).click()
+                app.processEvents()
+            dialogs = [
+                w
+                for w in QApplication.topLevelWidgets()
+                if w.objectName() == "ProblemReportDialog" and w.isVisible()
+            ]
+            log.notes["report_dialog_shown"] = bool(dialogs)
+            if dialogs:
+                dialog: Any = dialogs[0]  # a ProblemReportDialog
+                dialog.text.setPlainText("It closed while I was watching.")
+                app.processEvents()
+                dialog.send.click()
+                app.processEvents()
+            log.notes["submitted"] = list(submitted)
+            state["desktop"].quit.trigger()
+
+        return act
+
+    actions: dict[str, Callable[[QApplication], None]] = {
+        "freeze_traced": freeze,
+        "crash_fatal": crash,
+        "crash_before_paint": crash,  # never reached: it faults before the loop
+        "crash_offer_send": offered("send"),
+        "crash_offer_dont_send": offered("dont"),
+    }
+    return actions[scenario]
 
 
 ALL_SCENARIOS: tuple[str, ...] = (
@@ -1696,15 +1941,19 @@ ALL_SCENARIOS: tuple[str, ...] = (
     "quit_update_restart_linux",
     "quit_update_restart_forced",
     "quit_windows_session_end",
+    "quit_ctrl_c",
 )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Record one shell lifecycle scenario.")
-    parser.add_argument("scenario", choices=(*ALL_SCENARIOS, "all"))
+    parser.add_argument(
+        "scenario", choices=(*ALL_SCENARIOS, *RUN_HEALTH_SCENARIOS, "all")
+    )
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--fault", choices=FAULTS, default=None)
+    parser.add_argument("--hang", choices=HANGS, default=None)
     parser.add_argument("--print-b64", action="store_true")
     parsed = parser.parse_args()
     if parsed.scenario == "all":
@@ -1749,7 +1998,9 @@ def main() -> None:
                 print(blob[i : i + 100])
             print("SHELL_NET_B64_END")
         return
-    result = run_scenario(parsed.scenario, parsed.work_dir, fault=parsed.fault)
+    result = run_scenario(
+        parsed.scenario, parsed.work_dir, fault=parsed.fault, hang=parsed.hang
+    )
     parsed.out.parent.mkdir(parents=True, exist_ok=True)
     parsed.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 

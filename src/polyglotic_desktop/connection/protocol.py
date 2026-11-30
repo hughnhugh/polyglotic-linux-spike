@@ -29,6 +29,7 @@ from pydantic import (
     Field,
     StringConstraints,
     ValidationError,
+    model_validator,
 )
 
 from polyglotic_desktop.core.releases.identity import PROTOCOL
@@ -189,17 +190,39 @@ class LearningEvent(Message):
     """Entry IDs and times only - never the sentence around the word.
     `status` goes with kind `status`, and only there."""
 
-    id: str
-    kind: Literal["looked_up", "saved", "unsaved", "status"]
-    entry_id: str
-    at: str
+    id: str | None = None
+    kind: Literal["looked_up", "saved", "unsaved", "status", "lookup_empty"]
+    entry_id: str | None = None
+    at: str | None = None
     status: Status | None = None
+    language: str | None = None
+    word: str | None = Field(default=None, repr=False)
+
+    @model_validator(mode="after")
+    def fields_match_kind(self) -> "LearningEvent":
+        if self.kind == "lookup_empty":
+            if self.language is None or self.word is None:
+                raise ValueError("lookup_empty needs language and word")
+            if any(
+                value is not None
+                for value in (self.id, self.entry_id, self.at, self.status)
+            ):
+                raise ValueError("lookup_empty carries only language and word")
+        elif self.id is None or self.entry_id is None or self.at is None:
+            raise ValueError("learning entry events need id, entry_id and at")
+        return self
 
 
 class Learning(Message):
     type: Literal["learning"] = "learning"
-    batch: str
+    batch: str | None = None
     events: tuple[LearningEvent, ...]
+
+    @model_validator(mode="after")
+    def old_events_need_batch(self) -> "Learning":
+        if self.batch is None and any(e.kind != "lookup_empty" for e in self.events):
+            raise ValueError("learning entry events need a batch")
+        return self
 
 
 class LearningSync(Message):
@@ -243,6 +266,7 @@ class Consent(Message):
     usage: bool
     crashes: bool
     exposures: bool
+    word_gaps: bool | None = None
     agreement: Agreement | None = None  # left out when None (an older choice)
 
 

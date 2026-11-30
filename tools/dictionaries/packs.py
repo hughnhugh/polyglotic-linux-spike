@@ -85,6 +85,7 @@ from tools.dictionaries.sources import (
     JLPT,
     JMDICT,
     KAIKKI_AR,
+    KAIKKI_AR_DIALECTS,
     KAIKKI_CS,
     KAIKKI_DE,
     KAIKKI_EL,
@@ -149,6 +150,7 @@ class DraftEntry:
     source_pos: str = ""
     sense_classes: tuple[SenseClasses, ...] = ()
     zh_classes: tuple[SenseClasses, ...] = ()
+    sense_dialects: tuple[str, ...] = ()
 
 
 @dataclass
@@ -457,6 +459,258 @@ ARABIC = Spelling(
 )
 """Arabic: forms without their vowel marks, as captions write them
 (`core.lexicon.arabic`); read by romanization ("kitāb")."""
+
+ARABIC_DIALECTS = ("arz", "ajp", "apc", "afb", "acw", "ary", "aeb")
+"""Kaikki Wiktionary Arabic dialect sections merged into `wiktar`
+(polyglotic-hq 1029), in display order after MSA: Egyptian, South & North
+Levantine, Gulf, Hijazi, Moroccan, Tunisian."""
+
+_ARABIC_DIALECT_GROUP = {"ajp": "lev", "apc": "lev"}
+"""South and North Levantine share the "Levantine" card label, so identical
+glosses across the two are kept once."""
+
+
+_PARENS = re.compile(r"\([^)]*\)")
+_GLOSS_PIECES = re.compile(r"[,;]")
+_ALT_OF_GLOSS = re.compile(r"^alternative(?: (?:form|spelling))? of ", re.IGNORECASE)
+_DANGLING_MEANING = re.compile(r"[:;]\s*\S|“[^”]+”")
+
+
+def _arabic_dialect_objects(
+    objects: Iterable[dict[str, object]],
+    msa_headwords: Collection[str] = (),
+) -> list[dict[str, object]]:
+    """Dialect Wiktionary objects with Arabic vowel marks stripped from
+    non-affix headwords and form-of/alt-of targets so vocalized dialect links
+    resolve, and dangling `alt_of` senses that state their meaning kept as
+    entries of their own (e.g. Moroccan ديال, "alternative form of د (“of”)")."""
+
+    def clean_targets(raw: object) -> object:
+        if not isinstance(raw, list):
+            return raw
+        cleaned = []
+        for item in raw:
+            if isinstance(item, dict) and isinstance(item.get("word"), str):
+                target = item["word"]
+                if not target.startswith(("-", "ـ")) and not target.endswith(
+                    ("-", "ـ")
+                ):
+                    plain = arabic.plain(target)
+                    if plain != target:
+                        item = {**item, "word": plain}
+            cleaned.append(item)
+        return cleaned
+
+    prepared: list[dict[str, object]] = []
+    pages: set[str] = set(msa_headwords)
+    for obj in objects:
+        if russian.is_letter(obj):
+            continue
+        word = obj.get("word")
+        if (
+            isinstance(word, str)
+            and not word.startswith(("-", "ـ"))
+            and not word.endswith(("-", "ـ"))
+        ):
+            plain = arabic.plain(word)
+            if plain != word:
+                obj = {**obj, "word": plain}
+            pages.add(plain)
+        elif isinstance(word, str):
+            pages.add(word)
+        senses = obj.get("senses")
+        if isinstance(senses, list):
+            new_senses = []
+            changed = False
+            for sense in senses:
+                if isinstance(sense, dict) and (
+                    sense.get("form_of") or sense.get("alt_of")
+                ):
+                    updated = dict(sense)
+                    if "form_of" in updated:
+                        updated["form_of"] = clean_targets(updated["form_of"])
+                    if "alt_of" in updated:
+                        updated["alt_of"] = clean_targets(updated["alt_of"])
+                    new_senses.append(updated)
+                    changed = True
+                else:
+                    new_senses.append(sense)
+            if changed:
+                obj = {**obj, "senses": new_senses}
+        prepared.append(obj)
+
+    out: list[dict[str, object]] = []
+    for obj in prepared:
+        senses = obj.get("senses")
+        if isinstance(senses, list):
+            rescued = []
+            changed = False
+            for sense in senses:
+                if isinstance(sense, dict) and isinstance(sense.get("alt_of"), list):
+                    targets = [
+                        str(t.get("word") or "")
+                        for t in sense["alt_of"]
+                        if isinstance(t, dict) and t.get("word")
+                    ]
+                    gloss = " ".join(
+                        g for g in (sense.get("glosses") or ()) if isinstance(g, str)
+                    )
+                    if (
+                        targets
+                        and not any(t in pages for t in targets)
+                        and _DANGLING_MEANING.search(gloss)
+                    ):
+                        updated = {k: v for k, v in sense.items() if k != "alt_of"}
+                        tags = updated.get("tags")
+                        if isinstance(tags, list):
+                            updated["tags"] = [t for t in tags if t != "alt-of"]
+                        rescued.append(updated)
+                        changed = True
+                        continue
+                rescued.append(sense)
+            if changed:
+                obj = {**obj, "senses": rescued}
+        out.append(obj)
+    return out
+
+
+def _plain_gloss(meaning: str) -> str:
+    """Meaning without its leading "(pos) " tag, normalized for deduplication."""
+    if meaning.startswith("(") and ") " in meaning:
+        meaning = meaning.split(") ", 1)[1]
+    return " ".join(meaning.split()).casefold()
+
+
+def _gloss_pieces(meaning: str) -> set[str]:
+    """Comma/semicolon-separated pieces of a gloss, stripped of parentheticals."""
+    if meaning.startswith("(") and ") " in meaning:
+        meaning = meaning.split(") ", 1)[1]
+    out = {" ".join(meaning.split()).casefold()}
+    clean = _PARENS.sub("", meaning)
+    for piece in _GLOSS_PIECES.split(clean):
+        norm = " ".join(piece.split()).casefold()
+        if norm:
+            out.add(norm)
+    return out
+
+
+def _covered_by_msa(known: set[str], gloss: str) -> bool:
+    if not known:
+        return False
+    norm = " ".join(gloss.split()).casefold()
+    if norm in known:
+        return True
+    clean = _PARENS.sub("", gloss)
+    pieces = [
+        norm_p
+        for part in _GLOSS_PIECES.split(clean)
+        if (norm_p := " ".join(part.split()).casefold())
+    ]
+    return bool(pieces) and all(p in known for p in pieces)
+
+
+def read_arabic(paths: Mapping[str, Path]) -> Draft:
+    """MSA Arabic (`kaikki-ar`) plus Kaikki's seven Arabic dialect sections
+    (`ARABIC_DIALECTS`), MSA entries first and each dialect sense tagged with
+    its ISO 639-3 dialect code (polyglotic-hq 1029). Dialect senses for the
+    same `(headword, pos)` merge into one entry after MSA to keep the pack
+    compact and the word card scannable."""
+    draft = read_wiktionary("ar", paths, ARABIC)
+    msa_headwords = {e.headword for e in draft.entries}
+    msa_senses: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for entry in draft.entries:
+        for meaning in entry.meanings:
+            msa_senses[(entry.headword, entry.source_pos)] |= _gloss_pieces(meaning)
+    own_words = set(msa_headwords)
+    # (word, pos) -> (reading, common, [(code, gloss), ...])
+    merged: dict[tuple[str, str], tuple[str, bool, list[tuple[str, str]]]] = {}
+    seen_dialect: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    dialect_verb_forms: set[tuple[str, str]] = set()
+    dialect_lemma_first: dict[str, frozenset[str]] = {}
+    for code in ARABIC_DIALECTS:
+        source_name = f"kaikki-{code}"
+        if source_name not in paths:
+            continue
+        objects = _arabic_dialect_objects(
+            kaikki.lines(paths[source_name], code), msa_headwords
+        )
+        words = kaikki.read_language(objects, ARABIC.reading, chain=True)
+        words = rewritten(words, arabic.plain)
+        words = also_written(words, arabic_spellings)
+        group = _ARABIC_DIALECT_GROUP.get(code, code)
+        for e in words.entries:
+            if e.standing >= 3 or no_word(e.word):
+                continue
+            msa_known = msa_senses.get((e.word, e.pos), set())
+            dialect_known = seen_dialect[(e.word, e.pos, group)]
+            has_real = any(not _ALT_OF_GLOSS.match(m) for m in e.meanings)
+            kept = [
+                m
+                for m in e.meanings
+                if not (has_real and _ALT_OF_GLOSS.match(m))
+                and not _covered_by_msa(msa_known, m)
+                and _plain_gloss(m) not in dialect_known
+            ]
+            if not kept:
+                continue
+            slot = merged.get((e.word, e.pos))
+            if slot is None:
+                slot = (e.reading, e.standing < 2, [])
+                merged[(e.word, e.pos)] = slot
+            else:
+                reading, is_common, items = slot
+                slot = (reading or e.reading, is_common or e.standing < 2, items)
+                merged[(e.word, e.pos)] = slot
+            items = slot[2]
+            for m in kept:
+                if len(items) >= kaikki.MAX_MEANINGS:
+                    break
+                dialect_known.add(_plain_gloss(m))
+                items.append((code, m))
+            own_words.add(e.word)
+        for form, lemmas in words.forms.items():
+            if form in msa_headwords:
+                continue
+            draft.inflections.setdefault(form, set()).update(lemmas)
+        for pair, parts in words.came_through.items():
+            if pair[0] in msa_headwords:
+                continue
+            draft.came_through.setdefault(pair, set()).update(parts)
+        dialect_verb_forms.update(words.verb_forms)
+        for pair in words.imperative:
+            if pair[0] not in msa_headwords:
+                draft.imperative.add(pair)
+        for form, first_lemmas in words.lemma_first.items():
+            if form not in dialect_lemma_first:
+                dialect_lemma_first[form] = first_lemmas
+    for (word, pos), (reading, is_common, items) in merged.items():
+        if not items:
+            continue
+        key = f"{word}|{pos}||dialects"
+        draft.entries.append(
+            DraftEntry(
+                key=key,
+                headword=word,
+                reading=reading,
+                meanings=tuple(f"({pos}) {m}" if pos else m for _, m in items),
+                ranked_by=(word,),
+                common=is_common,
+                source_pos=pos,
+                sense_dialects=tuple(c for c, _ in items),
+            )
+        )
+        draft.forms.setdefault(word, []).append(key)
+    for pair in dialect_verb_forms:
+        if pair[0] not in own_words:
+            draft.verb_forms.add(pair)
+    lemma_first = dict(draft.lemma_first)
+    for form, first_lemmas in dialect_lemma_first.items():
+        if form not in own_words and form not in lemma_first:
+            lemma_first[form] = first_lemmas
+    draft.lemma_first = lemma_first
+    return draft
+
+
 TURKISH = Spelling(derived=kaikki.DERIVATIONS)
 """Turkish: a causative, passive or verbal noun that Wiktionary glosses
 is a word of its own (araştırmak, to research; araştırma, research), not
@@ -1643,7 +1897,27 @@ PACKS = {
     "pt": wiktionary_pack("pt", "Portuguese", KAIKKI_PT),
     "it": wiktionary_pack("it", "Italian", KAIKKI_IT),
     "id": wiktionary_pack("id", "Indonesian", KAIKKI_ID),
-    "ar": wiktionary_pack("ar", "Arabic", KAIKKI_AR, ARABIC),
+    "ar": Pack(
+        language="ar",
+        name="wiktar",
+        title="Arabic",
+        sources=(
+            KAIKKI_AR,
+            *KAIKKI_AR_DIALECTS,
+            WORDFREQ,
+            *treebanks.of("ar"),
+        ),
+        read=read_arabic,
+        level_schemes="ar-frequency",
+        about=(
+            "Wiktionary's Arabic words and seven spoken dialect sections "
+            "(Egyptian, South and North Levantine, Gulf, Hijazi, Moroccan and "
+            "Tunisian) with their English meanings, readings and inflections, "
+            "MSA first and dialect senses labelled, with frequency ranks from "
+            "wordfreq"
+        ),
+        meanings=("en",),
+    ),
     "hi": wiktionary_pack("hi", "Hindi", KAIKKI_HI, HINDI),
     "pl": wiktionary_pack("pl", "Polish", KAIKKI_PL),
     "tr": wiktionary_pack("tr", "Turkish", KAIKKI_TR, TURKISH),
@@ -2617,6 +2891,7 @@ def entry_record(entry: DraftEntry, entry_id: str, rank: int | None) -> EntryRec
         levels=entry.levels,
         sense_classes=entry.sense_classes or classes,
         sense_prefixes=prefixes,
+        sense_dialects=entry.sense_dialects,
     )
 
 

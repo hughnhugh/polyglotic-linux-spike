@@ -1,7 +1,7 @@
 """Learning, a page of the main window (polyglotic-hq 262; 248's IA.md,
 sections 3 and 3.6; the user's F19, F29 and F30): what you're learning,
-what each language's dictionary can do, your level, and which words
-captions point out - each said in words, not left to guess.
+what each language's dictionary can do and your level - each said in words,
+not left to guess.
 
 Top to bottom, in the pages' column:
 - **Learn another language** - every caption language, by name, each
@@ -15,16 +15,13 @@ Top to bottom, in the pages' column:
   decision 0095); "Make X your main language" for another full dictionary
   (Words' first section, Home's; from the next start); "Stop learning"
   for the others;
-- **Word introductions** - Off · A few per caption · Every new word
-  (`core.learning.highlights.WordIntroductions`), what each does, a
-  caption drawn with the marks, and where the words go;
 - **Words** - saved words, Anki exports and the site's help on importing;
 - **Your learning data** - Account's "Delete learning data…", the same
   command.
 
 The page only shows and asks: `main` hands over the cards and the choice,
-and turns what's asked (`languages_wanted`, `introductions_chosen`,
-`change_level_wanted`, `words_wanted`) into the settings and today's level
+and turns what's asked (`languages_wanted`, `change_level_wanted`,
+`words_wanted`) into the settings and today's level
 picker. Holds no words or caption text: its sample caption is the app's
 own.
 """
@@ -161,24 +158,25 @@ def what_it_gives(
     says only what the app knows of its pack (`known`; None: nothing):
     one offered is "once it's downloaded"; none to be had, no dictionary
     yet and what works without one; not known, no promise either way - the
-    release may come before any list is published (329's QA, 330)."""
+    release may come before any list is published (329's QA, 330). Word
+    introductions aren't listed: they're the Lab's, which says so (1036,
+    1098)."""
     if code == "zh":
         return _tr(
-            "CC-CEDICT, with pinyin. Lookups, your level, word introductions, "
-            "the words you hear and save, and an Anki deck."
+            "CC-CEDICT, with pinyin. Lookups, your level, the words you hear "
+            "and save, and an Anki deck."
         )
     if code == "en":
         return _tr(
-            "ECDICT, with meanings in Chinese. Lookups, your level, word "
-            "introductions, the words you hear and save, and an Anki deck."
+            "ECDICT, with meanings in Chinese. Lookups, your level, the words "
+            "you hear and save, and an Anki deck."
         )
     name = learned_name(code)
     if tier is Tier.BASIC and pack_here:
         # learned with its pack here, it keeps learning data (decision 0175)
         return _tr(
             "From open data, meanings not checked by a person. Lookups, your "
-            "level, word introductions, the words you hear and save, and an "
-            "Anki deck."
+            "level, the words you hear and save, and an Anki deck."
         )
     if tier is Tier.BASIC and known is PackKnown.NONE_YET and on_card:
         # its tier says "No dictionary yet", its row "isn't ready" with Retry
@@ -233,8 +231,8 @@ def what_it_gives(
             language=name,
         )
     return _tr(
-        "Captions and translation work; there are no lookups or word "
-        "introductions yet. We'll add a dictionary when one passes our check."
+        "Captions and translation work; there are no lookups yet. We'll add a "
+        "dictionary when one passes our check."
     )
 
 
@@ -791,11 +789,9 @@ class LearningPage(Page):
     or `remove` (decision 0122)."""
     languages_wanted = Signal(object)
     """The languages being learned, changed (`LearningLanguages`)."""
-    introductions_chosen = Signal(object)
     choices_chosen = Signal(str, object)
     """A language's learning window or word links were chosen: its code
     and its `LanguageChoices` (polyglotic-hq 323)."""
-    """Word introductions chosen (`WordIntroductions`)."""
     words_wanted = Signal()
     """"Open Words"."""
     first_known_wanted = Signal(str, int)
@@ -820,8 +816,8 @@ class LearningPage(Page):
         "Learn another language" may say of it (330; None: nothing known)."""
         intro = label(
             _tr(
-                "Choose what you're learning and which new words captions highlight. "
-                "Your level estimates the words you know. Captions and translation "
+                "Choose what you're learning and set your level. Your level "
+                "estimates the words you know. Captions and translation "
                 "work in every language without these choices."
             ),
             "PageSubtitle",
@@ -838,10 +834,7 @@ class LearningPage(Page):
         self.cards: list[LanguageCardView] = []
         self.none_yet = Card(
             _tr("Languages you're learning"),
-            _tr(
-                "None yet. Pick one above for lookups, your level and word "
-                "introductions."
-            ),
+            _tr("None yet. Pick one above for lookups and your level."),
         )
         self.none_yet.hide()
         self.cards_layout.addWidget(self.none_yet)
@@ -882,53 +875,6 @@ class LearningPage(Page):
         self.another = another
         # "move this to the top of learning section" (the user, 2026-11-25, 960)
         self.content.insertWidget(self.content.indexOf(intro) + 1, another)
-
-        introductions = Card(
-            _tr("Word introductions"),
-            _tr(
-                "Choose how many likely new words captions highlight. Your level "
-                "provides the estimate; click a word to correct it."
-            ),
-        )
-        self.introductions = Segmented(
-            [
-                (WordIntroductions.OFF, _tr("Off")),
-                (WordIntroductions.A_FEW, _tr("A few")),
-                (WordIntroductions.EVERY, _tr("Every new word")),
-            ],
-            WordIntroductions.A_FEW,
-        )
-        self.introductions.setObjectName("learning.introductions")
-        self.introductions.setAccessibleName(_tr("Word introductions"))
-        self.introductions.changed.connect(self._introductions_chosen)
-        introductions.add(_left(self.introductions))
-        self.introductions_said = label("", "Dim", wrap=True)
-        introductions.add(self.introductions_said)
-        self.sample = IntroductionSample()
-        introductions.add(self.sample)
-        introductions.add(
-            label(
-                _tr(
-                    "Dotted yellow marks a new word; dashed green marks one in your "
-                    "deck. A saved word uses its category's colour. Marks appear only "
-                    "on finished captions in a language you're learning."
-                ),
-                "Faint",
-                wrap=True,
-            )
-        )
-        introductions.add(
-            label(
-                _tr(
-                    "After you hear a word a few times, it appears under Repeated "
-                    "words on the Words page. Add it to your deck there or from "
-                    "its lookup to include it in your next Anki export."
-                ),
-                "Dim",
-                wrap=True,
-            )
-        )
-        self.content.addWidget(introductions)
 
         words = Card(
             _tr("Words"),
@@ -992,7 +938,6 @@ class LearningPage(Page):
         self.content.addWidget(data)
         self.content.addStretch(1)
         self._show_choices()
-        self._show_introductions(WordIntroductions.A_FEW)
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
@@ -1014,7 +959,7 @@ class LearningPage(Page):
         again with the same (any setting changed): nothing is rebuilt."""
         packs = {c.code: c.pack for c in cards if c.pack is not None}
         cards = [replace(c, pack=None) for c in cards]  # a pack's line changes in place
-        shown = (languages, tuple(cards), introductions, running, chinese)
+        shown = (languages, tuple(cards), running, chinese)
         if shown == self._shown:
             for code, line in packs.items():
                 self.show_pack(code, line)
@@ -1068,8 +1013,6 @@ class LearningPage(Page):
                 self.cards.append(view)
         self.none_yet.setVisible(not cards)
         self._show_choices()
-        self.introductions.set_value(introductions)
-        self._show_introductions(introductions, chinese)
 
     def scroll_to_load(self) -> None:
         """The page scrolled to the learning load's card, at its top - Settings
@@ -1185,14 +1128,6 @@ class LearningPage(Page):
         )
         self.add.setEnabled(isinstance(code, str))  # nothing to learn yet
 
-    def _show_introductions(
-        self, choice: WordIntroductions, chinese: bool | None = None
-    ) -> None:
-        self.introductions_said.setText(introductions_line(choice))
-        self.sample.show_choice(
-            choice, self.sample.chinese if chinese is None else chinese
-        )
-
     # -- what it asks --------------------------------------------------------------------
 
     def _add(self) -> None:
@@ -1203,11 +1138,6 @@ class LearningPage(Page):
     def _wanted(self, languages: LearningLanguages) -> None:
         if languages != self.languages:
             self.languages_wanted.emit(languages)
-
-    def _introductions_chosen(self, choice: object) -> None:
-        if isinstance(choice, WordIntroductions):
-            self._show_introductions(choice)
-            self.introductions_chosen.emit(choice)
 
 
 def _ended(level: str) -> str:

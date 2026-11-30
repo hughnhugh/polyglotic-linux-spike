@@ -591,6 +591,11 @@ def _seen(piece: TextPiece, window: QWidget) -> QRectF:
     return seen.intersected(_box(piece.widget, window))
 
 
+PINNED_OVER = ("PinnedCard", "look.preview_band")
+"""What's pinned over a page's text as it scrolls: the card's name (470),
+Look's preview (1110)."""
+
+
 def _overlaps(window: QWidget, pieces: list[TextPiece]) -> list[Finding]:
     found = []
     shown = [(p, _seen(p, window)) for p in pieces if not p.icon]
@@ -599,12 +604,15 @@ def _overlaps(window: QWidget, pieces: list[TextPiece]) -> list[Finding]:
         for b, seen_b in shown[i + 1 :]:
             if a.widget is b.widget:
                 continue
-            # A pinned heading deliberately covers title/description text that
-            # scrolls underneath it. Ignore only that actual stacking case:
-            # children in the same card, and controls raised above the card,
-            # remain genuine overlap findings.
-            if _named_container_occludes(a.widget, b.widget, "PinnedCard") or (
-                _named_container_occludes(b.widget, a.widget, "PinnedCard")
+            # A pinned heading - or Look's pinned preview (polyglotic-hq 1110) -
+            # deliberately covers title/description text that scrolls
+            # underneath it. Ignore only that actual stacking case: children
+            # in the same card, and controls raised above the card, remain
+            # genuine overlap findings.
+            if any(
+                _named_container_occludes(a.widget, b.widget, name)
+                or _named_container_occludes(b.widget, a.widget, name)
+                for name in PINNED_OVER
             ):
                 continue
             both = seen_a.intersected(seen_b)

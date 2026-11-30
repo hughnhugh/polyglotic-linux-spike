@@ -40,10 +40,10 @@ from polyglotic_desktop.main import (
     Sources,
     connection_state,
     listening_settings,
+    new_interface,
     once_running,
     plan_sources,
     plus_is_back,
-    queue_call_notice,
     start_notice,
     wire_continuation_refresh,
 )
@@ -317,6 +317,66 @@ def test_the_sessions_calls_reach_the_interface_on_the_qt_thread(
     assert [c.original for c in desktop.history.captions] == ["你好。"]
     assert desktop.connection is ConnectionState.LISTENING
     desktop.close()
+
+
+@pytest.mark.parametrize(
+    ("history_enabled", "notice_already_shown", "expected_notices"),
+    [
+        (True, False, 1),
+        (False, False, 0),
+        (True, True, 0),
+    ],
+    ids=("first-kept-session", "history-off", "after-restart"),
+)
+def test_kept_session_notice_is_gated_through_the_real_history_wiring(
+    qapp: QApplication,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    history_enabled: bool,
+    notice_already_shown: bool,
+    expected_notices: int,
+) -> None:
+    """The composition root, rather than a UI fake, owns the once-only gate."""
+    for name in ("LOCALAPPDATA", "XDG_DATA_HOME", "HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path))
+    settings_path = tmp_path / "settings.json"
+    initial_store = JsonSettingsStore(settings_path)
+    initial = Settings(initial_store)
+    initial.update(
+        learning="zh",
+        history_enabled=history_enabled,
+        kept_session_notice_shown=notice_already_shown,
+    )
+    initial_store.close()
+
+    # Opening the same file models the restart case as well as normal startup.
+    store = JsonSettingsStore(settings_path)
+    desktop = DesktopApp(store, None, FakeAppList())
+    built = new_interface(desktop, store, None, per_app=True)
+    shown = Mock()
+    monkeypatch.setattr(built.windows, "show_kept_notice", shown)
+    try:
+        built.transcripts.apply(finished("kept-1", clause("First kept caption.")))
+        built.transcripts.apply(finished("kept-2", clause("Second kept caption.")))
+        if built.history is not None:
+            assert built.history.recorder.flush()
+
+        assert shown.call_count == expected_notices
+        assert desktop.settings.value.kept_session_notice_shown is (
+            history_enabled or notice_already_shown
+        )
+        store.flush()
+        reopened_store = JsonSettingsStore(settings_path)
+        try:
+            assert Settings(reopened_store).value.kept_session_notice_shown is (
+                history_enabled or notice_already_shown
+            )
+        finally:
+            reopened_store.close()
+    finally:
+        built.close()
+        desktop.close()
+        store.close()
 
 
 def test_minutes_and_notices_reach_home_on_the_qt_thread(qapp: QApplication) -> None:
@@ -844,79 +904,40 @@ def test_invalidated_display_group_refreshes_only_its_later_audio(
         desktop.deleteLater()
 
 
-def test_call_capture_starts_before_the_notice_and_remembers_each_app(
+def test_a_chat_app_starts_capture_with_no_notice(
     qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    call = PlayingApp(40, "Another Call App", True, SourceCategory.CALL)
-    path = tmp_path / "settings.json"
-    parent = QWidget()
-    opened: list[tuple[str, ...]] = []
+    """RULES #34 (polyglotic-hq 1163): the app knows nothing about calls, so
+    following an app of any category starts its capture and shows nothing."""
 
-    def opened_after_recording(box: QMessageBox) -> None:
-        opened.append(settings.value.call_notices_shown)
-        original_open(box)
+    def no_box(_box: QMessageBox) -> None:
+        pytest.fail("following an app showed a message box")
 
-    def blocking(_box: QMessageBox) -> None:
-        pytest.fail("The call notice blocked capture")
-
-    original_open = QMessageBox.open
-    monkeypatch.setattr(QMessageBox, "open", opened_after_recording)
-    monkeypatch.setattr(QMessageBox, "exec", blocking)
-
-    def follow(settings: Settings, app: PlayingApp) -> Sources:
-        pipeline = FakePipeline()
-        sources = Sources(
-            pipeline,  # type: ignore[arg-type]
-            ChangingAppList(app),
-            True,
-            lambda pid, name: FakeCapture(f"app {pid}"),
-            lambda: FakeCapture("system"),
-            lambda: FakeCapture("mic"),
-            everything_else_capture=lambda pid: FakeCapture(f"all but {pid}"),
-            on_call=lambda name: queue_call_notice(settings, parent, name),
-        )
-        sources.follow(replace(settings.value, whole_system=False, apps=(app.name,)))
-        assert [source.category for source in pipeline.sources] == [app.category]
-        return sources
-
-    store = JsonSettingsStore(path)
+    monkeypatch.setattr(QMessageBox, "open", no_box)
+    monkeypatch.setattr(QMessageBox, "exec", no_box)
+    store = JsonSettingsStore(tmp_path / "settings.json")
     try:
         settings = Settings(store)
-        settings.update(interface_language="en")
-        sources = follow(settings, CHAT)
-        assert not opened
-        qapp.processEvents()
-        assert opened == [(CHAT.name,)]
-        (notice,) = parent.findChildren(QMessageBox)
-        assert notice.isVisible()
-        assert notice.buttons()[0].text() == "Got it"
-
-        chosen = replace(settings.value, whole_system=False, apps=(CHAT.name,))
-        sources.follow(chosen)
-        sources.follow(replace(chosen, apps=()))
-        sources.follow(chosen)
-        qapp.processEvents()
-        assert opened == [(CHAT.name,)]
-        notice.buttons()[0].click()
+        for app in (
+            CHAT,
+            BROWSER,
+            PlayingApp(40, "Another App", True, SourceCategory.CALL),
+        ):
+            pipeline = FakePipeline()
+            sources = Sources(
+                pipeline,  # type: ignore[arg-type]
+                ChangingAppList(app),
+                True,
+                lambda pid, name: FakeCapture(f"app {pid}"),
+                lambda: FakeCapture("system"),
+                lambda: FakeCapture("mic"),
+                everything_else_capture=lambda pid: FakeCapture(f"all but {pid}"),
+            )
+            sources.follow(
+                replace(settings.value, whole_system=False, apps=(app.name,))
+            )
+            qapp.processEvents()
+            assert [source.category for source in pipeline.sources] == [app.category]
     finally:
         store.close()
-        parent.deleteLater()
-        qapp.processEvents()
-
-    parent = QWidget()
-    store = JsonSettingsStore(path)
-    try:
-        settings = Settings(store)
-        assert settings.value.call_notices_shown == (CHAT.name,)
-        assert settings.value.interface_language == "en"
-        follow(settings, BROWSER)
-        follow(settings, CHAT)
-        qapp.processEvents()
-        assert opened == [(CHAT.name,)]
-        follow(settings, call)
-        qapp.processEvents()
-        assert opened == [(CHAT.name,), (CHAT.name, call.name)]
-    finally:
-        store.close()
-        parent.deleteLater()
         qapp.processEvents()

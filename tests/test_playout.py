@@ -154,12 +154,25 @@ def test_a_word_that_comes_after_its_moment_is_shown_at_once_never_in_a_clump() 
     ]
 
 
-def test_a_late_timer_releases_one_word_and_keeps_the_speech_rhythm() -> None:
+def test_a_late_timer_releases_one_word_then_catches_up() -> None:
     playout = Playout(RULES)
     playout.heard(finished("cat dog bird fish", 10.0, 12.0), 12.1)
     assert [said(u) for u in playout.release(15.0)] == ["cat"]
     assert playout.release(15.0) == ()
-    assert playout.due() == pytest.approx(15.5)
+    # past the delay after the caption was finished: the rest one after
+    # another at once, not at the speaker's pace ever further behind (1070)
+    rest = [at for at, _ in played(playout, 20.0)]
+    assert rest == pytest.approx([15.0 + MIN_GAP_SEC * n for n in (1, 2, 3)])
+
+
+def test_a_late_answer_keeps_the_speech_rhythm_while_it_can() -> None:
+    playout = Playout(RULES)
+    playout.heard(finished("cat dog bird fish", 10.0, 12.0), 12.1)
+    assert [said(u) for u in playout.release(12.9)] == ["cat"]
+    shown = [at for at, _ in played(playout, 20.0)]
+    # the speaker's half seconds, drawn in so the last is out by the delay
+    # after the caption was finished
+    assert shown == pytest.approx([13.3, 13.7, 12.1 + D])
 
 
 def test_translation_added_to_an_already_shown_clause_is_delivered_at_once() -> None:
@@ -369,7 +382,67 @@ def test_a_joined_caption_keeps_what_its_captions_showed() -> None:
     assert [(said(u), u.replaces) for u in now] == [("one two", (ONE,))]
     later = [u for _, u in played(playout, 30.0)]
     assert said(later[-1]) == "one two three four"
-    assert all(u.replaces == () for u in later)  # said once
+    # named once more at the finish: a caption history retires replaced
+    # captions only then; the drafts between name none
+    assert [u.replaces for u in later] == [(), (ONE,)]
+
+
+def test_a_join_under_the_earlier_captions_id_retires_the_live_caption() -> None:
+    # the timing finishes a fragment's next stretch as the fragment's own
+    # caption (already shown), replacing that stretch's live caption
+    playout = Playout(RULES)
+    playout.heard(finished("one two", 10.0, 11.0), 11.1)
+    played(playout, 14.0)
+    playout.heard(update("three four five", 11.5, 13.5, caption=TWO), 13.6)
+    shown = played(playout, 16.0)
+    assert shown and all(u.caption_id == TWO for _, u in shown)
+    joined = finished("one two three four five six", 10.0, 14.0, replaces=(TWO,))
+    given = [*playout.heard(joined, 16.0), *(u for _, u in played(playout, 30.0))]
+    assert [u.replaces for u in given if u.replaces] == [(TWO,), (TWO,)]
+    assert given[0].replaces == (TWO,)  # the first draft: the deck's
+    assert given[-1].kind is CaptionKind.FINISHED and given[-1].replaces == (TWO,)
+    # and an update for the replaced caption that comes after is too late
+    assert playout.heard(update("three four five", 11.5, 14.0, caption=TWO), 31.0) == ()
+    assert playout.due() is None
+
+
+def test_an_update_for_a_withdrawn_caption_is_too_late() -> None:
+    playout = Playout(RULES)
+    playout.heard(update("one two three", 10.0, 11.0), 11.1)
+    played(playout, 20.0)
+    gone = CaptionUpdate(
+        ONE, APP, CaptionKind.WITHDRAWN, reason=WithdrawalReason.FILLER_WORDS
+    )
+    assert playout.heard(gone, 20.0) == (gone,)
+    assert playout.heard(finished("one two three", 10.0, 11.5), 20.5) == ()
+    assert playout.due() is None
+
+
+def test_a_caption_finished_late_is_shown_by_the_delay_after() -> None:
+    # Calm releases only established words while a caption is live: the
+    # rest wait for the finish, said long before it came
+    playout = Playout(PlayoutRules(delay=D, established_only=True))
+    words = "one two three four five six seven eight"
+    playout.heard(update(words, 10.0, 14.0), 14.1)
+    assert played(playout, 17.0) == []
+    playout.heard(finished(words, 10.0, 14.0), 17.0)
+    shown = played(playout, 30.0)
+    assert len(shown) == 8
+    assert shown[-1][0] <= 17.0 + D + 1e-9  # at the speaker's pace: 20.5
+
+
+def test_the_next_caption_settles_the_one_before() -> None:
+    # a live caption's words, behind (its answer came late), are all out by
+    # the delay after the next caption is first answered: its words are
+    # all heard by then, though its finish has yet to come
+    playout = Playout(RULES)
+    words = "one two three four five six seven eight"
+    playout.heard(update(words, 10.0, 14.0), 18.0)
+    first = playout.heard(update("nine ten", 14.0, 15.0, caption=TWO), 18.5)
+    shown = [(18.5, u) for u in first] + played(playout, 30.0)
+    times = [at for at, u in shown if u.caption_id == ONE]
+    assert len(times) == 7  # all but the newest, held for its finish
+    assert times[-1] <= 18.5 + D + 1e-9  # at the speaker's pace: 21.5
 
 
 def test_a_withdrawn_caption_is_taken_back_only_if_it_was_shown() -> None:

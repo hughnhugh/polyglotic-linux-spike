@@ -906,7 +906,16 @@ def japanese_caption_mode(
         language = EN
         into = JA
     found = _other_learners_windows(lab, tools, captions, language, into=into)
-    found.set_look(CaptionLook(reading_lines=("ja",), japanese_reading=mode))
+    found.set_look(
+        CaptionLook(
+            # as the app's look makes it (`main.reading_lines_of`): no line
+            # when Japanese is off - Japanese isn't learned here, and the
+            # pack alone reads it since polyglotic-hq 1010
+            reading_lines=() if mode is JapaneseReading.OFF else ("ja",),
+            japanese_reading=mode,
+            reading_size=ReadingSize.MEDIUM,  # Small's 11 px is under the lab's 12 (369)
+        )
+    )
     lab.pump()
     shown = window_of(found)
     shown.canvas.repaint()

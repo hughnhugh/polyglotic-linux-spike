@@ -53,6 +53,8 @@ class PackLine:
     """Its commonest words recorded, downloaded by themselves after it: their
     size, gzipped, where the list has them for this app (decision 0192; 0:
     none)."""
+    recorded_generated: bool = False
+    """The offered or installed recordings' metadata names an AI model."""
     installed_version: str = ""
     installed_size: int = 0
     progress: PackProgress | None = None

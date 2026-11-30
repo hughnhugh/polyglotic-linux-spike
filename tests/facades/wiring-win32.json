@@ -94,6 +94,7 @@
       "quiet_word_wanted(QString,bool)": 1,
       "readings_wanted(bool,PyObject)": 1,
       "said_colours_wanted(bool)": 1,
+      "saved_sentences_wanted()": 1,
       "second_language_wanted(QString,QString)": 1,
       "show_wanted()": 1,
       "sight_changed()": 1,
@@ -889,7 +890,7 @@
     }
   },
   "/caption_window.0": {
-    "children": 61,
+    "children": 62,
     "class": "CaptionWindow",
     "filters": [
       "CaptionWindows"
@@ -926,6 +927,7 @@
       "readings_wanted(bool,PyObject)": 1,
       "report_wanted()": 1,
       "said_colours_wanted(bool)": 1,
+      "saved_sentences_wanted()": 1,
       "second_wanted(QString,QString)": 1,
       "set_up_done(bool)": 1,
       "size_languages_changed()": 1,
@@ -1329,8 +1331,8 @@
     }
   },
   "/caption_window.0/caption_window.back_to_live": {
-    "children": 0,
-    "class": "QPushButton",
+    "children": 3,
+    "class": "LivePill",
     "filters": [],
     "name": "caption_window.back_to_live",
     "receivers": {
@@ -1340,8 +1342,35 @@
       "destroyed(QObject*)": 1
     }
   },
+  "/caption_window.0/caption_window.back_to_live/QHBoxLayout[0]": {
+    "children": 0,
+    "class": "QHBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/caption_window.0/caption_window.back_to_live/live_pill.keycap": {
+    "children": 0,
+    "class": "QLabel",
+    "filters": [],
+    "name": "live_pill.keycap",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/caption_window.0/caption_window.back_to_live/live_pill.words": {
+    "children": 0,
+    "class": "QLabel",
+    "filters": [],
+    "name": "live_pill.words",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
   "/caption_window.0/caption_window.band": {
-    "children": 14,
+    "children": 15,
     "class": "QWidget",
     "filters": [],
     "name": "caption_window.band",
@@ -1478,6 +1507,20 @@
       "StripTips"
     ],
     "name": "caption_window.band.report",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1,
+      "pressed()": 1,
+      "released()": 1
+    }
+  },
+  "/caption_window.0/caption_window.band/caption_window.band.saved_sentences": {
+    "children": 0,
+    "class": "QToolButton",
+    "filters": [
+      "StripTips"
+    ],
+    "name": "caption_window.band.saved_sentences",
     "receivers": {
       "destroyed()": 1,
       "destroyed(QObject*)": 1,
@@ -1845,6 +1888,19 @@
       "destroyed(QObject*)": 1,
       "triggered()": 1,
       "triggered(bool)": 1
+    }
+  },
+  "/caption_window.0/caption_window.saved_sentences": {
+    "children": 0,
+    "class": "QAction",
+    "filters": [],
+    "name": "caption_window.saved_sentences",
+    "receivers": {
+      "changed()": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1,
+      "triggered()": 2,
+      "triggered(bool)": 2
     }
   },
   "/caption_window.0/caption_window.scrollbar": {
@@ -3266,7 +3322,7 @@
     "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]": {
-    "children": 9,
+    "children": 10,
     "class": "QWidget",
     "filters": [],
     "name": "",
@@ -3613,7 +3669,7 @@
     }
   },
   "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]": {
-    "children": 5,
+    "children": 4,
     "class": "Card",
     "filters": [],
     "name": "Card",
@@ -3624,13 +3680,6 @@
     "class": "Text",
     "filters": [],
     "name": "CardTitle",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/Dim": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
     "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/QVBoxLayout[0]": {
@@ -3647,7 +3696,66 @@
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/feedback.problem": {
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/account.cancel_subscription": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "account.cancel_subscription",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/account.withdraw_purchase": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "account.withdraw_purchase",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[7]": {
+    "children": 5,
+    "class": "Card",
+    "filters": [],
+    "name": "Card",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[7]/CardTitle": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "CardTitle",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[7]/Dim": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "Dim",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[7]/QVBoxLayout[0]": {
+    "children": 1,
+    "class": "QVBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[7]/QVBoxLayout[0]/Flow[0]": {
+    "children": 0,
+    "class": "Flow",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[7]/feedback.problem": {
     "children": 0,
     "class": "QPushButton",
     "filters": [],
@@ -3657,7 +3765,7 @@
       "clicked(bool)": 1
     }
   },
-  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/feedback.suggestion": {
+  "/main_window/QWidget[0]/Content/Page[1]/qt_scrollarea_viewport/Page/QWidget[0]/Card[7]/feedback.suggestion": {
     "children": 0,
     "class": "QPushButton",
     "filters": [],
@@ -3694,7 +3802,6 @@
       "destroyed()": 1,
       "destroyed(QObject*)": 1,
       "first_known_wanted(QString,int)": 1,
-      "introductions_chosen(PyObject)": 1,
       "languages_wanted(PyObject)": 1,
       "reset_known_wanted(QString)": 1,
       "shown()": 2,
@@ -3774,7 +3881,7 @@
     "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]": {
-    "children": 11,
+    "children": 10,
     "class": "QWidget",
     "filters": [],
     "name": "",
@@ -5068,7 +5175,7 @@
     }
   },
   "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]": {
-    "children": 8,
+    "children": 5,
     "class": "Card",
     "filters": [],
     "name": "Card",
@@ -5081,32 +5188,11 @@
     "name": "CardTitle",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/Dim[0]": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/Dim": {
     "children": 0,
     "class": "Text",
     "filters": [],
     "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/Dim[1]": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/Dim[2]": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/Faint": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Faint",
     "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/QVBoxLayout[0]": {
@@ -5116,34 +5202,18 @@
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/QVBoxLayout[0]/QHBoxLayout[0]": {
-    "children": 0,
-    "class": "QHBoxLayout",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.introductions": {
-    "children": 4,
-    "class": "Segmented",
-    "filters": [],
-    "name": "learning.introductions",
-    "receivers": {
-      "changed(PyObject)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.introductions/Flow[0]": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/QVBoxLayout[0]/Flow[0]": {
     "children": 0,
     "class": "Flow",
     "filters": [],
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.introductions/QPushButton[0]": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.anki_help": {
     "children": 0,
     "class": "QPushButton",
     "filters": [],
-    "name": "",
+    "name": "learning.anki_help",
     "receivers": {
       "clicked()": 1,
       "clicked(bool)": 1,
@@ -5151,39 +5221,18 @@
       "destroyed(QObject*)": 1
     }
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.introductions/QPushButton[1]": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.open_words": {
     "children": 0,
     "class": "QPushButton",
     "filters": [],
-    "name": "",
+    "name": "learning.open_words",
     "receivers": {
       "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "clicked(bool)": 1
     }
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.introductions/QPushButton[2]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[3]/learning.sample": {
-    "children": 0,
-    "class": "IntroductionSample",
-    "filters": [],
-    "name": "learning.sample",
-    "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]": {
-    "children": 5,
+    "children": 4,
     "class": "Card",
     "filters": [],
     "name": "Card",
@@ -5196,7 +5245,14 @@
     "name": "CardTitle",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]/Dim": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]/Dim[0]": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "Dim",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]/Dim[1]": {
     "children": 0,
     "class": "Text",
     "filters": [],
@@ -5210,34 +5266,12 @@
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]/QVBoxLayout[0]/Flow[0]": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]/QVBoxLayout[0]/QVBoxLayout[0]": {
     "children": 0,
-    "class": "Flow",
+    "class": "QVBoxLayout",
     "filters": [],
     "name": "",
     "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]/learning.anki_help": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "learning.anki_help",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[4]/learning.open_words": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "learning.open_words",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1
-    }
   },
   "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[5]": {
     "children": 4,
@@ -5253,14 +5287,7 @@
     "name": "CardTitle",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[5]/Dim[0]": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[5]/Dim[1]": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[5]/Dim": {
     "children": 0,
     "class": "Text",
     "filters": [],
@@ -5274,49 +5301,14 @@
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[5]/QVBoxLayout[0]/QVBoxLayout[0]": {
-    "children": 0,
-    "class": "QVBoxLayout",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]": {
-    "children": 4,
-    "class": "Card",
-    "filters": [],
-    "name": "Card",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/CardTitle": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "CardTitle",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/Dim": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/QVBoxLayout[0]": {
-    "children": 1,
-    "class": "QVBoxLayout",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/QVBoxLayout[0]/Flow[0]": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[5]/QVBoxLayout[0]/Flow[0]": {
     "children": 0,
     "class": "Flow",
     "filters": [],
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[6]/learning.account.delete_learning": {
+  "/main_window/QWidget[0]/Content/Page[2]/qt_scrollarea_viewport/Page/QWidget[0]/Card[5]/learning.account.delete_learning": {
     "children": 0,
     "class": "QPushButton",
     "filters": [],
@@ -9930,6 +9922,7 @@
       "destroyed()": 2,
       "destroyed(QObject*)": 2,
       "interface_language_chosen(QString)": 1,
+      "introductions_chosen(PyObject)": 1,
       "lab_load_wanted()": 1,
       "learning_wanted()": 1,
       "start_at_sign_in_chosen(bool)": 1,
@@ -14318,13 +14311,40 @@
     }
   },
   "/transcript_window/transcript_window.list/transcript_window.back_to_live": {
-    "children": 0,
-    "class": "QPushButton",
+    "children": 3,
+    "class": "LivePill",
     "filters": [],
     "name": "transcript_window.back_to_live",
     "receivers": {
       "clicked()": 1,
       "clicked(bool)": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/transcript_window/transcript_window.list/transcript_window.back_to_live/QHBoxLayout[0]": {
+    "children": 0,
+    "class": "QHBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/transcript_window/transcript_window.list/transcript_window.back_to_live/live_pill.keycap": {
+    "children": 0,
+    "class": "QLabel",
+    "filters": [],
+    "name": "live_pill.keycap",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/transcript_window/transcript_window.list/transcript_window.back_to_live/live_pill.words": {
+    "children": 0,
+    "class": "QLabel",
+    "filters": [],
+    "name": "live_pill.words",
+    "receivers": {
       "destroyed()": 1,
       "destroyed(QObject*)": 1
     }

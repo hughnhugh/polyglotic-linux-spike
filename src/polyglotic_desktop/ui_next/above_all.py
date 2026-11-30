@@ -26,9 +26,8 @@ needs them (polyglotic-hq 546, 547, 550).
 """
 
 import sys
-from ctypes import wintypes
 
-from PySide6.QtCore import QByteArray, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 ABOVE_ALL = (
@@ -41,7 +40,6 @@ PASSIVE_TOOL_FLAGS = (
     Qt.WindowType.Tool
     | Qt.WindowType.FramelessWindowHint
     | Qt.WindowType.WindowStaysOnTopHint
-    | Qt.WindowType.WindowDoesNotAcceptFocus
     | ABOVE_ALL
 )
 CAPTION_WINDOW_FLAGS = (
@@ -58,20 +56,10 @@ POPOVERS_TAKE_THE_KEYBOARD = sys.platform.startswith("linux")
 
 
 class CaptionTopLevel(QWidget):
-    """A Windows caption window can be activated from the shell; a mouse
-    press on the overlay leaves the app underneath active."""
+    """A caption window shown without activation, but activated by a click."""
 
     def __init__(self) -> None:
         super().__init__(None, CAPTION_WINDOW_FLAGS)
-
-    def nativeEvent(
-        self, event_type: QByteArray | bytes | bytearray | memoryview, message: int
-    ) -> object:
-        if CAPTION_TASKBAR and event_type == b"windows_generic_MSG":
-            wm_mouseactivate, ma_noactivate = 0x0021, 3  # Win32 message and result
-            if wintypes.MSG.from_address(int(message)).message == wm_mouseactivate:
-                return True, ma_noactivate
-        return super().nativeEvent(event_type, message)
 
 
 def set_click_through(widget: QWidget, through: bool, show: bool = True) -> None:

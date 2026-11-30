@@ -21,7 +21,7 @@ from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QFont, QFontMetricsF, QWheelEvent
+from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from tests.ui.fakes import chinese_tools
@@ -30,12 +30,16 @@ from tests.ui_next.test_caption_window import areas, place, window_of
 from tests.ui_next.test_reading_lines import made_up as made_up_readings
 
 from polyglotic_desktop.core.listening.captions import Language
-from polyglotic_desktop.core.listening.display import RowKind, WordLinks
+from polyglotic_desktop.core.listening.display import CaptionRow, RowKind, WordLinks
 from polyglotic_desktop.core.listening.preset_reading import preset_sizes
 from polyglotic_desktop.core.shared.tunables import declarations
 from polyglotic_desktop.ui.recorded_captions import APP, MIC, clause, finished
 from polyglotic_desktop.ui_next import caption_faces, fonts
-from polyglotic_desktop.ui_next.caption_layout import CaptionLayout, CaptionStyle
+from polyglotic_desktop.ui_next.caption_layout import (
+    CaptionLayout,
+    CaptionStyle,
+    language_text_size,
+)
 from polyglotic_desktop.ui_next.caption_surface import PAD
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow, caption_style
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
@@ -737,6 +741,70 @@ def test_video_uses_the_configured_pixels_for_mandarin_and_english(
     finally:
         window.close()
         window.deleteLater()
+
+
+@pytest.mark.parametrize(
+    "language", ["zh", "zh-Hans", "zh-Hant", "yue", "wuu", "hak", "nan"]
+)
+@pytest.mark.parametrize(
+    ("family", "scale"),
+    [(None, 1.05), ("Ma Shan Zheng Captions", 1.13)],
+)
+def test_every_chinese_variety_draws_at_mandarins_size_and_chinese_scale(
+    monkeypatch: pytest.MonkeyPatch,
+    qapp: QApplication,
+    language: str,
+    family: str | None,
+    scale: float,
+) -> None:
+    if family is not None:
+        monkeypatch.setattr(QFontDatabase, "hasFamily", lambda _family: True)
+    row = CaptionRow("你好", RowKind.ORIGINAL, Language(language), 0, True)
+    style = CaptionStyle(
+        faces=((language, family),) if family is not None else (),
+        language_sizes=((Language("zh"), 1.4),),
+    )
+
+    assert CaptionLayout(style)._font(row, 1.0, False).pixelSize() == round(
+        style.text_px * 1.4 * scale
+    )
+
+
+def test_a_cantonese_row_is_laid_out_at_mandarins_chosen_size(
+    qapp: QApplication,
+) -> None:
+    row = CaptionRow("你好", RowKind.ORIGINAL, Language("yue"), 0, True)
+    inherited = CaptionLayout(CaptionStyle(language_sizes=((Language("zh"), 1.4),)))
+    at_its_base = CaptionLayout(CaptionStyle())
+    assert (
+        inherited._font(row, 1.0, False).pixelSize()
+        == at_its_base._font(row, 1.4, False).pixelSize()
+    )
+
+
+def test_cantonese_own_size_wins_over_mandarins() -> None:
+    sizes = {Language("zh"): 1.4, Language("yue"): 1.1}
+    assert language_text_size(sizes, "yue") == 1.1
+
+
+def test_a_family_uses_the_member_sized_most_recently() -> None:
+    sizes = {Language("yue"): 1.1, Language("zh-Hant"): 1.3}
+    assert language_text_size(sizes, "nan") == 1.3
+
+
+def test_japanese_and_korean_do_not_take_chinese_size() -> None:
+    sizes = {Language("zh-Hans"): 1.4}
+    assert language_text_size(sizes, "ja") == 1.0
+    assert language_text_size(sizes, "ko") == 1.0
+
+
+def test_0_1_13_language_sizes_keep_their_values_and_gain_family_fallback() -> None:
+    stored = WindowChoices.from_stored(
+        {"language_sizes": {"zh": 1.4, "ja": 1.2}}, WindowChoices()
+    )
+    assert stored.language_sizes == {Language("zh"): 1.4, Language("ja"): 1.2}
+    assert language_text_size(stored.language_sizes, "yue") == 1.4
+    assert language_text_size(stored.language_sizes, "ko") == 1.0
 
 
 def test_language_sizes_follow_a_detected_conversation_and_persist(

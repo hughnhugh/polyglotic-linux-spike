@@ -31,7 +31,12 @@ def on_window(window: CaptionWindow, widget: QWidget) -> QRect:
 
 
 def strip_items(window: CaptionWindow) -> list[QWidget]:
-    items: list[QWidget] = [window.tag, window.chip, window.preset_chip]
+    items: list[QWidget] = [
+        window.tag,
+        window.record_button,
+        window.chip,
+        window.preset_chip,
+    ]
     items += [window.timing_chip, window.mic_button]  # 593's / 651's
     items += list(window.buttons.values())
     return [item for item in items if not item.isHidden()]

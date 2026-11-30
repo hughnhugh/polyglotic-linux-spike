@@ -52,7 +52,7 @@ def test_the_yes_comes_back_with_the_choices(
 ) -> None:
     first = agree_at_start(None, monkeypatch, agree())
     assert first is not None
-    assert first.choices == (True, False, False)
+    assert first.choices == (True, False, False, False)
     assert first.agreement is not None
     assert first.agreement.version == papers.TESTER_AGREEMENT_VERSION
 
@@ -62,7 +62,7 @@ def test_an_install_from_before_is_asked_once_with_its_choices_kept(
 ) -> None:
     before = ConsentChoice("a", AT, False, True, False)  # no agreement yet
     first = agree_at_start(before, monkeypatch, agree())
-    assert first is not None and first.choices == (True, True, False)
+    assert first is not None and first.choices == (True, True, False, False)
 
 
 def test_not_asked_again_once_these_words_are_agreed(

@@ -92,7 +92,9 @@ def test_it_is_at_the_top_of_settings_look_only(qapp: QApplication) -> None:
     preset_row = settings.presets.parentWidget()
     assert preset_row is not None
     column = settings.column
-    assert column.indexOf(settings.preview) < column.indexOf(preset_row)
+    slot = settings.preview_slot  # its room in the card (polyglotic-hq 1110)
+    assert slot is not None and slot.preview is settings.preview
+    assert 0 <= column.indexOf(slot) < column.indexOf(preset_row)
 
 
 def test_a_preview_that_goes_is_no_longer_told(qapp: QApplication) -> None:

@@ -94,6 +94,7 @@ from polyglotic_desktop.core.listening.timing import (
     default_caption_mode,
 )
 from polyglotic_desktop.core.listening.type_theirs import TypeWhat
+from polyglotic_desktop.ports.clips import ClipMode
 from polyglotic_desktop.ports.settings import SettingsStore
 from polyglotic_desktop.ui.languages import NOT_OFFERED
 from polyglotic_desktop.ui.theme import (
@@ -207,6 +208,8 @@ FOLLOW_DEFAULT = (
     "interface_text_size",
     "reading_colour",
     "opacity",
+    "common_words_only",
+    "marks_off",
 )
 """The settings that follow the app's default until changed on this PC
 (`AppSettings.changed`) - turned on for a new learner by polyglotic-hq 478
@@ -232,6 +235,15 @@ only where the record began before it was changed."""
 
 @dataclass(frozen=True)
 class AppSettings:
+    # Hidden release gate for the local session archive; no UI until legal review.
+    history_enabled: bool = False
+    # One-time acknowledgement shown with the first locally kept session.
+    kept_session_notice_shown: bool = False
+    history_keep_for: int = -1
+    history_never_keep_from: tuple[str, ...] = ()
+    history_game_notice_seen: bool = False
+    audio_clip_mode: str = ClipMode.SENTENCE.value
+    audio_clip_notice_seen: bool = False
     # the language being learned, whose learning data runs: "zh" or "en"
     # (core.learning.languages' FULL); None until chosen on Learning - the
     # first run asks none (polyglotic-hq 293) - and a change applies from
@@ -312,7 +324,7 @@ class AppSettings:
     # the reading line's colour: its line's, its word link's or one picked
     # (`reading_custom_color`); and linked words in their link's colour (395)
     reading_system: str = ReadingSystem.PINYIN.value  # or zhuyin (395)
-    japanese_reading: str = JapaneseReading.KANA.value
+    japanese_reading: str = JapaneseReading.BOTH.value
     # grey, its word link's where one joins it (532; the link's, else its
     # line's, since 446); follows the default until changed (`FOLLOW_DEFAULT`)
     reading_colour: str = ReadingColour.GREY.value
@@ -337,6 +349,12 @@ class AppSettings:
     caption_vibrance: int = 0
     caption_weight: int = 500  # the captions' font weight: Medium, as always
     caption_edge: str = "none"  # around the letters: "none", "shadow", "outline"
+    caption_frosted: bool = True
+    """Frosted: the caption windows' panel and menus over the system's blur
+    (polyglotic-hq 1105). On for new settings, a file from before it and
+    Look's reset; a stored off stays off; where the system can't blur, on
+    is today's plain tint exactly. The founder, 2026-11-29 ~18:08: "Yes the
+    frosted glass should be the default mode, can be toggled in look"."""
     colour_links_by_word_class: bool = False
     """Use the spoken word's class for both ends of each link. Off for new and
     existing settings until the two language taggers agree reliably (799)."""
@@ -389,12 +407,14 @@ class AppSettings:
     # once shown - core.listening.settling's `SETTLE_RANGE`, polyglotic-hq
     # 309, decision 0099)
     text_settles_after: float = SETTLE_AFTER_SEC
-    # word introductions (Learning; core.learning.highlights.WordIntroductions):
+    # word introductions (the Lab; core.learning.highlights.WordIntroductions):
     # Off, A few per caption (the cap, "common words only") or Every new word.
     # Kept as two keys, so a version that knows only `common_words_only`
     # still has the cap chosen; turned off, the cap is kept for coming back
     common_words_only: bool = True
-    marks_off: bool = False
+    # Off by default. Both keys follow the default only until explicitly changed,
+    # preserving a learner's 0.1.13 choice (`FOLLOW_DEFAULT`).
+    marks_off: bool = True
     # what the learner chose for each language they learn, by its code
     # (core.learning.levels.LanguageChoices, read leniently): the learning
     # window's size. Only languages with a choice; {} none (polyglotic-hq 323)
@@ -704,7 +724,7 @@ class AppSettings:
 
     @property
     def word_introductions(self) -> WordIntroductions:
-        """How many new words captions point out (Learning's choice)."""
+        """How many new words captions point out (the Lab's choice)."""
         return WordIntroductions.of(self.marks_off, self.common_words_only)
 
     @property
@@ -849,6 +869,13 @@ class AppSettings:
                 and not (f.name == "reading_lines" and not found[f.name])
             )
             found["changed"] = changed
+        # Before 0.1.13 added the Off choice, `common_words_only` alone was
+        # the learner's introduction choice. Preserve it rather than applying
+        # the new Off default to that older explicit setting.
+        if "common_words_only" in changed and "marks_off" not in as_filed:
+            found["marks_off"] = False
+            changed = (*changed, "marks_off")
+            found["changed"] = changed
         # Before these timing values followed defaults, every file contained
         # 3 seconds. A different valid value was a learner choice and stays;
         # an untouched 3 follows today's quicker defaults.
@@ -895,7 +922,7 @@ class AppSettings:
         # Files from before the four-way choice stored the Furigana switch
         # in reading_lines. Only its change marker distinguishes an explicit
         # off from the empty placeholder every old file contained. Unchosen
-        # old values follow the new Kana default; chosen values preserve the
+        # old values follow today's Both default; chosen values preserve the
         # old on/off state. In new files japanese_reading is authoritative.
         if "japanese_reading" not in as_filed and "reading_lines" in as_filed:
             old_lines = as_filed["reading_lines"]
@@ -905,8 +932,12 @@ class AppSettings:
                 value,
                 japanese_reading=(
                     JapaneseReading.KANA.value
-                    if old_on or not explicitly_chosen
-                    else JapaneseReading.OFF.value
+                    if old_on
+                    else (
+                        JapaneseReading.BOTH.value
+                        if not explicitly_chosen
+                        else JapaneseReading.OFF.value
+                    )
                 ),
             )
         return value
@@ -1034,7 +1065,7 @@ def reset_point_changes(
 
 
 def introductions_changes(choice: WordIntroductions) -> dict[str, object]:
-    """The settings Learning's word introductions change to `choice`."""
+    """The Lab's word introductions change to `choice`."""
     return {"marks_off": choice.off, "common_words_only": choice.common_only}
 
 
@@ -1063,6 +1094,7 @@ _TUPLES = (  # stored as lists
     "changed",
     "own_presets",
     "main_window_size",
+    "history_never_keep_from",
 )
 
 
@@ -1492,6 +1524,14 @@ def _geometry(value: object) -> bool:
 
 
 _CHECKS: dict[str, Callable[[object], bool]] = {
+    "history_keep_for": lambda v: (
+        isinstance(v, int) and not isinstance(v, bool) and v in {-1, 0, 7, 30}
+    ),
+    "history_never_keep_from": lambda v: (
+        isinstance(v, list | tuple) and all(isinstance(name, str) for name in v)
+    ),
+    "audio_clip_mode": lambda v: isinstance(v, str) and v in tuple(ClipMode),
+    "audio_clip_notice_seen": lambda v: isinstance(v, bool),
     "learning": lambda v: v is None or v in FULL,
     "also_learning": lambda v: _codes(v),
     "not_now_learning": lambda v: _codes(v),
@@ -1724,7 +1764,7 @@ class Settings(QObject):
         if (
             "changed" in changes
             and "japanese_reading" in changes
-            and new.japanese_reading == "kana"
+            and new.japanese_reading == "both"
             and "japanese_reading" not in new.changed
         ):
             following = (*following, "japanese_reading")

@@ -50,6 +50,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "a greeting"
               }
             ],
@@ -117,6 +118,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "a drink"
               }
             ],
@@ -190,6 +192,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "hello"
               }
             ],
@@ -257,6 +260,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "tea"
               }
             ],
@@ -330,6 +334,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "hello"
               }
             ],
@@ -397,6 +402,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "tea"
               }
             ],
@@ -470,6 +476,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "you"
               }
             ],
@@ -537,6 +544,7 @@
             "definitions": [
               {
                 "classes": null,
+                "dialect": "",
                 "gloss": "tea"
               }
             ],

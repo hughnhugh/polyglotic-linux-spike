@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QApplication
-from tools.scene_replay import deciding, drive, frames, plants, rulebook, streams
+from tools.scene_replay import deciding, drive, frames, inks, plants, rulebook, streams
 from tools.scene_replay.clock import START, Hands
 
 RUNS = [
@@ -109,6 +110,48 @@ def test_ink_is_kept_and_round_trips(qapp: QApplication) -> None:
     kept = frames.to_json(busiest)
     assert frames.from_json(kept) == busiest
     assert "chat" not in kept
+
+
+def test_bar_reader_masks_hinted_glyph_edges_and_reads_a_close_underline() -> None:
+    q = frames.q
+    original = frames.Row(
+        surface="list",
+        key=1,
+        kind="original",
+        clause=0,
+        visual=0,
+        nth=0,
+        lines=1,
+        top=q(4),
+        left=q(5),
+        width=q(24),
+        height=q(8),
+        opacity=frames.UNIT,
+        scale=frames.UNIT,
+        ink=(q(20), q(5), q(24), q(12)),
+        chars=(frames.Char(0, 1, q(20), q(5)),),
+    )
+    translation = replace(
+        original,
+        kind="translation",
+        top=q(18),
+        ink=(q(6), q(20), q(11), q(28)),
+        chars=(frames.Char(0, 1, q(6), q(20)),),
+    )
+    frame = frames.Frame(0, (), (original, translation))
+    shapes = (
+        inks.Shape(((20, 5, 24, 12),), ((5, 29, 12),), 21),
+        inks.Shape(((6, 20, 11, 28),), (), 21),
+    )
+    image = QImage(32, 32, QImage.Format.Format_ARGB32)
+    image.fill(QColor("#11151d"))
+    colour = QColor("#a3abb9")
+    painter = QPainter(image)
+    painter.fillRect(5, 19, 5, 1, colour)  # above and left of the glyph box
+    painter.fillRect(20, 12, 3, 1, colour)  # directly below the original glyph
+    painter.end()
+
+    assert inks.read(image, frame, shapes).rows[0].bars == ((q(20), q(23), 0xA3ABB9),)
 
 
 def test_every_stream_plays_and_the_two_formats_meet() -> None:

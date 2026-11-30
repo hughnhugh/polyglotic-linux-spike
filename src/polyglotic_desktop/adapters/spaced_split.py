@@ -36,6 +36,7 @@ keeps an app without these from a pack that needs them.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable, Sequence
 
 from polyglotic_desktop.core.lexicon import arabic, korean_forms, turkish
@@ -368,10 +369,71 @@ def greek_bases(word: str) -> tuple[str, ...]:
     )
 
 
+_ES_ENCLITICS = ("nos", "los", "las", "les", "me", "te", "se", "lo", "la", "le", "os")
+"""Spanish object pronouns that may be written after an imperative,
+infinitive or gerund. Longest first keeps ``nos`` from being read as ``os``."""
+
+_ES_IMPERATIVE_ENDINGS = (
+    "ad",
+    "ed",
+    "id",
+    "a",
+    "e",
+    "an",
+    "en",
+    "amos",
+    "emos",
+)
+"""Endings of regular affirmative imperatives that can carry enclitics.
+
+Irregular imperatives ending in another consonant are left to a pack's own
+forms. In particular, this guard must not mistake indicative ``-mos`` plus
+the apparent clitic ``os`` for an imperative.
+"""
+
+
+def _spanish_enclitic_host(stem: str) -> bool:
+    """Whether an unaccented form is allowed to carry Spanish enclitics."""
+    return stem.endswith(("ar", "er", "ir", "ando", "iendo", "yendo")) or stem.endswith(
+        _ES_IMPERATIVE_ENDINGS
+    )
+
+
+def spanish_bases(word: str) -> tuple[str, ...]:
+    """A Spanish verb with one or two written-on object pronouns removed.
+
+    Attaching them can add a written accent (``da`` -> ``dámelo``); the
+    unaccented verb form is handed to the pack, whose inflection table maps
+    imperatives and gerunds to their infinitive. At most two pronouns are
+    removed because Spanish double enclitics contain an indirect and a direct
+    object, and cutting further would turn ordinary words into guesses.
+    """
+    lower = word.lower()
+    stem = lower
+    removed = 0
+    for _ in range(2):
+        clitic = next(
+            (c for c in _ES_ENCLITICS if stem.endswith(c) and len(stem) > len(c) + 1),
+            None,
+        )
+        if clitic is None:
+            break
+        stem = stem[: -len(clitic)]
+        removed += 1
+    if not removed:
+        return ()
+    unaccented = "".join(
+        c for c in unicodedata.normalize("NFD", stem) if not unicodedata.combining(c)
+    )
+    candidate = unicodedata.normalize("NFC", unaccented)
+    return (candidate,) if _spanish_enclitic_host(candidate) else ()
+
+
 CLITICS: dict[str, Callable[[str], tuple[str, ...]]] = {
     "ar": arabic_bases,
     "cs": czech_bases,
     "el": greek_bases,
+    "es": spanish_bases,
     "fa": persian_bases,
     "hi": hindi_bases,
     "id": indonesian_bases,

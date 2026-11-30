@@ -13,7 +13,7 @@ from datetime import datetime
 import pytest
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QGuiApplication, QMouseEvent
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QApplication, QMenu, QPushButton
 from tests.ui_next.made_up import EN, ZH, finished_updates, live_update
 
 from polyglotic_desktop.core.listening.captions import (
@@ -146,9 +146,12 @@ def test_the_learners_own_speech_is_copied_as_you(qapp: QApplication) -> None:
         window.deleteLater()
 
 
-def test_a_right_click_on_a_caption_copies_that_one(
+def test_a_right_click_on_a_caption_offers_its_two_copies(
     window: CaptionWindow, qapp: QApplication
 ) -> None:
+    """A right-click on a caption (333; polyglotic-hq 1010): its menu, at
+    once - the press doesn't wait in it - with Copy (its words, no heading)
+    and Copy with time and language, that one as the transcript writes it."""
     window.canvas.repaint()
     qapp.processEvents()
     line, _, rect = window.canvas.placed[0]  # not the newest
@@ -160,8 +163,15 @@ def test_a_right_click_on_a_caption_copies_that_one(
         Qt.KeyboardModifier.NoModifier,
     )  # fmt: skip
     window.mousePressEvent(press)
+    (menu,) = [shown for shown in window.findChildren(QMenu) if shown.isVisible()]
+    assert [action.text() for action in menu.actions()] == [
+        "Copy",
+        "Copy with time and language",
+    ]
+    menu.actions()[1].trigger()
     assert copied() == paragraph(window, line) + "\n"
     assert window.notice.text() == "Copied 1 caption"
+    menu.close()
 
 
 def test_a_locked_window_copies_nothing(

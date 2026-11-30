@@ -1,5 +1,6 @@
 AppHotkeys	polyglotic_desktop.main	AppHotkeys
 AppsOneByOne	polyglotic_desktop.main	AppsOneByOne
+BUILT_IN_FIRST_RETRIES_MIN	polyglotic_desktop.core.lexicon.pack_download	BUILT_IN_FIRST_RETRIES_MIN
 BUILT_IN_RIDERS	polyglotic_desktop.main	BUILT_IN_RIDERS
 BackgroundLearningStore	polyglotic_desktop.adapters.background_learning	BackgroundLearningStore
 BackgroundUpdates	polyglotic_desktop.main	BackgroundUpdates
@@ -54,6 +55,8 @@ TRACE_DETAIL	polyglotic_desktop.main	TRACE_DETAIL
 UPDATES	polyglotic_desktop.main	UPDATES
 UpdateShown	polyglotic_desktop.main	UpdateShown
 __file__	polyglotic_desktop.main	__file__
+_start_run_evidence	polyglotic_desktop.main	_start_run_evidence
+_wire_pack_lookup	polyglotic_desktop.main	_wire_pack_lookup
 adding_app	polyglotic_desktop.main	adding_app
 app_capture_line	polyglotic_desktop.main	app_capture_line
 apply_interface_language_choice	polyglotic_desktop.main	apply_interface_language_choice
@@ -87,6 +90,7 @@ everything_else_change	polyglotic_desktop.main	everything_else_change
 feedback_versions	polyglotic_desktop.main	feedback_versions
 fell_back_text	polyglotic_desktop.main	fell_back_text
 first_run	polyglotic_desktop.main	first_run
+first_run_from_os_region	polyglotic_desktop.main	first_run_from_os_region
 follow_choice	polyglotic_desktop.main	follow_choice
 follow_presets	polyglotic_desktop.main	follow_presets
 follow_settings	polyglotic_desktop.main	follow_settings
@@ -136,7 +140,6 @@ plus_is_back	polyglotic_desktop.main	plus_is_back
 preset_menu	polyglotic_desktop.main	preset_menu
 problem_report_parts	polyglotic_desktop.main	problem_report_parts
 programs_library_path	polyglotic_desktop.main	programs_library_path
-queue_call_notice	polyglotic_desktop.main	queue_call_notice
 readings_by_default	polyglotic_desktop.main	readings_by_default
 refuse_unknown_arguments	polyglotic_desktop.main	refuse_unknown_arguments
 renaming	polyglotic_desktop.main	renaming
@@ -151,7 +154,9 @@ session_reached	polyglotic_desktop.main	session_reached
 share_finished_days	polyglotic_desktop.main	share_finished_days
 shortcut_command	polyglotic_desktop.main	shortcut_command
 shortcut_text	polyglotic_desktop.main	shortcut_text
+show_history_session_end	polyglotic_desktop.main	show_history_session_end
 show_keys_in_help	polyglotic_desktop.main	show_keys_in_help
+show_start_failure	polyglotic_desktop.main	show_start_failure
 show_usage_meter	polyglotic_desktop.main	show_usage_meter
 show_whats_new	polyglotic_desktop.main	show_whats_new
 sign_in_problem	polyglotic_desktop.main	sign_in_problem
@@ -175,6 +180,7 @@ try_the_installers_packs	polyglotic_desktop.main	try_the_installers_packs
 type_in_app	polyglotic_desktop.main	type_in_app
 typed_target	polyglotic_desktop.main	typed_target
 unreachable_shown	polyglotic_desktop.main	unreachable_shown
+usage_statistics_country	polyglotic_desktop.main	usage_statistics_country
 use_file_dialogs	polyglotic_desktop.main	use_file_dialogs
 use_input_methods	polyglotic_desktop.main	use_input_methods
 use_qt_platform	polyglotic_desktop.main	use_qt_platform
@@ -184,5 +190,6 @@ window_notice	polyglotic_desktop.main	window_notice
 window_theme	polyglotic_desktop.main	window_theme
 wire_caption_windows	polyglotic_desktop.main	wire_caption_windows
 wire_continuation_refresh	polyglotic_desktop.main	wire_continuation_refresh
+wire_history	polyglotic_desktop.main	wire_history
 wire_maintenance	polyglotic_desktop.main	wire_maintenance
 wire_transcripts	polyglotic_desktop.main	wire_transcripts

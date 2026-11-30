@@ -170,11 +170,15 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
             "translation_in_link_colours",
             "quiet_view",
             "marks_in",
+            "caption_frosted",
         ),
         ("look.reset",),
         "settings:look",
         "more:look",
         shortcut=True,
+    ),
+    SettingEntry(
+        "L15", ("caption_frosted",), ("look.frosted",), "settings:look", "more:look"
     ),
     SettingEntry(
         "W1",

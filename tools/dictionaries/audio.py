@@ -485,6 +485,7 @@ def info(dictionary: str, language: str, spoken: Spoken) -> dict[str, str]:
         "voice": spoken.said_by,
         "licence": spoken.licence_text,
         "made": "ahead of time, on Polyglotic's own PC; nobody has checked each word",
+        "generated": "true",
     }
     if spoken.stop:
         said["said_as"] = f"each word followed by {spoken.stop}"

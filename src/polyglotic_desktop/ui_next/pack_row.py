@@ -189,6 +189,8 @@ def shown(code: str, line: PackLine) -> tuple[str, tuple[str, ...], float | None
             said += " " + _tr("Its commonest words are recorded ({size}).").format(
                 size=size_text(line.recorded_size)
             )
+            if line.recorded_generated:
+                said += " " + _tr("AI voice")
         if line.update_size:
             said += " " + _tr(
                 "A newer version ({size}) waits for a connection that isn't metered."
@@ -202,6 +204,8 @@ def shown(code: str, line: PackLine) -> tuple[str, tuple[str, ...], float | None
             ).format(
                 size=size_text(line.size), recorded=size_text(line.recorded_offered)
             )
+            if line.recorded_generated:
+                said += " " + _tr("AI voice")
         else:
             said = _tr("Its dictionary: {size} to download.").format(
                 size=size_text(line.size)

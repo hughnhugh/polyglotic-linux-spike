@@ -354,6 +354,7 @@ class Billing:
     """Confirm a previewed change: a checkout link to pay a pass upgrade
     on, pending when confirmation is uncertain, or None on subscription success."""
     resume: Callable[[Callable[[str | None], None]], None] | None = None
+    connection_check: Callable[[Callable[[bool], None]], None] | None = None
 
 
 class UpgradePage(Page):
@@ -418,6 +419,14 @@ class UpgradePage(Page):
         )
         self.content.addLayout(right_row(self.terms, self.auto_renewal))
 
+        self.connection_check = QPushButton(_tr("Check connection"))
+        self.connection_check.setObjectName("upgrade.connection_check")
+        self.connection_result = label("", "Dim", wrap=True)
+        self.connection_result.hide()  # shown with words only: empty, it'd keep a gap
+        self.connection_check.clicked.connect(self._check_connection)
+        self.content.addLayout(right_row(self.connection_check))
+        self.content.addWidget(self.connection_result)
+
         self.have_code = QPushButton(_tr("Use a code"))
         self.have_code.setObjectName("upgrade.have_code")
         self.have_code.setProperty("kind", "ghost")
@@ -481,6 +490,25 @@ class UpgradePage(Page):
         self.content.addStretch(1)
         self.set_account(None)
         self._choose(None)
+
+    def _check_connection(self) -> None:
+        """Check the caption service before the learner opens checkout."""
+        check = self._billing.connection_check
+        if check is None:
+            return
+        self.connection_check.setEnabled(False)
+        self.connection_result.setText(_tr("Checking the caption connection…"))
+        self.connection_result.show()
+
+        def received(reached: bool) -> None:
+            self.connection_check.setEnabled(True)
+            self.connection_result.setText(
+                _tr("Captions can reach our server from here.")
+                if reached
+                else _tr("Captions can’t reach our server from here.")
+            )
+
+        check(received)
 
     @property
     def paying(self) -> bool:
