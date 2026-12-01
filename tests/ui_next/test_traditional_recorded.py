@@ -123,6 +123,13 @@ def test_a_traditional_form_plays_the_recording_of_its_simplified_one(
     assert said(card, "電腦", "电脑") == f"电脑 {OURS.id}"
 
 
+def test_a_traditional_surface_uses_only_the_simplified_recording(
+    card: LookupCard,
+) -> None:
+    """The mapped script form wins even though the clicked form differs."""
+    assert said(card, "乾淨", "干净") == f"干净 {OURS.id}"
+
+
 def test_a_traditional_form_for_two_words_plays_the_one_the_card_shows(
     card: LookupCard,
 ) -> None:
@@ -185,10 +192,42 @@ def words_card(
     script = MandarinScript(lambda: dictionary)
     made = LookupCard(learner_of(dictionary))
     yield made, script, dictionary
+    close_words_card(made, script)
+
+
+def close_words_card(made: LookupCard, script: MandarinScript) -> None:
+    """Drain the converter and put the app-owned card back in its closed state."""
+    # `told()` can observe the dictionary update just before the background
+    # thread leaves `_tell`.  Entering it once here takes the same lock and
+    # drains that last piece of work before Qt destroys the card.
+    script.follow()
     made.close_card()
-    made.close()
-    made.deleteLater()
+
+
+def test_words_card_drains_the_converter_without_deleting_the_app_owned_card(
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CaptionWindows owns one card for its lifetime; the fixture does likewise."""
+    made = LookupCard(learner())
+    script = MandarinScript(lambda: None)
+    drained = False
+
+    def drain() -> None:
+        nonlocal drained
+        drained = True
+
+    close = made.close_card
+
+    def checked_close() -> None:
+        assert drained
+        close()
+
+    monkeypatch.setattr(script, "follow", drain)
+    monkeypatch.setattr(made, "close_card", checked_close)
+    close_words_card(made, script)
     qapp.processEvents()
+    assert made.objectName() == "lookup_card"
 
 
 def told(dictionary: ChineseDictionary, wanted: bool) -> None:

@@ -2,6 +2,7 @@
 `RELEASE-NOTES.md` parses, and a version's notes are what the GitHub
 Release carries - or the release stops."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,29 @@ the release.
 
 - The first alpha.
 """
+
+SETTINGS_SECTION_PATTERN = re.compile(r"Settings\s*(?:-|>)\s*(Word links|[A-Z][a-z]+)")
+SETTINGS_SECTION_KEYS = {"word links": "links"}
+
+
+def _assert_known_settings_sections(text: str) -> None:
+    from polyglotic_desktop.ui_next.settings_page import SECTIONS
+
+    named = SETTINGS_SECTION_PATTERN.findall(text)
+    unknown = [
+        name
+        for name in named
+        if SETTINGS_SECTION_KEYS.get(name.lower(), name.lower()) not in SECTIONS
+    ]
+    assert unknown == []
+
+
+def _assert_settings_section_pattern(
+    pattern: re.Pattern[str] = SETTINGS_SECTION_PATTERN,
+) -> None:
+    sample = "Turn it on in Settings > Lab. See Settings > Word links."
+    assert pattern.findall(sample) == ["Lab", "Word links"]
+    _assert_known_settings_sections(sample)
 
 
 def test_a_versions_notes_are_its_groups_in_order() -> None:
@@ -142,10 +166,6 @@ def test_unreleased_names_only_settings_sections_the_app_has() -> None:
     now: Look, Word links, Readings, Timing, Speech, Dictation, App, Lab
     (304, 470). "Settings - Captions" went with 304, and still sent testers there (polyglotic-hq
     329's #606, and 336: the hidden windows' Behaviour is in Timing)."""
-    import re
-
-    from polyglotic_desktop.ui_next.settings_page import SECTIONS
-
     # Unreleased, and the newest version under it: right after a release's
     # cut Unreleased is empty, and the lines to hold are that version's
     newest = parse(release_notes.NOTES.read_text(encoding="utf-8"))[:2]
@@ -155,10 +175,33 @@ def test_unreleased_names_only_settings_sections_the_app_has() -> None:
         for items in section.groups.values()
         for line in items
     )
-    named = re.findall(r"Settings\s*(?:-|>)\s*(Word links|[A-Z][a-z]+)", text)
-    assert named, "no line names a section: the pattern no longer matches"
-    keys = {"word links": "links"}  # its tab's name, and its key (470)
-    assert [n for n in named if keys.get(n.lower(), n.lower()) not in SECTIONS] == []
+    _assert_known_settings_sections(text)
+
+
+def test_settings_section_pattern_matches_fixed_sample() -> None:
+    _assert_settings_section_pattern()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Nothing here names a settings section.",
+        "Turn it on in Settings > Lab.",
+        "Find it under Settings - Word links.",
+    ],
+)
+def test_notes_may_name_no_section_or_a_real_section(text: str) -> None:
+    _assert_known_settings_sections(text)
+
+
+def test_notes_cannot_name_an_unknown_settings_section() -> None:
+    with pytest.raises(AssertionError):
+        _assert_known_settings_sections("Choose Settings > Colours.")
+
+
+def test_fixed_sample_catches_a_pattern_that_matches_nothing() -> None:
+    with pytest.raises(AssertionError):
+        _assert_settings_section_pattern(re.compile(r"(?!)"))
 
 
 PUBLISHED = {

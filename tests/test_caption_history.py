@@ -101,6 +101,26 @@ def test_every_change_bumps_the_version() -> None:
     assert history.version == 3
 
 
+def test_changes_name_the_placed_and_removed_lines() -> None:
+    history = CaptionHistory(max_captions=2)
+    first = history.apply_change(finished("a", clause("一")))
+    history.apply(finished("b", clause("二")))
+    dropped = history.apply_change(finished("c", clause("三")))
+    assert first.caption is not None
+    assert dropped.caption is not None and dropped.dropped_front == 1
+    removed = history.apply_change(withdrawn("b"))
+    assert removed.removed == (2,)
+
+
+def test_captions_tuple_is_cached_until_the_history_changes() -> None:
+    history = CaptionHistory()
+    history.apply(finished("a", clause("一")))
+    before = history.captions
+    assert history.captions is before
+    history.apply(finished("a", clause("一。")))
+    assert history.captions is not before
+
+
 def test_a_joined_caption_takes_the_place_and_key_of_the_earliest() -> None:
     clock = Clock()
     history = CaptionHistory(clock=clock)

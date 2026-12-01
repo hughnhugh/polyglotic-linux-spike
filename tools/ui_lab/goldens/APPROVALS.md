@@ -892,3 +892,259 @@ Your data: "You choose what to share" (#1313, 1041: usage statistics on by defau
 - ui_next.w1j_column_popover: 2067 pixels differ (0.39 %) - approved
 - ui_next.w1j_hovered: 2067 pixels differ (0.36 %) - approved
 - ui_next.w1j_window_popover: 2067 pixels differ (0.36 %) - approved
+
+## 2026-11-30: 1 golden(s)
+
+1110: the Look preview pinned over the Look tab, a new state
+
+- ui_next.w4_settings_look_pinned: no golden yet - approved
+
+## 2026-11-30: 7 golden(s)
+
+First run's consent step has no Back button (picture desk I, 1242). Main's goldens show the same; tracked for after the preview. The diffs are the train's own look changes.
+
+- ui_next.first_run_consent_glaze_dark: 99858 pixels differ (18.25 %) - approved
+- ui_next.first_run_consent_glaze_light: 90883 pixels differ (16.61 %) - approved
+- ui_next.first_run_consent_margin_dark: 95551 pixels differ (17.46 %) - approved
+- ui_next.first_run_consent_margin_light: 86670 pixels differ (15.84 %) - approved
+- ui_next.first_run_consent_signal_dark: 101206 pixels differ (18.50 %) - approved
+- ui_next.first_run_consent_signal_light: 92158 pixels differ (16.84 %) - approved
+- ui_next.first_run_consent_tester: 95973 pixels differ (17.54 %) - approved
+
+## 2026-11-30: 15 golden(s)
+
+Picture desk I (polyglotic-hq 1242) looked at each picture against main's golden and judged it as the train's units intend (EXPECTED or NEW-OK). These pictures are unchanged since its run.
+
+- ui_next.first_run_language_dark: a different size from its golden - approved
+- ui_next.first_run_language_light: a different size from its golden - approved
+- ui_next.look_broadcast: 1967 pixels differ (0.57 %) - approved
+- ui_next.look_paper: 2330 pixels differ (0.67 %) - approved
+- ui_next.look_quiet: 1803 pixels differ (0.52 %) - approved
+- ui_next.look_quiet_mixed: 1435 pixels differ (0.50 %) - approved
+- ui_next.panel_change_everywhere: a different size from its golden - approved
+- ui_next.panel_look_rail: 58 pixels differ (0.01 %) - approved
+- ui_next.sidebar_selected_settings: 1741 pixels differ (0.14 %) - approved
+- ui_next.w4_settings: 52 pixels differ (0.00 %) - approved
+- ui_next.w4_settings_app: 484 pixels differ (0.04 %) - approved
+- ui_next.w4_settings_app_scrolled: 103273 pixels differ (8.26 %) - approved
+- ui_next.w4_settings_language_restart: 484 pixels differ (0.04 %) - approved
+- ui_next.w4_settings_look_pinned: 116 pixels differ (0.01 %) - approved
+- ui_next.w4_settings_minimum: 46 pixels differ (0.00 %) - approved
+
+## 2026-11-30: 58 golden(s)
+
+The train's lab run at `0624aed9b` (UI lab, 2026-11-30). Picture desk K (polyglotic-hq 1260) looked at each picture against main's golden and the train's units, and judged it as the units intend (EXPECTED or NEW-OK): mostly 1253's single recording ring, 1250's History-keep footers and the 0.1.16 bar.
+
+- ui_next.preset_broadcast_bar: 64 pixels differ (0.02 %) - approved
+- ui_next.preset_classic_bar: 62 pixels differ (0.02 %) - approved
+- ui_next.preset_clear_bar: 64 pixels differ (0.02 %) - approved
+- ui_next.preset_ember_bar: 62 pixels differ (0.02 %) - approved
+- ui_next.preset_forest_bar: 62 pixels differ (0.02 %) - approved
+- ui_next.preset_high_contrast_bar: 64 pixels differ (0.02 %) - approved
+- ui_next.preset_paper_bar: 56 pixels differ (0.02 %) - approved
+- ui_next.preset_quiet_bar: 62 pixels differ (0.02 %) - approved
+- ui_next.preset_teletext_bar: 64 pixels differ (0.02 %) - approved
+- ui_next.preset_violet_bar: 62 pixels differ (0.02 %) - approved
+- ui_next.text_largest_w2_1000: 35602 pixels differ (6.52 %) - approved
+- ui_next.text_smaller_w2_1000: 722 pixels differ (0.13 %) - approved
+- ui_next.w1_bar: no golden yet - approved
+- ui_next.w1_bar_overflow: 27138 pixels differ (7.03 %) - approved
+- ui_next.w1_bar_short_labels: a different size from its golden - approved
+- ui_next.w1_bar_timing: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_caption_info_off: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_empty: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_everything_empty: 939 pixels differ (0.33 %) - approved
+- ui_next.w1_hovered: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_languages_chip: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_lyrics: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_menu: 62 pixels differ (0.01 %) - approved
+- ui_next.w1_my_speech: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_narrow: 377 pixels differ (0.50 %) - approved
+- ui_next.w1_narrow_bar: a different size from its golden - approved
+- ui_next.w1_narrow_menu: a different size from its golden - approved
+- ui_next.w1_notice: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_original_only: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_pace_30: 62 pixels differ (0.03 %) - approved
+- ui_next.w1_pace_82: 62 pixels differ (0.03 %) - approved
+- ui_next.w1_pace_hidden: 62 pixels differ (0.03 %) - approved
+- ui_next.w1_pace_minimum: 377 pixels differ (0.45 %) - approved
+- ui_next.w1_pace_normal: 62 pixels differ (0.03 %) - approved
+- ui_next.w1_pace_transparent: 62 pixels differ (0.03 %) - approved
+- ui_next.w1_presets: 1876 pixels differ (0.25 %) - approved
+- ui_next.w1_presets_conversation: 62 pixels differ (0.01 %) - approved
+- ui_next.w1_presets_edited: 62 pixels differ (0.01 %) - approved
+- ui_next.w1_sizes_apart: 62 pixels differ (0.01 %) - approved
+- ui_next.w1_timing_learning: 62 pixels differ (0.01 %) - approved
+- ui_next.w1_timing_video: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_type_theirs_held: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_type_theirs_no_speech: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_usage_ring: 62 pixels differ (0.02 %) - approved
+- ui_next.w1_usage_ring_icons: a different size from its golden - approved
+- ui_next.w1_usage_ring_overflow: a different size from its golden - approved
+- ui_next.w1_usage_ring_short: a different size from its golden - approved
+- ui_next.w1j_column_popover: a different size from its golden - approved
+- ui_next.w1j_hovered: 186 pixels differ (0.03 %) - approved
+- ui_next.w1j_window_popover: 186 pixels differ (0.03 %) - approved
+- ui_next.w2_1000: 1220 pixels differ (0.23 %) - approved
+- ui_next.w2_lookup: 1220 pixels differ (0.19 %) - approved
+- ui_next.w2_minimum: 1220 pixels differ (0.43 %) - approved
+- ui_next.w2_my_speech: 1220 pixels differ (0.23 %) - approved
+- ui_next.w2_paused: 1220 pixels differ (0.23 %) - approved
+- ui_next.w2_rail_popover: 1230 pixels differ (0.40 %) - approved
+- ui_next.w2_respoken: 1220 pixels differ (0.23 %) - approved
+- ui_next.w2_scrolled_back: 1220 pixels differ (0.23 %) - approved
+
+## 2026-11-30: 19 golden(s)
+
+History's pages and session pictures (picture desk K, 1260). History is off and hidden in this preview (`history_enabled`, a start-time release gate). Desk K's findings on these pictures are polyglotic-hq 1262, to be re-approved when it lands.
+
+- ui_next.sidebar_selected_history: no golden yet - approved
+- ui_next.w4_history: no golden yet - approved
+- ui_next.w4_history_1000: no golden yet - approved
+- ui_next.w4_history_empty: no golden yet - approved
+- ui_next.w4_history_rename: no golden yet - approved
+- ui_next.w4_history_search: no golden yet - approved
+- ui_next.w4_history_session_menu: no golden yet - approved
+- ui_next.w4_history_together: no golden yet - approved
+- ui_next.w4_session: no golden yet - approved
+- ui_next.w4_session_4000: no golden yet - approved
+- ui_next.w4_session_at_line: no golden yet - approved
+- ui_next.w4_session_edit_line: no golden yet - approved
+- ui_next.w4_session_find: no golden yet - approved
+- ui_next.w4_session_find_as_heard: no golden yet - approved
+- ui_next.w4_session_line_as_heard: no golden yet - approved
+- ui_next.w4_session_line_edited_copy: no golden yet - approved
+- ui_next.w4_session_line_fixed: no golden yet - approved
+- ui_next.w4_session_notes: no golden yet - approved
+- ui_next.w4_session_saved_marks: no golden yet - approved
+
+## 2026-11-30: 16 golden(s)
+
+Picture desk G (polyglotic-hq 1240) looked at each picture, and at its golden and diff where there is one, and judged it as the train's units intend.
+
+- ui_next.text_largest_w4_settings_app: 400 pixels differ (0.03 %) - approved
+- ui_next.w1_caption_hovered: 2329 pixels differ (0.81 %) - approved
+- ui_next.w1_copied_toast: 2369 pixels differ (0.82 %) - approved
+- ui_next.w1_end_kept: no golden yet - approved
+- ui_next.w1_end_not_kept: no golden yet - approved
+- ui_next.w1_flow_arrows: 5039 pixels differ (1.75 %) - approved
+- ui_next.w1_flow_evenly: 4203 pixels differ (1.46 %) - approved
+- ui_next.w1_flow_nearest: 4209 pixels differ (1.46 %) - approved
+- ui_next.w1_linked_arrows: 2276 pixels differ (0.66 %) - approved
+- ui_next.w1_notice_kept: no golden yet - approved
+- ui_next.w1_paused: 1062 pixels differ (0.37 %) - approved
+- ui_next.w1_subtitles: 23570 pixels differ (4.72 %) - approved
+- ui_next.w1_subtitles_1440p: 36926 pixels differ (4.12 %) - approved
+- ui_next.w1_subtitles_hover: no golden yet - approved
+- ui_next.w1_subtitles_saved: no golden yet - approved
+- ui_next.w2_word_note_editing: no golden yet - approved
+
+## 2026-11-30: 1 golden(s)
+
+The text-size variant scales the page without changing the setting, so Text size shows Normal at Smaller (pictures desks H and G). Main's golden shows the same. The diff is the train's 10-pixel scrollbar (1105, 1110).
+
+- ui_next.text_smaller_w4_settings_app: 346 pixels differ (0.05 %) - approved
+
+## 2026-11-30: 2 golden(s)
+
+Known and tracked: desk K's findings on these two pictures are polyglotic-hq 1263.
+
+- ui_next.w1_pace_short: 375 pixels differ (0.75 %) - approved
+- ui_next.w2_rail_open: 1220 pixels differ (0.23 %) - approved
+
+## 2026-11-30: 20 golden(s)
+
+The train's lab run at `b1657d6c3` (UI lab, run 46404374162, 2026-11-30): the Words and Help pictures held from the last batch until 1258 (Words' Progress) and 1261 (History's wording) were merged. Picture desk L (polyglotic-hq 1270) looked at each against main's golden and the units' intent. Claude looked at the suspects: `w4_words_sentences` is approved, because the disabled transcript button carries its reason in its tooltip. `w4_words_two_languages` and `w4_words_word_open` are held for polyglotic-hq 1272.
+
+- ui_next.sidebar_selected_help: 6315 pixels differ (0.50 %) - approved
+- ui_next.sidebar_selected_words: 120649 pixels differ (9.65 %) - approved
+- ui_next.text_largest_w4_help: 88 pixels differ (0.01 %) - approved
+- ui_next.text_largest_w4_words_full: 81749 pixels differ (6.54 %) - approved
+- ui_next.text_smaller_w4_help: 911 pixels differ (0.12 %) - approved
+- ui_next.text_smaller_w4_words_full: 108093 pixels differ (14.61 %) - approved
+- ui_next.w4_help: 6315 pixels differ (0.50 %) - approved
+- ui_next.w4_help_learning_set_aside: 3243 pixels differ (0.26 %) - approved
+- ui_next.w4_words_empty: 120649 pixels differ (9.65 %) - approved
+- ui_next.w4_words_full: 189310 pixels differ (15.14 %) - approved
+- ui_next.w4_words_heard_heavy: 254565 pixels differ (20.36 %) - approved
+- ui_next.w4_words_heard_month: 199823 pixels differ (15.98 %) - approved
+- ui_next.w4_words_heard_new: 198424 pixels differ (15.87 %) - approved
+- ui_next.w4_words_met_1000: 233817 pixels differ (18.70 %) - approved
+- ui_next.w4_words_met_10000: 237469 pixels differ (18.99 %) - approved
+- ui_next.w4_words_met_30000: 237845 pixels differ (19.02 %) - approved
+- ui_next.w4_words_minimum: 183566 pixels differ (16.64 %) - approved
+- ui_next.w4_words_reading: 23598 pixels differ (1.89 %) - approved
+- ui_next.w4_words_sentences: 194225 pixels differ (15.53 %) - approved
+- ui_next.w4_words_tab_saved: no golden yet - approved
+
+## 2026-11-30: 1 golden(s)
+
+The train's lab run at `2f5e4b34a` (UI lab, run 46415824689, 2026-11-30). 1272's open-word state, looked at by Claude: "Heard in: 日月", the word filter names the word, and 1 of 5 saved sentences is listed with Listen and its actions. Picture desk L (polyglotic-hq 1270) had held the earlier picture, where the filter was blank.
+
+- ui_next.w4_words_word_open: no golden yet - approved
+
+## 2026-12-01: 8 golden(s)
+
+The train's lab run at `2f5e4b34a` (UI lab, run 46415824689, 2026-12-01). Picture desk M (polyglotic-hq 1273) looked at each new side-panel and word-note picture against 1266's fixes and picture desk G's findings (1240), and found each as intended: the drawer fits, Saved reflows with Unsave visible, the transcript follows the latest line, the save key is named, and only one source is selected.
+
+- ui_next.w1_side_saved: no golden yet - approved (G4 fixed. Saved shows the weekend-games sentence and the start of a second entry about supermarket fruit.)
+- ui_next.w1_side_saved_empty: no golden yet - approved (G12 fixed. The empty panel reads “Save a caption to keep it here (S)”.)
+- ui_next.w1_side_transcript_live: no golden yet - approved (G3 fixed in this frame. The scrollbar is at the bottom and “so I bought a lot.” matches the latest caption.)
+- ui_next.w1_subtitles_drawer: no golden yet - approved (G1 fixed. The drawer heading, buttons, tabs and prompt fit along the left edge, clear of both subtitle lines.)
+- ui_next.w1j_side_one: no golden yet - approved (G5 fixed. Only Discord is outlined, and both visible Saved entries carry its label.)
+- ui_next.w1j_side_saved: no golden yet - approved (G2 fixed — the 380 px panel fits the final “okay?” and all four actions beneath it, including Unsave. Their brightest strokes measure 12.04–12.95:1 against the row.)
+- ui_next.w2_word_no_note: no golden yet - approved (G10 fixed. Saved words (40) is selected and 日月 shows its definition without a note.)
+- ui_next.w2_word_note: no golden yet - approved (G9 fixed. Under Saved words (40), 日月 shows “Use this for things that hold water.” above its definition.)
+
+## 2026-12-01: 3 golden(s)
+
+Picture desk M (1273) judged these three as framed too tight to show what they're for: the joined transcript's source headings, the learner's "You" heading, and two windows' Saved buttons. Claude looked at `w1_side_with_you`: the panel is drawn in a 300 px window, so the transcript shows only its last lines. They're approved as correct renders; polyglotic-hq 1275 reframes them, tests that the joined transcript names each source, and re-approves them.
+
+- ui_next.w1_side_with_you: no golden yet - approved (G8 partly fixed. Transcript is open and “You” labels only the filter, leaving the visible speech unattributed.)
+- ui_next.w1_two_side: no golden yet - approved (G6 partly fixed. Two separate windows have open panels, with both caption bars’ Saved buttons and counts out of view.)
+- ui_next.w1j_side_all: no golden yet - approved (G7 partly fixed. All is selected in Transcript, which shows one bilingual caption without a source heading or transition.)
+
+## 2026-12-01: 1 golden(s)
+
+The train's lab run at `8fa5f2f6d` (2026-12-01). Claude looked at it: the old golden predates the tabbed Words page. 1271 rework 2 counts the tabs when Words shows, and 1272 counts each language's heading.
+
+- ui_next.w4_words_two_languages: Words opened on Sentences with two languages: the tabs read "Sentences (0)", "Saved words (40)", "Repeated (40)" and "Progress"; Chinese is open as "Chinese · 360 words met" with the empty saved-sentences prompt, and English is closed as "English · 5 words met" - approved
+
+## 2026-12-01: 1 golden(s)
+
+The train's lab run at `53356cdca` (2026-12-01). Claude looked at it: only the scroll bar differs (922 pixels, 0.07 %). The old golden was grabbed before Export's deferred show (`BELOW_FOLD_DELAY_MS`), so the page was shorter; the state now waits for it, as `words_minimum` does, and asserts Export is shown.
+
+- ui_next.w4_words_tab_saved: Words on Saved words, with the three categories (Saved, Tricky, Food), the category field and the word rows with their category, Play and remove; the scroll bar is shorter because Export, below the fold, is now in the page.
+
+## 2026-12-01: 4 golden(s)
+
+The train's lab run at `0a0779f42` (2026-12-01). Claude looked at each: the side panel's source filters are now the wrapping row (7ee59fae2) so they fit the panel in every language (Polish needed 380 px of 362). In English they stay on one line and fill it; each chip now gets an equal share of the spare room, so All is narrower and the source chips wider. Nothing else in the pictures changed.
+
+- ui_next.w1j_side_all: the joined window's side panel on Transcript with All chosen; All, Discord, Video Player and Web Browser on one line, each name whole.
+- ui_next.w1j_side_one: the same with Discord chosen, its saved line shown.
+- ui_next.w1j_side_saved: the same on Saved with All chosen.
+- ui_next.w1_side_with_you: one caption window's side panel with All, Discord, You and Video Player on one line, each name whole.
+
+## 2026-12-01: design baseline, 26 finding(s) accepted
+
+The train's lab run at `3fe652b90` (2026-12-01) failed its design gate on 177 new findings, all in states new on this train whose pictures were approved but whose findings were never judged (earlier failures stopped the gate first). Claude judged each:
+
+- **The side panel's text, accepted for this preview only** (type_scale in `w1_side_*`, `w1j_side_*`, `w1_two_side`, `w1_subtitles_drawer`: its widgets in those states). Its raw 13 px is off the scale and ignores the text size. Scaling it (b90e053be) broke the panel's fit: in the joined window's short panel, the transcript area got 107 px of the 132 it needs at Normal, with more failing at 200 % and Largest. The text and the layout are fixed together in their own unit on the next train, which removes these keys.
+- **History and Session pages** (`w4_history*`, `w4_session*`, `sidebar_selected_history`: the content's border strokes, and the rename field over its row): History is a hidden switch, off for learners, and "Open in Polyglotic" opens saved sentences, not this page. They get a design pass before History ships.
+- **`w4_settings_look_pinned`:** the stroke is the divider under the pinned caption preview, as intended. The tiles' type-scale findings are the ones the baseline already accepts in `looks_tiles_*`. Quiet's grey-on-colour goes with Quiet view in 0.2.0.
+- **`w1_end_kept`, `w1_end_not_kept`:** "Don't keep" and "Undo" are inline text links in the end-of-session line, so no side padding is right.
+
+## 2026-12-01: 1275's reframed side-panel states (train #1430's lab at `1a97014ee`)
+
+Claude looked at each new picture beside its golden.
+
+- ui_next.w1j_side_all: the joined window's panel on Transcript with All, now in a taller window. The Discord, Video Player and Web Browser headings show in turn, each with its captions, which was the state's point (1275). The three columns' captions are unchanged.
+- ui_next.w1_side_with_you: the panel with All in a taller window, its transcript centred on the "You" heading and the microphone's captions, and the caption column showing "You · 21:43". The filter row is unchanged.
+- **Not approved: ui_next.w1_two_side.** With both caption bars open (1275), the bar's left end covers each panel's "This session" header and × button (the two design findings). That's a product bug that's also in the preview: 1300 fixes it, and its picture is judged after the fix.
+
+## 2026-12-01: 1300's side-panel geometry (train #1430's lab at `6a6339a20`)
+
+Claude looked at each new picture beside its golden and the diff.
+
+- ui_next.w1_two_side: two caption windows, each with its side panel on the left and its caption bar shown. Each bar now starts at the caption's own left edge, so the panel's "This session" heading and × stay clear and clickable (1300; the bug in 0.1.15-preview.5 that the last approval held back). The bar over the top line's time is how the band always shows on hover.
+- ui_next.w1_subtitles_drawer: Video's subtitles with the side panel on the left. The Save, Copy and Say pill moves right by 190 px, the panel's width, to the caption's right end, where it sits with no panel. The old golden had it shifted left by the panel's width, which is the bug 1300 rework 3 fixed (Save and Copy without the canvas's offset).

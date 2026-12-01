@@ -53,6 +53,8 @@ system's are used: `LINUX_SYSTEM`).
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import importlib.util
 import json
 import os
@@ -62,6 +64,7 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.request
 import zipfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -93,6 +96,7 @@ DICTIONARY_FILES = (
     "CREDITS.md",
 )
 ASSETS = REPO / "src" / "polyglotic_desktop" / "ui" / "assets"
+BUNDLED_PACKS_MANIFEST = Path(__file__).with_name("bundled_packs.json")
 
 
 @dataclass(frozen=True)
@@ -838,29 +842,61 @@ IN_THE_INSTALLER = "packs"
 (decision 0124)."""
 
 
+def pack_credits(language: str) -> str:
+    """A bundled pack's credits: the pack builder's own text for its spec
+    (`tools.dictionaries.packs.credits`). The installer bundles the published
+    pack, so a build without a pack built beside it still ships them (the
+    0.1.15 preview's build stopped on the missing file, 2026-12-01)."""
+    from tools.dictionaries import packs
+
+    return packs.credits(packs.PACKS[language])
+
+
 def bundle_packs(
     languages: Sequence[str], built: Path, folder: Path, version: str
 ) -> list[Path]:
-    """`languages`' packs (both meanings files each, as `tools.dictionaries.
-    packs` builds them in `built`) copied into `folder`, each stamped with
-    `version` - the fallback for testers who can't download one (decision
-    0124). Their credits go beside them."""
-    from polyglotic_desktop.adapters.sqlite_dictionary import add_info
-    from tools.dictionaries.packs import PACKS
-
+    """Fetch published pack bytes pinned by the committed list digests."""
+    del version  # published version comes from the signed-list manifest
     folder.mkdir(parents=True, exist_ok=True)
+    manifest = json.loads(BUNDLED_PACKS_MANIFEST.read_text(encoding="utf-8"))
     copied = []
     for language in languages:
-        name = PACKS[language].name
-        for file in (f"{name}.sqlite", f"{name}-zh.sqlite", f"{name}.CREDITS.md"):
-            source = built / file
-            if not source.is_file():
-                raise FileNotFoundError(f"{source.name}: build the packs first")
-            shutil.copy2(source, folder / file)
-            if file.endswith(".sqlite"):
-                add_info(folder / file, {"pack_version": version})
-                copied.append(folder / file)
+        entry = manifest["languages"][language]
+        with urllib.request.urlopen(entry["url"]) as response:
+            packed = response.read()
+        if hashlib.sha256(packed).hexdigest() != entry["gz_sha256"]:
+            raise ValueError(f"{language} bundled pack: compressed digest mismatch")
+        raw = gzip.decompress(packed)
+        if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+            raise ValueError(f"{language} bundled pack: unpacked digest mismatch")
+        target = folder / entry["file"]
+        target.write_bytes(raw)
+        copied.append(target)
+        credits = built / entry["credits_from"]
+        if credits.is_file():
+            shutil.copy2(credits, folder / credits.name)
+        else:
+            (folder / credits.name).write_text(
+                pack_credits(language), encoding="utf-8", newline="\n"
+            )
+    installed_manifest = {
+        "format": 1,
+        "packs": {
+            entry["file"]: {"sha256": entry["sha256"]}
+            for language in languages
+            for entry in (manifest["languages"][language],)
+        },
+    }
+    (folder / "bundled_packs.json").write_text(
+        json.dumps(installed_manifest, indent=2) + "\n", encoding="utf-8"
+    )
     return copied
+
+
+DEFAULT_PACKS = ("ja",)
+"""Small language packs every release carries. Japanese supplies the kana
+reading line; keeping this here makes Windows, macOS and Linux use the same
+PyInstaller build path (project 1127)."""
 
 
 def build(
@@ -922,7 +958,7 @@ def build(
     beside = folder / layout.beside
     shutil.copytree(dictionaries, beside / "dictionaries", dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("*-wal", "*-shm", "*.tmp", "packs"))  # fmt: skip
-    if packs:  # off by default: packs are downloaded (decision 0124)
+    if packs:
         bundled = bundle_packs(
             packs,
             packs_from or dictionaries / "packs",
@@ -982,10 +1018,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--packs",
         nargs="+",
-        default=[],
+        default=list(DEFAULT_PACKS),
         metavar="LANGUAGE",
-        help="put these languages' dictionary packs in the installer (ru es):"
-        " off by default, they're downloaded (decision 0124)",
+        help="put these languages' dictionary packs in the installer"
+        " (default: ja; decision 0124, project 1127)",
     )
     parser.add_argument(
         "--packs-from",

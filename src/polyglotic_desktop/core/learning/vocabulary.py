@@ -47,7 +47,7 @@ from polyglotic_desktop.core.learning.anki import (
     deck_sentences,
     sentence_note,
 )
-from polyglotic_desktop.core.learning.bands import MetWord
+from polyglotic_desktop.core.learning.bands import BandCounts, MetWord
 from polyglotic_desktop.core.learning.coverage import (
     RECENT_DAYS,
     Coverage,
@@ -118,10 +118,10 @@ from polyglotic_desktop.core.learning.sentences import (
 from polyglotic_desktop.core.learning.statuses import (
     StatusRecord,
     StatusSource,
-    estimated_status,
     status_of,
 )
 from polyglotic_desktop.core.learning.theme import everyday, known_by_speech
+from polyglotic_desktop.core.learning.words_index import Touched, Watched, WordsIndex
 from polyglotic_desktop.core.shared import (
     EntryFacts,
     EntryId,
@@ -135,6 +135,7 @@ from polyglotic_desktop.core.shared import (
     WordUnsaved,
 )
 from polyglotic_desktop.ports.anki_deck import DeckNote, DeckSentence
+from polyglotic_desktop.ports.clips import CaptionRefs, SentenceClips
 from polyglotic_desktop.ports.learning import (
     LearningStore,
     StoredAnkiExport,
@@ -381,6 +382,9 @@ class AnkiWords:
             added = saved.saved_at if saved else None
             if deck is not None:
                 added = min(deck.learned_at, added or deck.learned_at)
+            note = saved.note if saved is not None else ""
+            if saved is not None and note:
+                changes.append(saved.note_edited_at or saved.saved_at)
             notes.append(
                 AnkiNote(
                     entry_id,
@@ -393,6 +397,7 @@ class AnkiWords:
                     self.category_names.get(saved.category_id, "") if saved else "",
                     added or status_at,
                     max(changes),
+                    note,
                 )
             )
         saved_words = list(self.saved.values())
@@ -438,6 +443,7 @@ class Vocabulary:
         `starting`: the line words are estimated on until the learner sets
         theirs (None: the scheme's middle level, `KnownLine.starting`) - a
         number of words for a language with no levels (decision 0175)."""
+        self.sentence_clips: SentenceClips | None = None
         self._store = store
         self._day_of = day_of
         self._level_words = level_words
@@ -462,12 +468,17 @@ class Vocabulary:
             if data.level
             else None
         )
-        self._statuses = {
-            EntryId(s.entry_id): StatusRecord(
-                WordStatus(s.status), StatusSource(s.source), s.at
-            )
-            for s in data.statuses
-        }
+        self._touched = Touched()
+        """What changed in the three maps Words reads (`words_index`)."""
+        self._statuses = Watched(
+            self._touched,
+            {
+                EntryId(s.entry_id): StatusRecord(
+                    WordStatus(s.status), StatusSource(s.source), s.at
+                )
+                for s in data.statuses
+            },
+        )
         self._categories = [
             Category(c.id, c.name, c.color)
             for c in sorted(data.categories, key=lambda c: c.position)
@@ -476,31 +487,39 @@ class Vocabulary:
             for category in DEFAULT_CATEGORIES:
                 self._categories.append(category)
                 self._store_category(category)
-        self._saved = {
-            EntryId(w.entry_id): SavedWord(
-                EntryId(w.entry_id),
-                w.headword,
-                w.traditional,
-                w.reading,
-                w.meaning,
-                w.category_id,
-                w.source_sentence,
-                w.source_translation,
-                w.saved_at,
-            )
-            for w in data.saved_words
-        }
-        self._exposures = {
-            EntryId(e.entry_id): ExposureCount(
-                e.heard,
-                e.heard_by_you,
-                e.heard_in_deck,
-                e.first_heard,
-                e.days_heard,
-                e.last_heard,
-            )
-            for e in data.exposures
-        }
+        self._saved = Watched(
+            self._touched,
+            {
+                EntryId(w.entry_id): SavedWord(
+                    EntryId(w.entry_id),
+                    w.headword,
+                    w.traditional,
+                    w.reading,
+                    w.meaning,
+                    w.category_id,
+                    w.source_sentence,
+                    w.source_translation,
+                    w.saved_at,
+                    w.note,
+                    w.note_edited_at,
+                )
+                for w in data.saved_words
+            },
+        )
+        self._exposures = Watched(
+            self._touched,
+            {
+                EntryId(e.entry_id): ExposureCount(
+                    e.heard,
+                    e.heard_by_you,
+                    e.heard_in_deck,
+                    e.first_heard,
+                    e.days_heard,
+                    e.last_heard,
+                )
+                for e in data.exposures
+            },
+        )
         self._deck = {
             EntryId(w.entry_id): DeckWord(
                 EntryId(w.entry_id),
@@ -591,9 +610,39 @@ class Vocabulary:
             EntryId(w.entry_id): w for w in data.set_words if w.name == QUIET_SET
         }
         """The quiet view's chosen words as kept (`QUIET_SET`)."""
+        self.words_index = WordsIndex(
+            self._statuses,
+            self._saved,
+            self._exposures,
+            self._touched,
+            self._facts_of,
+            lambda: self._estimating,
+            KEEP_HEARING_MIN,
+        )
+        """Words' read model (polyglotic-hq 1044): its lists, kept up to
+        date by each change to the maps above and the level line."""
 
     def subscribe(self, listener: Listener) -> None:
         self._listeners.append(listener)
+
+    def unsubscribe(self, listener: Listener) -> None:
+        """Stop a view that has closed from receiving vocabulary changes."""
+        if listener in self._listeners:
+            self._listeners.remove(listener)
+
+    def saved_sentence_lines(self, session_id: str) -> Sequence[int]:
+        """Archived line numbers saved from one kept session."""
+        return self._store.saved_sentence_lines(session_id)
+
+    def sentences_saved_in(self, session_id: str) -> list[SavedSentence]:
+        """Saved sentences whose durable line belongs to one session."""
+        return [s for s in self.sentences if s.session_id == session_id]
+
+    def words_first_saved_between(
+        self, started_at: datetime, ended_at: datetime
+    ) -> list[SavedWord]:
+        """Words first saved during a session, newest first."""
+        return [w for w in self.saved_words if started_at <= w.saved_at <= ended_at]
 
     def _publish(self, event: LearningEvent | VocabularyChanged) -> None:
         for listener in self._listeners:
@@ -674,7 +723,9 @@ class Vocabulary:
         self._set_line(line, LineSource.RESTORED)
 
     def _set_line(self, line: KnownLine | None, source: LineSource) -> None:
+        scheme = self.scheme
         self._line = line
+        self.words_index.line_moved(facts_changed=self.scheme != scheme)
         now = self._clock()
         if line is None:
             self._store.clear_level()
@@ -1152,6 +1203,20 @@ class Vocabulary:
             self._publish(WordSaved(entry_id, word.saved_at))
         self._publish(VocabularyChanged(Changed.SAVED_WORDS))
 
+    def edit_saved_word_note(self, entry_id: EntryId, note: str) -> SavedWord | None:
+        """Keep the learner's note apart from the dictionary meaning."""
+        old = self._saved.get(entry_id)
+        if old is None:
+            return None
+        note = note.strip()
+        if note == old.note:
+            return old
+        word = replace(old, note=note, note_edited_at=self._clock())
+        self._saved[entry_id] = word
+        self._store.save_word(_stored_word(word))
+        self._publish(VocabularyChanged(Changed.SAVED_WORDS))
+        return word
+
     def unsave(self, entry_id: EntryId) -> None:
         if self._saved.pop(entry_id, None) is None:
             return
@@ -1193,6 +1258,11 @@ class Vocabulary:
         gone = [
             w.entry_id for w in self._saved.values() if w.category_id == category_id
         ]
+        kept = (
+            self._sentences()
+            if self.sentence_clips is not None
+            else self._saved_sentences
+        )
         self._store.delete_category(category_id)
         at = self._clock()
         for entry_id in gone:
@@ -1200,11 +1270,12 @@ class Vocabulary:
             self._publish(WordUnsaved(entry_id, at))
         self._matcher = SavedWordMatcher(self._saved.values())
         gone_too: list[SentenceId] = []
-        kept = self._saved_sentences
         if kept is not None:  # not read yet: they went from the store with it
             gone_too = [s.id for s in kept.sentences() if s.category_id == category_id]
             for sentence_id in gone_too:
                 kept.remove(sentence_id)
+                if self.sentence_clips is not None:
+                    self.sentence_clips.delete_sentence(sentence_id)
         self._publish(VocabularyChanged(Changed.SAVED_WORDS))
         if gone_too:
             self._publish(VocabularyChanged(Changed.SENTENCES))
@@ -1235,6 +1306,10 @@ class Vocabulary:
         translation: str,
         category_id: CategoryId,
         translation_language: str = "",
+        session_id: str | None = None,
+        line_number: int | None = None,
+        *,
+        captions: CaptionRefs = (),
     ) -> SavedSentence:
         """Saves what the learner selected - `parts`, each a clause, and the
         text of each side joined - into a category. Kept on this PC only:
@@ -1251,8 +1326,12 @@ class Vocabulary:
             category_id,
             self._clock(),
             translation_language,
+            session_id,
+            line_number,
         )
         self._keep_sentence(sentence)
+        if self.sentence_clips is not None and captions:
+            self.sentence_clips.save_sentence(sentence.id, captions)
         return sentence
 
     def move_sentence(self, sentence_id: SentenceId, category_id: CategoryId) -> None:
@@ -1263,6 +1342,44 @@ class Vocabulary:
         if self.category(category_id) is None:
             raise ValueError(f"no category {category_id!r}")
         self._keep_sentence(replace(old, category_id=category_id))
+
+    def edit_sentence(
+        self, sentence_id: SentenceId, original: str, translation: str
+    ) -> SavedSentence:
+        """Correct both displayed sides without changing the line as heard."""
+        old = self._sentences().get(sentence_id)
+        if old is None:
+            raise ValueError(f"no sentence {sentence_id!r}")
+        if not original.strip() and not translation.strip():
+            raise ValueError("an empty sentence")
+        edited = replace(
+            old, original=original.strip(), translation=translation.strip()
+        )
+        self._keep_sentence(edited)
+        return edited
+
+    def restore_sentence(self, sentence: SavedSentence) -> None:
+        """Restore an unsaved sentence unchanged for a one-step Undo."""
+        if self.category(sentence.category_id) is None:
+            raise ValueError(f"no category {sentence.category_id!r}")
+        self._keep_sentence(sentence)
+
+    def restore_as_heard(self, sentence_id: SentenceId) -> SavedSentence:
+        """Restore the displayed text from its immutable saved parts.
+
+        Not `restore_sentence`, which is actions-1's one-step Undo of an
+        unsave: the two once shared a name, and the later definition
+        silently replaced the Undo."""
+        old = self._sentences().get(sentence_id)
+        if old is None:
+            raise ValueError(f"no sentence {sentence_id!r}")
+        restored = replace(
+            old,
+            original=old.heard_original,
+            translation=old.heard_translation,
+        )
+        self._keep_sentence(restored)
+        return restored
 
     def _keep_sentence(self, sentence: SavedSentence) -> None:
         self._sentences().add(sentence)
@@ -1275,6 +1392,8 @@ class Vocabulary:
             return
         sentences.remove(sentence_id)
         self._store.delete_sentence(sentence_id)
+        if self.sentence_clips is not None:
+            self.sentence_clips.delete_sentence(sentence_id)
         self._publish(VocabularyChanged(Changed.SENTENCES))
 
     def find_sentences(
@@ -1851,24 +1970,7 @@ class Vocabulary:
         """Words you keep hearing: unfamiliar words heard in at least
         `KEEP_HEARING_MIN` captions, most heard first - to add to the deck.
         Names never; the user's own mic doesn't count."""
-        found: list[tuple[EntryId, ExposureCount]] = []
-        often = [
-            (-count.heard, entry_id, count)
-            for entry_id, count in self._exposures.items()
-            if count.heard >= KEEP_HEARING_MIN
-        ]
-        often.sort()  # most heard first: the counts never compare (IDs differ)
-        explicit, line = self._statuses, self._estimating
-        for _, entry_id, count in often:
-            if len(found) >= limit:
-                break
-            facts = self._facts_of(entry_id)
-            if facts is None or facts.is_name:
-                continue
-            own = explicit.get(facts.entry_id)  # `status`, without a record each
-            if (own.status if own else estimated_status(facts, line)) is WordStatus.NEW:
-                found.append((entry_id, count))
-        return found
+        return self.words_index.keep_hearing(limit)
 
     def _facts_of(self, entry_id: EntryId) -> EntryFacts | None:
         """The entry's facts in the learner's scheme, read once a run."""
@@ -1904,6 +2006,8 @@ class Vocabulary:
         dictionary may have been out."""
         for entry_id, facts in read.found.items():
             self._looked_up.setdefault((entry_id, read.scheme), facts)
+        if read.scheme == self.scheme:  # Words' first show reads them ready
+            self.words_index.warm()
 
     def new_words(self, days: int = RECENT_DAYS) -> int:
         """How many words were first heard in the last `days` UTC days,
@@ -1919,17 +2023,13 @@ class Vocabulary:
         """Every word met - heard in a finished caption from what the PC
         played; names never are - that the dictionary has, with its status
         now: for the words-met count and the bands (`bands`)."""
-        found = []
-        explicit, line = self._statuses, self._estimating
-        for entry_id, count in self._exposures.items():
-            if count.heard <= 0:
-                continue
-            facts = self._facts_of(entry_id)
-            if facts is None or facts.is_name:
-                continue
-            own = explicit.get(facts.entry_id)  # `status`, without a record each
-            found.append((facts, own.status if own else estimated_status(facts, line)))
-        return found
+        return self.words_index.met_words()
+
+    @property
+    def bands(self) -> BandCounts:
+        """The bands' counts of the words met (`met_words`), kept by Words'
+        read model as they change (polyglotic-hq 1044)."""
+        return self.words_index
 
     def vocabulary_list(self, status: WordStatus | None = None) -> list[VocabularyRow]:
         """Every word the learner has met - heard, saved, or given a status
@@ -1942,14 +2042,7 @@ class Vocabulary:
         each: Words shows the first few hundred (`vocabulary_row`) - a row
         and a status for each of 10,000 words met took 15 ms
         (polyglotic-hq project 212)."""
-        exposures = self._exposures
-        heard = [(-c.heard, -c.heard_by_you, e) for e, c in exposures.items()]
-        others = (set(self._statuses) | set(self._saved)).difference(exposures)
-        heard += [(0, 0, e) for e in others]  # never heard: no exposures
-        if status is not None:
-            heard = [row for row in heard if self._status_by_id(row[2]) is status]
-        heard.sort()  # most heard first, then by ID
-        return [entry_id for _, _, entry_id in heard]
+        return self.words_index.met_entries(status)
 
     def vocabulary_row(self, entry_id: EntryId) -> VocabularyRow:
         """A word met, as `vocabulary_list` has it."""
@@ -1959,14 +2052,6 @@ class Vocabulary:
             self.exposures(entry_id),
             self._saved.get(entry_id),
         )
-
-    def _status_by_id(self, entry_id: EntryId) -> WordStatus:
-        """`status_of_entry(entry_id).status`, without a record for each."""
-        facts = self._facts_of(entry_id)
-        own = self._statuses.get(facts.entry_id if facts else entry_id)
-        if own is not None:
-            return own.status
-        return estimated_status(facts, self._estimating) if facts else WordStatus.NEW
 
 
 def _leaves(status: WordStatus) -> bool:
@@ -2003,6 +2088,8 @@ def _stored_word(word: SavedWord) -> StoredSavedWord:
         word.source_sentence,
         word.source_translation,
         word.saved_at,
+        word.note,
+        word.note_edited_at,
     )
 
 
@@ -2023,6 +2110,8 @@ def _stored_sentence(sentence: SavedSentence) -> StoredSentence:
         sentence.translation_language,
         sentence.category_id,
         sentence.saved_at,
+        sentence.session_id,
+        sentence.line_number,
     )
 
 
@@ -2043,4 +2132,6 @@ def _sentence(stored: StoredSentence) -> SavedSentence:
         stored.category_id,
         stored.saved_at,
         stored.translation_language,
+        stored.session_id,
+        stored.line_number,
     )

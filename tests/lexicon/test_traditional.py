@@ -7,6 +7,7 @@ import pytest
 from tests.lexicon.sample import chinese_sample
 
 from polyglotic_desktop.adapters.traditional_table import TABLE, read_table
+from polyglotic_desktop.app.learning.word_data import LineWordsCache
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.lexicon.traditional import TableError, TraditionalChinese
 
@@ -118,3 +119,21 @@ def test_a_reading_line_follows_the_forms_told_and_forgotten() -> None:
     assert read("妳") == ["nǐ"]
     dictionary.read_traditional({})
     assert read("妳") == []
+
+
+def test_traditional_forms_invalidate_worked_out_lines() -> None:
+    dictionary = ChineseDictionary(chinese_sample(CEDICT))
+    cache = LineWordsCache()
+    shown = "佈滿了"
+
+    before = cache.line_words(dictionary, shown, "zh-Hant", "hsk-2025")
+    dictionary.read_traditional(TraditionalChinese(OPENCC).simplified_of())
+    after = cache.line_words(dictionary, shown, "zh-Hant", "hsk-2025")
+
+    assert after is not before
+    assert [(piece.start, piece.end) for piece in before.pieces] == [
+        (0, 1),
+        (1, 2),
+        (2, 3),
+    ]
+    assert [(piece.start, piece.end) for piece in after.pieces] == [(0, 2), (2, 3)]

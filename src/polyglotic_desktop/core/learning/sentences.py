@@ -71,11 +71,48 @@ class SavedSentence:
     category_id: CategoryId
     saved_at: datetime
     translation_language: str = ""
+    session_id: str | None = None
+    line_number: int | None = None
 
     @property
     def speakers(self) -> tuple[str, ...]:
         """The speakers' labels, each once, in the order they speak."""
         return tuple(dict.fromkeys(p.speaker for p in self.parts if p.speaker))
+
+    @property
+    def heard_original(self) -> str:
+        """The immutable line selected from captions, reconstructed from parts."""
+        return _join_parts(part.original for part in self.parts)
+
+    @property
+    def heard_translation(self) -> str:
+        """The translation kept with the heard line before any correction."""
+        return _join_parts(part.translation for part in self.parts)
+
+    @property
+    def edited(self) -> bool:
+        """Whether either displayed side differs from the saved caption parts."""
+        return (self.original, self.translation) != (
+            self.heard_original,
+            self.heard_translation,
+        )
+
+
+def _join_parts(pieces: Iterable[str]) -> str:
+    """Join saved clauses as caption history did when they were selected."""
+    out = ""
+    for raw in pieces:
+        piece = raw.strip()
+        if not piece:
+            continue
+        if out and not (_unspaced_edge(out[-1]) or _unspaced_edge(piece[0])):
+            out += " "
+        out += piece
+    return out
+
+
+def _unspaced_edge(char: str) -> bool:
+    return any(low <= char <= high for low, high in _UNSPACED_CHARS)
 
 
 # -- finding sentences ------------------------------------------------------------
@@ -254,8 +291,14 @@ class SentenceSearch:
 
 def _prepare(sentence: SavedSentence) -> _Prepared:
     original = " " + normalized(sentence.original)
+    heard = normalized(sentence.heard_original)
+    heard_translation = normalized(sentence.heard_translation)
     return _Prepared(
-        sentence, original + " " + normalized(sentence.translation), original
+        sentence,
+        " ".join(
+            (original, normalized(sentence.translation), heard, heard_translation)
+        ),
+        original,
     )
 
 

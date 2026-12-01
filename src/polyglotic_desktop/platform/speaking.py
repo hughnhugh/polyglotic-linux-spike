@@ -33,6 +33,7 @@ Holds the words it says only while saying them: never logged.
 
 import io
 import logging
+import sqlite3
 import threading
 import time
 import wave
@@ -42,7 +43,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from polyglotic_desktop.ports.speaker import Ended, Sounding, Spoken, Voice
+from polyglotic_desktop.ports.speaker import (
+    Ended,
+    LocalPlayback,
+    Sounding,
+    Spoken,
+    Voice,
+)
 
 log = logging.getLogger(__name__)
 
@@ -205,11 +212,12 @@ class Output(Protocol):
 @dataclass
 class _Said:
     chunks: tuple[str, ...]
-    voice: Voice
+    voice: Voice | None
     rate: float
     sounding: Sounding
     ended: Ended
     spoken: Spoken | None = None
+    recording: LocalPlayback | None = None
 
 
 class SpeakerThread:
@@ -280,6 +288,16 @@ class SpeakerThread:
         spoken: Spoken,
     ) -> None:
         self._want(_Said(tuple(chunks), voice, rate, sounding, ended, spoken))
+
+    def play_clip(
+        self,
+        load: LocalPlayback,
+        sounding: Sounding,
+        ended: Ended,
+        fallback: tuple[str, Voice] | None = None,
+    ) -> None:
+        text, voice = fallback if fallback else ("", None)
+        self._want(_Said((text,), voice, 1.0, sounding, ended, recording=load))
 
     def _want(self, said: _Said) -> None:
         with self._cond:
@@ -362,6 +380,35 @@ class SpeakerThread:
 
     def _say(self, said: _Said) -> bool:
         """Says it, a chunk at a time; whether it was heard to its end."""
+        if said.recording is not None:
+            played = False
+            try:
+                for pcm, rate in said.recording():
+                    if self._interrupted():
+                        return False
+                    recorded_clip = Clip(pcm, rate)
+                    output = self._new_output()
+                    try:
+                        start = self._clock()
+                        _tell(
+                            said.sounding,
+                            start,
+                            min(recorded_clip.seconds, HUSH_AHEAD_SEC),
+                        )
+                        if not output.start(recorded_clip):
+                            return False
+                        if not self._wait(output, start, recorded_clip, said, 0):
+                            return False
+                        played = True
+                    finally:
+                        output.stop()
+            except (OSError, ValueError, RuntimeError, sqlite3.Error):
+                return False
+            if played or self._interrupted():
+                return played
+            said.recording = None
+        if said.voice is None:
+            return False
         clip = self._made(said, 0)
         for index in range(len(said.chunks)):
             if clip is None or self._interrupted():
@@ -399,6 +446,7 @@ class SpeakerThread:
         those kept if it was made lately - or what says it; None if it
         can't be made."""
         text = said.chunks[index]
+        assert said.voice is not None
         key = (said.voice.id, said.rate, text)
         if said.spoken is not None and key in self._kept:
             self._kept.move_to_end(key)
@@ -466,8 +514,19 @@ class SpeakerThread:
         (False), or it overruns (False) - telling each word as it sounds."""
         give_up = start + clip.seconds + OVERRUN_SEC
         words = list(clip.words)
+        end = start + clip.seconds
+        hushed_until = min(end, start + HUSH_AHEAD_SEC)
         while True:
             now = self._clock()
+            if (
+                said.recording is not None
+                and hushed_until < end
+                and hushed_until - now < HUSH_AHEAD_SEC / 2
+            ):
+                # A stopped two-minute clip should release capture promptly.
+                hushed_until = min(end, now + HUSH_AHEAD_SEC)
+                if hushed_until > now:
+                    _tell(said.sounding, now, hushed_until - now)
             while words and start + words[0].at <= now:
                 word = words.pop(0)
                 if said.spoken is not None:

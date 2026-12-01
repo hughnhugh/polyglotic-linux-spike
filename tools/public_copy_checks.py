@@ -95,6 +95,10 @@ POLL_S = 20
 WAIT_S = 50 * 60
 """Seconds to wait for both runs before giving up, under the job's 60 min:
 a shard's own limit is 30 min, plus a queue behind other runs."""
+MISSING_S = 3 * 60
+"""Seconds a dispatched run may be missing, 60-300: GitHub briefly returns
+404 while making a new Actions run visible; three minutes distinguishes that
+race from a run that never appeared while leaving most of `WAIT_S` to run it."""
 RETRY_S = (5, 15, 45)
 """Seconds before each new try of a call that only reads (remote_test.py,
 569: one GitHub 500 while polling once ended a run)."""
@@ -509,24 +513,45 @@ def wait(
     seen: set[tuple[str, str]] = set()
     began = time.monotonic()
     pending = dict(runs)
+    missing_since: dict[str, float] = {}
     while pending:
+        now = time.monotonic()
         for name, run_id in list(pending.items()):
-            jobs = github.read(
-                f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
-            ).get("jobs", [])
+            try:
+                jobs_answer = github.read(
+                    f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
+                )
+                run_answer = github.read(f"/repos/{PUBLIC}/actions/runs/{run_id}")
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise
+                missing_since.setdefault(name, now)
+                print(f"  {name} run {run_id} isn't visible yet (HTTP 404)", flush=True)
+                if now - missing_since[name] > MISSING_S:
+                    raise CheckError(
+                        f"{name} run {run_id} was missing for more than "
+                        f"{MISSING_S // 60} min"
+                    ) from error
+                continue
+            jobs = jobs_answer.get("jobs") if isinstance(jobs_answer, dict) else None
+            status = run_answer.get("status") if isinstance(run_answer, dict) else None
+            if not isinstance(jobs, list) or not isinstance(status, str):
+                print(f"  {name} run {run_id} isn't ready yet", flush=True)
+                continue
+            missing_since.pop(name, None)
             for job in jobs:
-                if job.get("status") == "completed" and (name, job["name"]) not in seen:
-                    seen.add((name, job["name"]))
-                    print(
-                        f"  {name} / {job['name']}: {job.get('conclusion')}", flush=True
-                    )
-            if (
-                github.read(f"/repos/{PUBLIC}/actions/runs/{run_id}").get("status")
-                == "completed"
-            ):
+                if not isinstance(job, dict):
+                    continue
+                job_name, job_status = job.get("name"), job.get("status")
+                if not isinstance(job_name, str) or not isinstance(job_status, str):
+                    continue
+                if job_status == "completed" and (name, job_name) not in seen:
+                    seen.add((name, job_name))
+                    print(f"  {name} / {job_name}: {job.get('conclusion')}", flush=True)
+            if status == "completed":
                 del pending[name]
         if pending:
-            if time.monotonic() - began > WAIT_S:
+            if now - began > WAIT_S:
                 raise CheckError(
                     f"waited {WAIT_S // 60} min for the public copy: {', '.join(pending)} not done"
                 )

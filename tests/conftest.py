@@ -29,6 +29,7 @@ pytest_plugins = (
     "tests.known_flaky_plugin",
     "tests.facades.patch_guard",
     "tests.faulthandler_kept",
+    "tests.windows_left",
     "tests.windows_exit",
 )
 

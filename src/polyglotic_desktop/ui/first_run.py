@@ -18,11 +18,30 @@ from dataclasses import dataclass
 from enum import Enum
 
 from PySide6.QtCore import QCoreApplication
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QPushButton
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+)
 
 BACK = 2
 """What a first-run screen's `exec` returns for Back (a dialog's own are 0,
 closed, and 1, accepted)."""
+
+
+def add_step(layout: QVBoxLayout, number: int) -> QLabel:
+    """Add the quiet, screen-reader-visible position in the three-step run."""
+    step = QLabel(
+        QCoreApplication.translate("FirstRun", "Step {number} of 3").format(
+            number=number
+        )
+    )
+    step.setObjectName("first_run.step")
+    step.setProperty("role", "Faint")
+    layout.addWidget(step)
+    return step
 
 
 class Answer(Enum):

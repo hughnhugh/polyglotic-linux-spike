@@ -30,6 +30,7 @@ Notice	polyglotic_desktop.ui_next.views.caption_window	Notice
 PACE_INK_CLEARANCE_PX	polyglotic_desktop.ui_next.caption_window	PACE_INK_CLEARANCE_PX
 PAD	polyglotic_desktop.ui_next.caption_surface	PAD
 PAINT_ERROR_LOG_INTERVAL_SEC	polyglotic_desktop.ui_next.views.card_window_defaults	PAINT_ERROR_LOG_INTERVAL_SEC
+PANEL_RADIUS	polyglotic_desktop.ui_next.caption_window	PANEL_RADIUS
 POINT_POLL_MS	polyglotic_desktop.ui_next.caption_window	POINT_POLL_MS
 POINT_REST	polyglotic_desktop.ui_next.caption_window	POINT_REST
 QUIET_HOVERED	polyglotic_desktop.ui_next.caption_window	QUIET_HOVERED

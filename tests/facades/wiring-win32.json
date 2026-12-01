@@ -101,7 +101,7 @@
       "stop_wanted(QString)": 1,
       "subtitles_changed(double,double)": 1,
       "timing_wanted(QString)": 1,
-      "transcript_wanted(QString)": 1,
+      "transcript_wanted(QString,PyObject)": 1,
       "translation_colours_wanted(bool)": 1,
       "translations_wanted()": 1,
       "unlock_wanted()": 1,
@@ -266,7 +266,7 @@
     "filters": [],
     "name": "",
     "receivers": {
-      "changed()": 9,
+      "changed()": 10,
       "destroyed()": 1,
       "destroyed(QObject*)": 1
     }
@@ -626,7 +626,7 @@
     "receivers": {}
   },
   "/QApplication[0]/QGestureManager[0]": {
-    "children": 15,
+    "children": 16,
     "class": "QGestureManager",
     "filters": [],
     "name": "",
@@ -668,6 +668,13 @@
     "receivers": {}
   },
   "/QApplication[0]/QGestureManager[0]/QPanGesture[14]": {
+    "children": 0,
+    "class": "QPanGesture",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/QApplication[0]/QGestureManager[0]/QPanGesture[15]": {
     "children": 0,
     "class": "QPanGesture",
     "filters": [],
@@ -890,7 +897,7 @@
     }
   },
   "/caption_window.0": {
-    "children": 62,
+    "children": 64,
     "class": "CaptionWindow",
     "filters": [
       "CaptionWindows"
@@ -936,6 +943,7 @@
       "start_like_this_wanted(bool)": 1,
       "stop_wanted()": 1,
       "timing_wanted(QString)": 1,
+      "transcript_line_wanted(int)": 1,
       "transcript_wanted()": 1,
       "translation_colours_wanted(bool)": 1,
       "unlock_wanted()": 1,
@@ -962,6 +970,13 @@
       "interval_ms": 0,
       "singleShot": true
     }
+  },
+  "/caption_window.0/Frost[0]": {
+    "children": 0,
+    "class": "Frost",
+    "filters": [],
+    "name": "",
+    "receivers": {}
   },
   "/caption_window.0/HeldSelection[0]": {
     "children": 1,
@@ -1370,7 +1385,7 @@
     }
   },
   "/caption_window.0/caption_window.band": {
-    "children": 15,
+    "children": 16,
     "class": "QWidget",
     "filters": [],
     "name": "caption_window.band",
@@ -1498,6 +1513,57 @@
       "destroyed(QObject*)": 1,
       "pressed()": 1,
       "released()": 1
+    }
+  },
+  "/caption_window.0/caption_window.band/caption_window.band.record": {
+    "children": 1,
+    "class": "RecordButton",
+    "filters": [
+      "StripTips"
+    ],
+    "name": "caption_window.band.record",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 2,
+      "destroyed(QObject*)": 2,
+      "menu_changed()": 1,
+      "pressed()": 1,
+      "recent()": 1,
+      "released()": 1,
+      "toggled(bool)": 3
+    }
+  },
+  "/caption_window.0/caption_window.band/caption_window.band.record/QMenu[0]": {
+    "children": 2,
+    "class": "QMenu",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/caption_window.0/caption_window.band/caption_window.band.record/QMenu[0]/QAction[0]": {
+    "children": 0,
+    "class": "QAction",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "changed()": 1
+    }
+  },
+  "/caption_window.0/caption_window.band/caption_window.band.record/QMenu[0]/QAction[1]": {
+    "children": 0,
+    "class": "QAction",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1,
+      "hovered()": 1,
+      "triggered()": 2,
+      "triggered(bool)": 2
     }
   },
   "/caption_window.0/caption_window.band/caption_window.band.report": {
@@ -1644,8 +1710,59 @@
       "triggered(bool)": 1
     }
   },
+  "/caption_window.0/caption_window.kept_notice": {
+    "children": 4,
+    "class": "QWidget",
+    "filters": [],
+    "name": "caption_window.kept_notice",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/caption_window.0/caption_window.kept_notice/QHBoxLayout[0]": {
+    "children": 0,
+    "class": "QHBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/caption_window.0/caption_window.kept_notice/QLabel[0]": {
+    "children": 0,
+    "class": "QLabel",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/caption_window.0/caption_window.kept_notice/caption_window.kept_notice.change": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "caption_window.kept_notice.change",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 2,
+      "destroyed(QObject*)": 2
+    }
+  },
+  "/caption_window.0/caption_window.kept_notice/caption_window.kept_notice.ok": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "caption_window.kept_notice.ok",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 2,
+      "destroyed(QObject*)": 2
+    }
+  },
   "/caption_window.0/caption_window.line_actions": {
-    "children": 3,
+    "children": 5,
     "class": "QWidget",
     "filters": [
       "caption_window.0"
@@ -1679,6 +1796,20 @@
       "released()": 1
     }
   },
+  "/caption_window.0/caption_window.line_actions/caption_window.line_actions.listen": {
+    "children": 0,
+    "class": "QToolButton",
+    "filters": [],
+    "name": "caption_window.line_actions.listen",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1,
+      "pressed()": 1,
+      "released()": 1
+    }
+  },
   "/caption_window.0/caption_window.line_actions/caption_window.line_actions.save": {
     "children": 0,
     "class": "QToolButton",
@@ -1686,6 +1817,20 @@
       "StripTips"
     ],
     "name": "caption_window.line_actions.save",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1,
+      "pressed()": 1,
+      "released()": 1
+    }
+  },
+  "/caption_window.0/caption_window.line_actions/caption_window.line_actions.transcript": {
+    "children": 0,
+    "class": "QToolButton",
+    "filters": [],
+    "name": "caption_window.line_actions.transcript",
     "receivers": {
       "clicked()": 1,
       "clicked(bool)": 1,
@@ -1897,8 +2042,6 @@
     "name": "caption_window.saved_sentences",
     "receivers": {
       "changed()": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1,
       "triggered()": 2,
       "triggered(bool)": 2
     }
@@ -2758,7 +2901,7 @@
     }
   },
   "/main_window/QWidget[0]/Content/Page[0]/qt_scrollarea_viewport/Page/QWidget[0]/Card[2]": {
-    "children": 12,
+    "children": 11,
     "class": "Card",
     "filters": [],
     "name": "Card",
@@ -2987,36 +3130,6 @@
     "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[0]/qt_scrollarea_viewport/Page/QWidget[0]/Card[2]/Topic[6]/help.topic": {
-    "children": 0,
-    "class": "WrapButton",
-    "filters": [],
-    "name": "help.topic",
-    "receivers": {
-      "toggled(bool)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[0]/qt_scrollarea_viewport/Page/QWidget[0]/Card[2]/Topic[7]": {
-    "children": 3,
-    "class": "Topic",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[0]/qt_scrollarea_viewport/Page/QWidget[0]/Card[2]/Topic[7]/Dim": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[0]/qt_scrollarea_viewport/Page/QWidget[0]/Card[2]/Topic[7]/QVBoxLayout[0]": {
-    "children": 0,
-    "class": "QVBoxLayout",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[0]/qt_scrollarea_viewport/Page/QWidget[0]/Card[2]/Topic[7]/help.topic": {
     "children": 0,
     "class": "WrapButton",
     "filters": [],
@@ -10069,7 +10182,7 @@
     "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app": {
-    "children": 7,
+    "children": 8,
     "class": "QWidget",
     "filters": [],
     "name": "settings.app",
@@ -10530,8 +10643,8 @@
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]": {
-    "children": 9,
-    "class": "Card",
+    "children": 5,
+    "class": "ClipSettings",
     "filters": [],
     "name": "Card",
     "receivers": {}
@@ -10550,30 +10663,211 @@
     "name": "CardTitle",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Dim[0]": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Dim[1]": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/QVBoxLayout[0]": {
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]": {
     "children": 2,
-    "class": "QVBoxLayout",
+    "class": "Combo",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "activated(int)": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]": {
+    "children": 4,
+    "class": "QComboBoxPrivateContainer",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "itemSelected(QModelIndex)": 1,
+      "resetButton()": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QBoxLayout[0]": {
+    "children": 0,
+    "class": "QBoxLayout",
     "filters": [],
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/QVBoxLayout[0]/Flow[0]": {
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]": {
+    "children": 6,
+    "class": "QComboBoxListView",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/QComboMenuDelegate[0]": {
     "children": 0,
-    "class": "Flow",
+    "class": "QComboMenuDelegate",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "closeEditor(QWidget*)": 1,
+      "closeEditor(QWidget*,QAbstractItemDelegate::EndEditHint)": 1,
+      "commitData(QWidget*)": 1,
+      "sizeHintChanged(QModelIndex)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/QItemSelectionModel[0]": {
+    "children": 0,
+    "class": "QItemSelectionModel",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "currentChanged(QModelIndex,QModelIndex)": 2,
+      "selectionChanged(QItemSelection,QItemSelection)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/QStyledItemDelegate[0]": {
+    "children": 0,
+    "class": "QStyledItemDelegate",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/qt_scrollarea_hcontainer": {
+    "children": 2,
+    "class": "QWidget",
+    "filters": [],
+    "name": "qt_scrollarea_hcontainer",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/qt_scrollarea_hcontainer/QBoxLayout[0]": {
+    "children": 0,
+    "class": "QBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/qt_scrollarea_hcontainer/QScrollBar[0]": {
+    "children": 0,
+    "class": "QScrollBar",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "actionTriggered(int)": 1,
+      "rangeChanged(int,int)": 1,
+      "valueChanged(int)": 2
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/qt_scrollarea_vcontainer": {
+    "children": 2,
+    "class": "QWidget",
+    "filters": [],
+    "name": "qt_scrollarea_vcontainer",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/qt_scrollarea_vcontainer/QBoxLayout[0]": {
+    "children": 0,
+    "class": "QBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/qt_scrollarea_vcontainer/QScrollBar[0]": {
+    "children": 0,
+    "class": "QScrollBar",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "actionTriggered(int)": 1,
+      "rangeChanged(int,int)": 2,
+      "valueChanged(int)": 3
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxListView[0]/qt_scrollarea_viewport": {
+    "children": 0,
+    "class": "QWidget",
+    "filters": [],
+    "name": "qt_scrollarea_viewport",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxPrivateScroller[0]": {
+    "children": 0,
+    "class": "QComboBoxPrivateScroller",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "doScroll(int)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QComboBoxPrivateContainer[0]/QComboBoxPrivateScroller[1]": {
+    "children": 0,
+    "class": "QComboBoxPrivateScroller",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "doScroll(int)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/Combo[0]/QStandardItemModel[0]": {
+    "children": 0,
+    "class": "QStandardItemModel",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "columnsAboutToBeInserted(QModelIndex,int,int)": 1,
+      "columnsAboutToBeMoved(QModelIndex,int,int,QModelIndex,int)": 1,
+      "columnsAboutToBeRemoved(QModelIndex,int,int)": 2,
+      "columnsInserted(QModelIndex,int,int)": 1,
+      "columnsMoved(QModelIndex,int,int,QModelIndex,int)": 2,
+      "columnsRemoved(QModelIndex,int,int)": 1,
+      "dataChanged(QModelIndex,QModelIndex)": 3,
+      "dataChanged(QModelIndex,QModelIndex,QList<int>)": 3,
+      "destroyed()": 4,
+      "destroyed(QObject*)": 4,
+      "headerDataChanged(Qt::Orientation,int,int)": 1,
+      "layoutAboutToBeChanged()": 1,
+      "layoutAboutToBeChanged(QList<QPersistentModelIndex>)": 1,
+      "layoutAboutToBeChanged(QList<QPersistentModelIndex>,QAbstractItemModel::LayoutChangeHint)": 1,
+      "layoutChanged()": 2,
+      "layoutChanged(QList<QPersistentModelIndex>)": 2,
+      "layoutChanged(QList<QPersistentModelIndex>,QAbstractItemModel::LayoutChangeHint)": 2,
+      "modelAboutToBeReset()": 1,
+      "modelReset()": 3,
+      "rowsAboutToBeInserted(QModelIndex,int,int)": 2,
+      "rowsAboutToBeMoved(QModelIndex,int,int,QModelIndex,int)": 1,
+      "rowsAboutToBeRemoved(QModelIndex,int,int)": 3,
+      "rowsInserted(QModelIndex,int,int)": 3,
+      "rowsMoved(QModelIndex,int,int,QModelIndex,int)": 2,
+      "rowsRemoved(QModelIndex,int,int)": 2
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/QPushButton[0]": {
+    "children": 1,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "pressed()": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/QPushButton[0]/QMenu[0]": {
+    "children": 1,
+    "class": "QMenu",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "aboutToShow()": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/QPushButton[0]/QMenu[0]/QAction[0]": {
+    "children": 0,
+    "class": "QAction",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "changed()": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/QVBoxLayout[0]": {
+    "children": 1,
+    "class": "QVBoxLayout",
     "filters": [],
     "name": "",
     "receivers": {}
@@ -10585,45 +10879,8 @@
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/settings.check_updates": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "settings.check_updates",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/settings.open_app_folder": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "settings.open_app_folder",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/settings.restart_update": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "settings.restart_update",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[3]/settings.update_found": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "settings.update_found",
-    "receivers": {}
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]": {
-    "children": 4,
+    "children": 9,
     "class": "Card",
     "filters": [],
     "name": "Card",
@@ -10643,9 +10900,30 @@
     "name": "CardTitle",
     "receivers": {}
   },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/Dim[0]": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "Dim",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/Dim[1]": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "Dim",
+    "receivers": {}
+  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/QVBoxLayout[0]": {
-    "children": 1,
+    "children": 2,
     "class": "QVBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/QVBoxLayout[0]/Flow[0]": {
+    "children": 0,
+    "class": "Flow",
     "filters": [],
     "name": "",
     "receivers": {}
@@ -10657,38 +10935,45 @@
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/SwitchRow[0]": {
-    "children": 3,
-    "class": "SwitchRow",
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/settings.check_updates": {
+    "children": 0,
+    "class": "QPushButton",
     "filters": [],
-    "name": "",
-    "receivers": {}
+    "name": "settings.check_updates",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1
+    }
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/SwitchRow[0]/Faint": {
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/settings.open_app_folder": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "settings.open_app_folder",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/settings.restart_update": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "settings.restart_update",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/settings.update_found": {
     "children": 0,
     "class": "Text",
     "filters": [],
-    "name": "Faint",
+    "name": "settings.update_found",
     "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/SwitchRow[0]/QVBoxLayout[0]": {
-    "children": 0,
-    "class": "QVBoxLayout",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[4]/SwitchRow[0]/settings.start_at_sign_in": {
-    "children": 0,
-    "class": "SwitchButton",
-    "filters": [],
-    "name": "settings.start_at_sign_in",
-    "receivers": {
-      "toggled(bool)": 1
-    }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]": {
-    "children": 7,
+    "children": 4,
     "class": "Card",
     "filters": [],
     "name": "Card",
@@ -10708,37 +10993,9 @@
     "name": "CardTitle",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/Dim": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Dim",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/Faint": {
-    "children": 0,
-    "class": "Text",
-    "filters": [],
-    "name": "Faint",
-    "receivers": {}
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/QVBoxLayout[0]": {
-    "children": 3,
+    "children": 1,
     "class": "QVBoxLayout",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/QVBoxLayout[0]/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/QVBoxLayout[0]/Flow[1]": {
-    "children": 0,
-    "class": "Flow",
     "filters": [],
     "name": "",
     "receivers": {}
@@ -10750,7 +11007,100 @@
     "name": "",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/settings.notices": {
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/SwitchRow[0]": {
+    "children": 3,
+    "class": "SwitchRow",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/SwitchRow[0]/Faint": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "Faint",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/SwitchRow[0]/QVBoxLayout[0]": {
+    "children": 0,
+    "class": "QVBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/SwitchRow[0]/settings.start_at_sign_in": {
+    "children": 0,
+    "class": "SwitchButton",
+    "filters": [],
+    "name": "settings.start_at_sign_in",
+    "receivers": {
+      "toggled(bool)": 1
+    }
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]": {
+    "children": 7,
+    "class": "Card",
+    "filters": [],
+    "name": "Card",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/CardMark": {
+    "children": 0,
+    "class": "GlyphTile",
+    "filters": [],
+    "name": "CardMark",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/CardTitle": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "CardTitle",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/Dim": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "Dim",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/Faint": {
+    "children": 0,
+    "class": "Text",
+    "filters": [],
+    "name": "Faint",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/QVBoxLayout[0]": {
+    "children": 3,
+    "class": "QVBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/QVBoxLayout[0]/Flow[0]": {
+    "children": 0,
+    "class": "Flow",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/QVBoxLayout[0]/Flow[1]": {
+    "children": 0,
+    "class": "Flow",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/QVBoxLayout[0]/QHBoxLayout[0]": {
+    "children": 0,
+    "class": "QHBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/settings.notices": {
     "children": 0,
     "class": "QPushButton",
     "filters": [],
@@ -10760,7 +11110,7 @@
       "clicked(bool)": 1
     }
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[5]/settings.tell_us": {
+  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.app/Card[6]/settings.tell_us": {
     "children": 0,
     "class": "QToolButton",
     "filters": [],
@@ -11541,14 +11891,15 @@
     "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bar": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.bar",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bar/QGridLayout[0]": {
@@ -11635,57 +11986,16 @@
     "name": "hotkeys.bar.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bar/hotkeys.bar.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.bar.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bar/hotkeys.bar.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bar/hotkeys.bar.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bar/hotkeys.bar.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bigger": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.bigger",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bigger/QGridLayout[0]": {
@@ -11772,57 +12082,16 @@
     "name": "hotkeys.bigger.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bigger/hotkeys.bigger.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.bigger.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bigger/hotkeys.bigger.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bigger/hotkeys.bigger.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.bigger/hotkeys.bigger.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.copy": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.copy",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.copy/QGridLayout[0]": {
@@ -11909,57 +12178,16 @@
     "name": "hotkeys.copy.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.copy/hotkeys.copy.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.copy.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.copy/hotkeys.copy.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.copy/hotkeys.copy.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.copy/hotkeys.copy.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.hide": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.hide",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.hide/QGridLayout[0]": {
@@ -12046,57 +12274,16 @@
     "name": "hotkeys.hide.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.hide/hotkeys.hide.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.hide.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.hide/hotkeys.hide.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.hide/hotkeys.hide.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.hide/hotkeys.hide.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.live": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.live",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.live/QGridLayout[0]": {
@@ -12183,57 +12370,16 @@
     "name": "hotkeys.live.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.live/hotkeys.live.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.live.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.live/hotkeys.live.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.live/hotkeys.live.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.live/hotkeys.live.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.lock": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.lock",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.lock/QGridLayout[0]": {
@@ -12320,57 +12466,16 @@
     "name": "hotkeys.lock.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.lock/hotkeys.lock.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.lock.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.lock/hotkeys.lock.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.lock/hotkeys.lock.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.lock/hotkeys.lock.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.pause": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.pause",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.pause/QGridLayout[0]": {
@@ -12457,57 +12562,16 @@
     "name": "hotkeys.pause.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.pause/hotkeys.pause.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.pause.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.pause/hotkeys.pause.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.pause/hotkeys.pause.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.pause/hotkeys.pause.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.preset": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.preset",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.preset/QGridLayout[0]": {
@@ -12594,48 +12658,6 @@
     "name": "hotkeys.preset.note",
     "receivers": {}
   },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.preset/hotkeys.preset.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.preset.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.preset/hotkeys.preset.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.preset/hotkeys.preset.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.preset/hotkeys.preset.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.reset": {
     "children": 0,
     "class": "QPushButton",
@@ -12647,14 +12669,15 @@
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.smaller": {
-    "children": 7,
+    "children": 6,
     "class": "HotkeyLine",
     "filters": [],
     "name": "hotkeys.smaller",
     "receivers": {
       "alternative_chosen(QString)": 1,
       "destroyed()": 1,
-      "destroyed(QObject*)": 1
+      "destroyed(QObject*)": 1,
+      "scope_changed(QString)": 1
     }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.smaller/QGridLayout[0]": {
@@ -12740,48 +12763,6 @@
     "filters": [],
     "name": "hotkeys.smaller.note",
     "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.smaller/hotkeys.smaller.scope": {
-    "children": 3,
-    "class": "Segmented",
-    "filters": [],
-    "name": "hotkeys.smaller.scope",
-    "receivers": {
-      "changed(PyObject)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.smaller/hotkeys.smaller.scope/Flow[0]": {
-    "children": 0,
-    "class": "Flow",
-    "filters": [],
-    "name": "",
-    "receivers": {}
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.smaller/hotkeys.smaller.scope/QPushButton[0]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
-  },
-  "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_card/hotkeys.smaller/hotkeys.smaller.scope/QPushButton[1]": {
-    "children": 0,
-    "class": "QPushButton",
-    "filters": [],
-    "name": "",
-    "receivers": {
-      "clicked()": 1,
-      "clicked(bool)": 1,
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.hotkeys/settings.hotkeys_for_others": {
     "children": 10,
@@ -13120,10 +13101,7 @@
     "class": "QWidget",
     "filters": [],
     "name": "settings.look",
-    "receivers": {
-      "destroyed()": 1,
-      "destroyed(QObject*)": 1
-    }
+    "receivers": {}
   },
   "/main_window/QWidget[0]/Content/Page[4]/qt_scrollarea_viewport/Page/QWidget[0]/settings.look/QVBoxLayout[0]": {
     "children": 0,
@@ -14227,7 +14205,7 @@
     "receivers": {}
   },
   "/transcript_window": {
-    "children": 8,
+    "children": 9,
     "class": "TranscriptWindow",
     "filters": [],
     "name": "transcript_window",
@@ -14293,6 +14271,71 @@
     "filters": [],
     "name": "transcript_window.foot",
     "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/transcript_window/transcript_window.line_navigation": {
+    "children": 5,
+    "class": "QWidget",
+    "filters": [],
+    "name": "transcript_window.line_navigation",
+    "receivers": {
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/transcript_window/transcript_window.line_navigation/QHBoxLayout[0]": {
+    "children": 0,
+    "class": "QHBoxLayout",
+    "filters": [],
+    "name": "",
+    "receivers": {}
+  },
+  "/transcript_window/transcript_window.line_navigation/QPushButton[0]": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 1,
+      "destroyed(QObject*)": 1
+    }
+  },
+  "/transcript_window/transcript_window.line_navigation/QPushButton[1]": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 2,
+      "destroyed(QObject*)": 2
+    }
+  },
+  "/transcript_window/transcript_window.line_navigation/QPushButton[2]": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
+      "destroyed()": 2,
+      "destroyed(QObject*)": 2
+    }
+  },
+  "/transcript_window/transcript_window.line_navigation/QPushButton[3]": {
+    "children": 0,
+    "class": "QPushButton",
+    "filters": [],
+    "name": "",
+    "receivers": {
+      "clicked()": 1,
+      "clicked(bool)": 1,
       "destroyed()": 1,
       "destroyed(QObject*)": 1
     }

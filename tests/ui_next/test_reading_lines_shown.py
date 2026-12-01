@@ -362,7 +362,7 @@ def test_pinyin_comes_once_the_dictionary_is_read(qapp: QApplication) -> None:
     assert drawn(window) == 0
     learner = window.learner
     assert learner is not None
-    learner.dictionary.prepare()  # type: ignore[union-attr]
+    learner.dictionary.prepare()
     window.dictionary_ready()
     window.canvas.repaint()
     assert drawn(window) > 4

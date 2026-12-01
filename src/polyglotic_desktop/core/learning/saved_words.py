@@ -51,6 +51,8 @@ class SavedWord:
     source_sentence: str  # the line it was saved from; stays on this PC
     source_translation: str  # that line's translation, if any
     saved_at: datetime
+    note: str = ""  # the learner's own note; stays on this PC
+    note_edited_at: datetime | None = None
 
     @property
     def is_chinese(self) -> bool:

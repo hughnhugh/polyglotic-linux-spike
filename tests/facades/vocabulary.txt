@@ -4,6 +4,7 @@ Changed	polyglotic_desktop.core.learning.vocabulary	Changed
 EntryText	polyglotic_desktop.core.learning.vocabulary	EntryText
 FactsLookup	polyglotic_desktop.core.learning.vocabulary	FactsLookup
 FactsRead	polyglotic_desktop.core.learning.vocabulary	FactsRead
+KEEP_HEARING_MIN	polyglotic_desktop.core.learning.vocabulary	KEEP_HEARING_MIN
 LineSource	polyglotic_desktop.core.learning.vocabulary	LineSource
 QUIET_SET	polyglotic_desktop.core.learning.vocabulary	QUIET_SET
 Vocabulary	polyglotic_desktop.core.learning.vocabulary	Vocabulary

@@ -232,5 +232,11 @@ def test_words_shows_the_summary_line_and_words_met(
     page.refresh()
     assert page.first.heard.met.number.text() == "3"
     assert page.first.heard.met.meaning.text() == "+3 new in the last 7 days"
-    assert page.first.summary.text() == "3 met" and not page.first.summary.isHidden()
+    assert page.first.summary.text() == "3 met"
+    # The summary is Progress's own line (1258): a refresh never shows it over
+    # Sentences, where the page opens, and opening Progress shows it.
+    assert page.first.summary.isHidden()
+    page.tabs.setCurrentIndex(3)
+    settle()
+    assert not page.first.summary.isHidden()
     page.close()

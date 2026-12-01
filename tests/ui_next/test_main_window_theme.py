@@ -247,6 +247,44 @@ def test_pages_styled_ahead_one_a_turn_and_their_first_show_restyles_nothing(
         style.use(style.Theme())
 
 
+def test_pages_prepare_after_their_own_style_turn_and_only_while_hidden(
+    qapp: QApplication,
+) -> None:
+    """Post-start preparation is neither startup work nor part of restyling."""
+
+    class Prepared(QWidget):
+        def __init__(self) -> None:
+            super().__init__()
+            self.prepared = 0
+
+        def prepare_ahead(self) -> None:
+            self.prepared += 1
+
+    window = MainWindow(QAction("Quit"))
+    shown, settings = Prepared(), Prepared()
+    try:
+        window.add_page("home", "Home", shown)
+        window.add_page("settings", "Settings", settings)
+        window.show()
+        qapp.processEvents()
+
+        assert settings.prepared == shown.prepared == 0
+        window.style_ahead()
+        # Settings has been restyled synchronously, but preparation owns the
+        # following event-loop turn.  The page on show is never prepared.
+        assert settings.styleSheet() == window.sheet
+        assert settings.prepared == shown.prepared == 0
+        qapp.processEvents()
+        assert settings.prepared == 1
+        assert shown.prepared == 0
+
+        window.style_ahead()
+        qapp.processEvents()
+        assert settings.prepared == 1
+    finally:
+        _close(window)
+
+
 def test_the_margins_beside_a_column_are_the_themes_background(
     window: MainWindow, qapp: QApplication
 ) -> None:

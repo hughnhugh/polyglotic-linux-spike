@@ -15,6 +15,7 @@ from collections.abc import Callable
 from functools import cache
 
 from polyglotic_desktop.adapters.spaced_split import SpacedSplit
+from polyglotic_desktop.app.learning.word_data import LineWordsCache
 from polyglotic_desktop.core.learning.languages import learned_code
 from polyglotic_desktop.core.lexicon.basic import BasicDictionary
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary, is_han
@@ -107,16 +108,21 @@ def count_chinese_words(
     dictionary: ChineseDictionary,
     text: str,
     fallback: WordCount = count_spoken_words,
+    cache: LineWordsCache | None = None,
 ) -> int:
     """Count Chinese dictionary words plus any non-Han words/numbers in `text`."""
     total = 0
-    for start, end in dictionary.split(text):
+    words = (cache or LineWordsCache()).line_words(
+        dictionary, text, dictionary.language, ""
+    )
+    for piece in words.pieces:
+        start, end = piece.start, piece.end
         if is_han(text[start]):
             total += 1
         else:
-            piece = text[start:end]
-            if any(char.isalnum() for char in piece):
-                total += fallback(piece, None)
+            run = text[start:end]
+            if any(char.isalnum() for char in run):
+                total += fallback(run, None)
     return total
 
 
@@ -134,6 +140,10 @@ def spoken_word_counter(
     back to ICU/spaced word counts when no dictionary split applies.
     """
 
+    # This closure is the pace counter's composition-owned instance. It is
+    # separate from LearningTools because pace can be called off the Qt thread.
+    line_cache = LineWordsCache()
+
     def count(text: str, language: str | None) -> int:
         if not text or not text.strip():
             return 0
@@ -142,12 +152,18 @@ def spoken_word_counter(
             if dictionary is not None:
                 try:
                     if isinstance(dictionary, ChineseDictionary):
-                        return count_chinese_words(dictionary, text, fallback)
+                        return count_chinese_words(
+                            dictionary, text, fallback, cache=line_cache
+                        )
                     if isinstance(dictionary, BasicDictionary):
                         if not dictionary.is_absent and not isinstance(
                             dictionary.word_split, SpacedSplit
                         ):
-                            return len(dictionary.split(text))
+                            return len(
+                                line_cache.line_words(
+                                    dictionary, text, dictionary.language, ""
+                                ).pieces
+                            )
                     elif not isinstance(dictionary, SpacedSplit):
                         return len(dictionary.words(text))
                 except Exception as exc:  # noqa: BLE001

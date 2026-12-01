@@ -479,6 +479,12 @@ CAPTION_BADGE_INSET = (3, 8)
 """Logical pixels, 0–12. Round the state badge and leave space around its words."""
 
 
+def page_colour(t: Theme) -> str:
+    """A page's background in theme `t` (`#Page`), and what's pinned over
+    it: the pinned card's name, Look's pinned preview (polyglotic-hq 1110)."""
+    return t["BG"] if t.dark else t["SURFACE"]
+
+
 def stylesheet(t: Theme) -> str:
     """A window's stylesheet in theme `t`'s colours, its text at the text
     size now (`px`): today's, and the new parts'."""
@@ -487,7 +493,7 @@ def stylesheet(t: Theme) -> str:
     TEXT, TEXT_DIM, TEXT_FAINT = t["TEXT"], t["TEXT_DIM"], t["TEXT_FAINT"]
     ACCENT, ACCENT_HOVER, ACCENT_TEXT = t["ACCENT"], t["ACCENT_HOVER"], t["ACCENT_TEXT"]
     FOCUS, MARKER, WARNING = t["FOCUS"], t["MARKER"], t["WARNING"]
-    content = BG if t.dark else SURFACE
+    content = page_colour(t)
     section_pills = "\n".join(
         f'#NavButton[section="{section}"]:checked {{ background: {rgba(t[token], SIDEBAR_PILL_ALPHA)}; }}'
         for section, token in SIDEBAR_SECTION_TOKENS.items()

@@ -152,6 +152,7 @@ class HelpPage(Page):
         chinese: bool = True,
         learning_set_aside: Callable[[], SetAsideLearningData | None] = lambda: None,
         learning_unsaved: Callable[[], bool] = lambda: False,
+        transcripts_kept: Callable[[], bool] = lambda: False,
     ) -> None:
         """`dictionary_problem`: why the learner's dictionary is out, if it
         is; `chinese`: it's a Chinese learner's (else an English one's);
@@ -164,6 +165,7 @@ class HelpPage(Page):
         self._chinese = chinese
         self._learning_set_aside = learning_set_aside
         self._learning_unsaved = learning_unsaved
+        self._transcripts_kept = transcripts_kept
         self._whats_new_kept = False
         self.links: tuple[Link, ...] = ()
         self.problem: DictionaryProblem | None = None
@@ -469,7 +471,9 @@ class HelpPage(Page):
             row.setColumnMinimumWidth(0, max(style.px(MARK_INDENT), widest + 6))
         broken_before = False
         for link in self.links:
-            title, fix = words(link, broken_before, self._hotkeys)
+            title, fix = words(
+                link, broken_before, self._hotkeys, self._transcripts_kept()
+            )
             self._say(self.marks[link.step], self.rows[link.step], link.status, title)
             self.fixes[link.step].setText(fix)
             self.fixes[link.step].setHidden(not fix)
@@ -540,7 +544,10 @@ def learning_set_aside(
 
 
 def words(
-    link: Link, after_trouble: bool, hotkeys: Collection[str] = HOTKEYS
+    link: Link,
+    after_trouble: bool,
+    hotkeys: Collection[str] = HOTKEYS,
+    transcripts_kept: bool = False,
 ) -> tuple[str, str]:
     """A link's line and, under it, its fix (if broken) or what it's
     waiting for (if it's the one being waited on). `hotkeys`: those that
@@ -549,7 +556,7 @@ def words(
     if link.status is Status.BROKEN and link.cause is not None:
         return unreachable_words(link.cause)  # Home's words (251)
     if link.status is Status.BROKEN and link.problem is not None:
-        return problem(link.problem, name, hotkeys)
+        return problem(link.problem, name, hotkeys, transcripts_kept)
     if link.status is Status.OK:
         return {
             Step.CONNECTED: _tr("Signed in and connected to the server"),
@@ -577,7 +584,10 @@ def words(
 
 
 def problem(
-    found: Problem, name: str, hotkeys: Collection[str] = HOTKEYS
+    found: Problem,
+    name: str,
+    hotkeys: Collection[str] = HOTKEYS,
+    transcripts_kept: bool = False,
 ) -> tuple[str, str]:
     """A broken link's line and its likely fix. The server unreachable is
     said by its cause (`words`); without one, as nothing answering.
@@ -591,10 +601,18 @@ def problem(
         ),
         Problem.PLUS_ENDED: (
             _tr("Plus has ended"),
-            _tr(
-                "Get Plus on Account, and captions start again by themselves. "
-                "Your words and lookups stay; a transcript is gone when you quit, "
-                "unless you save it."
+            (
+                _tr(
+                    "Get Plus on Account, and captions start again by themselves. "
+                    "Your words, lookups and sessions stay until you delete them, "
+                    "except sessions you mark Don't keep."
+                )
+                if transcripts_kept
+                else _tr(
+                    "Get Plus on Account, and captions start again by themselves. "
+                    "Your words and lookups stay; a transcript is gone when you quit, "
+                    "unless you save it."
+                )
             ),
         ),
         Problem.UPDATE_NEEDED: (
@@ -1154,13 +1172,6 @@ def questions() -> list[tuple[str, str]]:
                     "word counts are shared only if you turn them on (Account > Choose "
                     "what to share). The privacy notice has the rest."
                 ),
-            ),
-        ),
-        (
-            _tr("Captioning other people"),
-            _tr(
-                "In some places, everyone in a conversation has to agree before it's captioned. "
-                "Tell the people you're talking with."
             ),
         ),
         (

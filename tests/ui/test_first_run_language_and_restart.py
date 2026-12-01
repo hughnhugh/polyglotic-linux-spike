@@ -39,8 +39,10 @@ from polyglotic_desktop.main import (
 from polyglotic_desktop.ports.consent import Agreement, ConsentChoice
 from polyglotic_desktop.ports.one_copy import CopyLock
 from polyglotic_desktop.ui import interface_language, one_copy
+from polyglotic_desktop.ui.consent import ConsentDialog
 from polyglotic_desktop.ui.language_picker import LanguagePicker
 from polyglotic_desktop.ui.settings import Settings
+from polyglotic_desktop.ui.sign_in import SignInDialog
 from polyglotic_desktop.ui_next.settings_page import SettingsPage
 from polyglotic_desktop.ui_next.views.caption_window import (
     STORED_KEY,
@@ -77,6 +79,20 @@ def never_code(typed: str) -> None:
 
 
 # -- Step 1 widget: languages, keyboard, screen reader, translation note ----------
+
+
+def test_each_first_run_screen_names_its_step(qapp: QApplication) -> None:
+    language = LanguagePicker(interface_language.picker(), "en")
+    data = ConsentDialog()
+    sign_in = SignInDialog(never_code)
+    try:
+        assert language.step.text() == "Step 1 of 3"
+        assert data.step.text() == "Step 2 of 3"
+        assert sign_in.step.text() == "Step 3 of 3"
+    finally:
+        for dialog in (language, data, sign_in):
+            dialog.close()
+            dialog.deleteLater()
 
 
 def test_language_picker_lists_all_languages_by_own_name_and_updates_note(
@@ -299,6 +315,66 @@ def test_back_from_step_2_after_relaunch_can_change_language_again(
     assert store.values["interface_language"] == "ja"
     assert store.values["targets"] == ["ja"]
     assert store.values["first_run_step"] == "consent"
+
+
+def test_back_keeps_the_language_and_data_choices(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both backwards journeys reuse the screen, including its draft controls."""
+    store = MemorySettingsStore()
+
+    def choose_data_then_back(dialog: ConsentDialog) -> int:
+        dialog.usage.setChecked(False)
+        dialog.crashes.setChecked(True)
+        dialog.exposures.setChecked(True)
+        dialog.word_gaps.setChecked(False)
+        assert dialog.agree is not None
+        dialog.agree.setChecked(True)
+        return back(dialog)
+
+    def language_is_kept(dialog: LanguagePicker) -> int:
+        assert dialog.chosen() == "de"
+        dialog.accept()
+        return 1
+
+    def data_is_kept_then_continue(dialog: ConsentDialog) -> int:
+        assert dialog.choices() == (False, True, True, False)
+        dialog.accept()
+        return 1
+
+    seen = scripted(
+        monkeypatch,
+        [
+            ("LanguagePicker", pick_language("de")),
+            ("ConsentDialog", choose_data_then_back),
+            ("LanguagePicker", language_is_kept),
+            ("ConsentDialog", data_is_kept_then_continue),
+            ("SignInDialog", back),
+            ("ConsentDialog", data_is_kept_then_continue),
+            ("SignInDialog", closed),
+        ],
+    )
+
+    started = first_run(
+        store,
+        Built(),
+        None,
+        never_code,
+        windows_languages=["de-DE"],
+        running_language="de",
+    )
+
+    assert started.first is not None
+    assert started.first.choices == (False, True, True, False)
+    assert seen == [
+        ("LanguagePicker", False),
+        ("ConsentDialog", True),
+        ("LanguagePicker", False),
+        ("ConsentDialog", True),
+        ("SignInDialog", True),
+        ("ConsentDialog", True),
+        ("SignInDialog", True),
+    ]
 
 
 # -- Default translate-into language mapping & preservation -----------------------

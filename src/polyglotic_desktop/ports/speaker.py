@@ -16,7 +16,7 @@ Times are on the app's clock (`time.perf_counter`, the captures' clock too):
 out (`SpeechPipeline.hush`).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from enum import IntEnum
 from typing import Protocol
@@ -93,6 +93,22 @@ class Speaker(Protocol):
 
     def stop(self) -> None:
         """Stops what it says now, if anything (its `ended` is told False)."""
+        ...
+
+
+type LocalPlayback = Callable[[], Iterator[tuple[bytes, int]]]
+
+
+class ClipSpeaker(Protocol):
+    def play_clip(
+        self,
+        load: LocalPlayback,
+        sounding: Sounding,
+        ended: Ended,
+        fallback: tuple[str, Voice] | None = None,
+    ) -> None:
+        """Read mono PCM16 blocks and sample rates on the speaker thread. An
+        empty recording uses the sentence and voice in fallback, if supplied."""
         ...
 
 

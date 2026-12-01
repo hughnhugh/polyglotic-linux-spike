@@ -302,8 +302,7 @@ def linked_and_in_deck(lab: Lab) -> QWidget:
 
 
 def linked_arrows(lab: Lab) -> QWidget:
-    """Word links as Arrows: each linked word's underline, and a curve down
-    to its counterpart (F7, 249)."""
+    """Word links as Arrows: a curve from each word to its counterpart."""
     found = windows(lab, CaptionLook(word_links=WordLinks.ARROWS))
     lab.pump()
     shown = window_of(found)

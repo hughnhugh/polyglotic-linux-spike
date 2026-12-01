@@ -117,7 +117,9 @@ from polyglotic_desktop.ui_next.views.caption_window import (
     TRANSLATION_SIZES,
 )
 from polyglotic_desktop.ui_next.views.captions import CAPTION_TEXT_SIZES
+from polyglotic_desktop.ui_next.views.frost import menu_tint
 from polyglotic_desktop.ui_next.views.placement import Rect
+from polyglotic_desktop.ui_next.window_backdrop import Frost
 from polyglotic_desktop.ui_next.word_classes import WordClassLegend
 
 if TYPE_CHECKING:
@@ -136,6 +138,18 @@ LIST_HEIGHT = 180
 TEXT, DIM, SURFACE, LINE, ACCENT = "#e9ecf2", "#a0a8b6", "#191d24", "#2a303b", "#7c9cff"
 INK = (ACCENT, DIM, SURFACE)
 """The row buttons' tick and switch: the accent, dimmed, and the knob on it."""
+RADIUS = 10
+"""Logical px: the popover's corners."""
+
+
+def frosted_tint() -> float:
+    """Its tint's opacity while frosted (1105): the least at which its text,
+    its notes and the accent keep `views.frost.MENU_TEXT_FLOOR` over the
+    worst video (0.88 at the shipped 4.5, worked out 2026-11-29: the accent
+    needs most)."""
+    return menu_tint(SURFACE, (TEXT, DIM, ACCENT))
+
+
 RECOMMENDED_TAG_RADIUS = 6
 """Logical px (2, 3, 6, 8, 9, 10, 12 design scale): corner radius of the quiet Recommended tag in popovers (638)."""
 RECOMMENDED_TAG_INSET = (1, 6)
@@ -450,6 +464,8 @@ class SettingsPopover(QWidget):
         self.setFont(style.ui_font())  # a window: it doesn't take its owner's
         self._styled_at = style.text_scale()
         self.setStyleSheet(_style())
+        self.frost = Frost(self, lambda: (window.look.frosted, SURFACE), RADIUS)
+        """Frosted's material under its tint, as its window's (1105)."""
         self.width_at_100 = WIDTH
         """Its width at 100 % text size (`WIDTH`; the set-up's is wider)."""
         self.from_left = rows == LANGUAGE_ROWS
@@ -1328,9 +1344,12 @@ class SettingsPopover(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        surface = QColor(SURFACE)
+        surface.setAlphaF(self.frost.tint(frosted_tint()))  # solid unless frosted
         painter.setPen(QColor(LINE))
-        painter.setBrush(QColor(SURFACE))
+        painter.setBrush(surface)
+        radius = self.frost.corner(RADIUS)  # Windows 11's 8 while frosted (1105)
         painter.drawRoundedRect(
-            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10
+            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius
         )
         painter.end()

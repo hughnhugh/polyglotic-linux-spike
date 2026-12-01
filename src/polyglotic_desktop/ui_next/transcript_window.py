@@ -109,6 +109,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QScrollBar,
     QSizePolicy,
@@ -132,7 +133,9 @@ from polyglotic_desktop.core.listening.transcript import (
     as_text,
     translation_text,
 )
+from polyglotic_desktop.core.shared.tunables import tunable
 from polyglotic_desktop.perf import spans
+from polyglotic_desktop.ports.history import LineRef
 from polyglotic_desktop.ui_next import glyphs, reading_lines, style, wheel
 from polyglotic_desktop.ui_next.caption_layout import (
     CaptionLayout,
@@ -166,6 +169,16 @@ from polyglotic_desktop.ui_next.languages import (
     shown_name,
     spoken_names,
     target_languages,
+)
+from polyglotic_desktop.ui_next.line_actions import (
+    LineActionKey,
+    LineSpeaker,
+    add_to_menu,
+    by_key,
+    listen_action,
+)
+from polyglotic_desktop.ui_next.line_actions import (
+    actions as declared_line_actions,
 )
 from polyglotic_desktop.ui_next.lookup_card import (
     LookupCard,
@@ -220,6 +233,13 @@ from polyglotic_desktop.ui_next.views.transcript import (
 )
 
 PAD = 16
+FOCUSED_LINE_ALPHA = tunable(
+    "transcript_focused_line_alpha",
+    0.16,
+    "ratio",
+    (0.08, 0.30),
+    source="933 actions-1: visible focus tint without obscuring caption text",
+)
 """Pixels around the lines."""
 GAP = 14
 """Pixels between lines, at text size 1.0."""
@@ -442,12 +462,15 @@ class TranscriptList(QWidget):
         self._formats: dict[tuple[str, str], QTextCharFormat] = {}
         self._syncing = False
         self._saved_occurrences: SavedLines = {}
+        self.line_speaker: LineSpeaker | None = None
+        self.line_for: Callable[[object], LineRef | None] = lambda _key: None
         """Its lines in Saved sentences (`SavedLines`): a line heard is one
         bookmark; kept up to date by `learning_changed`."""
         self.bar = QScrollBar(Qt.Orientation.Vertical, self)
         self.bar.setObjectName("transcript_window.scrollbar")
         self.bar.setCursor(Qt.CursorShape.ArrowCursor)
         self.bar.valueChanged.connect(self._bar_moved)
+        self.focused_line: int | None = None
 
     # -- measuring --------------------------------------------------------------------
 
@@ -710,6 +733,18 @@ class TranscriptList(QWidget):
             laid = self._laid(line)
             rows_top = top + heading.height + HEADING_GAP * self._scale()
             at = QPointF(PAD, rows_top)
+            if self.focused_line == line.key:
+                tint = QColor(colors.focus)
+                tint.setAlphaF(FOCUSED_LINE_ALPHA.value)
+                painter.fillRect(
+                    QRectF(
+                        PAD / 2,
+                        top - 2,
+                        width + PAD,
+                        rows_top - top + laid.height + 4,
+                    ),
+                    tint,
+                )
             if self.hovered is not None and self.hovered.key == line.key:
                 self._paint_hovered(painter, laid, at, self.hovered)
             self._paint_selected(painter, line, laid, at)
@@ -731,8 +766,11 @@ class TranscriptList(QWidget):
             self._paint_empty(painter)
         painter.end()
         self.shown = len(placed)
+        fresh = self._drawn_revision != self.transcript.revision
         self._drawn_revision = self.transcript.revision
         self._sync_bar(lines, placed)
+        if fresh:
+            self._follow_card()
 
     def _heading_marks(self, heading: _Heading) -> list[QTextLayout.FormatRange]:
         found = []
@@ -866,6 +904,18 @@ class TranscriptList(QWidget):
             self.transcript.scroll.anchor = Anchor(lines[0].key, 0.0)
             self.update()
             self.scrolled.emit()
+
+    def show_line(self, key: int) -> bool:
+        """Anchor the viewport at `key`, without changing the search."""
+        lines = self.transcript.lines
+        at = bisect.bisect_left(lines, key, key=lambda line: line.key)
+        if at == len(lines) or lines[at].key != key:
+            return False
+        self.transcript.scroll.anchor = Anchor(key, 0.0)
+        self.focused_line = key
+        self.update()
+        self.scrolled.emit()
+        return True
 
     # -- events ---------------------------------------------------------------------
 
@@ -1110,6 +1160,12 @@ class TranscriptList(QWidget):
         if self.learner is None or found is None or not worth_saving(found):
             return
         vocabulary = self.learner.of(found.language).vocabulary
+        assert self.anchor is not None and self.head is not None
+        pieces = selected_pieces(self.transcript.lines, self.anchor, self.head)
+        caption_ids = {line.caption_id for line, *_rest in pieces}
+        reference = (
+            self.line_for(next(iter(caption_ids))) if len(caption_ids) == 1 else None
+        )
         into = menu.addMenu(save_to_text())
         for category in vocabulary.categories:
 
@@ -1120,6 +1176,9 @@ class TranscriptList(QWidget):
                     found.translation,
                     chosen.id,
                     found.translation_language,
+                    reference.session_id if reference is not None else None,
+                    reference.line_number if reference is not None else None,
+                    captions=found.captions,
                 )
                 said = saved_to_text(chosen.name)
                 show_toast(said, self, QCursor.pos())
@@ -1242,7 +1301,20 @@ class TranscriptList(QWidget):
             return
         found = self.word_at(word)
         if found is not None:
-            card.hover(found)
+            card.hover(found, self)
+
+    def _follow_card(self) -> None:
+        """What's drawn changed: the card's word from here, re-read as its
+        caption is now (`CaptionWindow.follow_card`; polyglotic-hq 1111)."""
+        card = self.card
+        if card is None:
+            return
+        key = card.following(self)
+        if key is None:
+            return
+        found = self.word_at(Marked(*key))
+        if found is not None:
+            card.follow(found, self)
 
     def word_at(self, marked: Marked) -> WordAt | None:
         """What the lookup needs for `marked`: the word, its context (its
@@ -1320,7 +1392,12 @@ class TranscriptList(QWidget):
         translation (with one shown), then its bookmark's Save or Unsave
         caption (polyglotic-hq 1010) where there's a learner."""
         menu = QMenu(self)
-        menu.addAction(_tr("Copy"), lambda: self.copy_wanted.emit(line.key, "both"))
+        declared = declared_line_actions(saved=line.key in self._saved_occurrences)
+        add_to_menu(
+            menu,
+            by_key(declared, LineActionKey.COPY),
+            lambda: self.copy_wanted.emit(line.key, "both"),
+        )
         menu.addAction(
             _tr("Copy what was said"),
             lambda: self.copy_wanted.emit(line.key, "said"),
@@ -1330,13 +1407,44 @@ class TranscriptList(QWidget):
                 _tr("Copy the translation"),
                 lambda: self.copy_wanted.emit(line.key, "translation"),
             )
+        if self.line_speaker is not None:
+            row = next((row for row in line.rows if row.kind is RowKind.ORIGINAL), None)
+            saved = self._saved_occurrences.get(line.key)
+            playing = bool(
+                row is not None
+                and self.line_speaker.playing(
+                    row.text,
+                    str(row.language or ""),
+                    str(saved[1]) if saved is not None else None,
+                )
+            )
+            add_to_menu(
+                menu,
+                listen_action(playing),
+                lambda: self.listen_line(line),
+            )
         if self.learner is not None:
-            saved = line.key in self._saved_occurrences
-            menu.addAction(
-                _tr("Unsave caption") if saved else _tr("Save caption"),
+            add_to_menu(
+                menu,
+                by_key(declared, LineActionKey.SAVE),
                 lambda: self.save_line(line),
             )
         return menu
+
+    def listen_line(self, line: Line) -> bool:
+        """Listen: a saved line's own recorded clip first, else the original
+        row in the PC's voice, through the injected Speaker port."""
+        row = next((row for row in line.rows if row.kind is RowKind.ORIGINAL), None)
+        saved = self._saved_occurrences.get(line.key)
+        return bool(
+            row is not None
+            and self.line_speaker is not None
+            and self.line_speaker.listen(
+                row.text,
+                str(row.language or ""),
+                str(saved[1]) if saved is not None else None,
+            )
+        )
 
     def save_line(self, line: Line) -> bool:
         """Toggle one transcript occurrence in Saved sentences."""
@@ -1362,12 +1470,15 @@ class TranscriptList(QWidget):
         )
         if category is None:
             return False
+        reference = self.line_for(line.caption_id)
         sentence = vocabulary.save_sentence(
             found.parts,
             found.original,
             found.translation,
             category.id,
             found.translation_language,
+            reference.session_id if reference is not None else None,
+            reference.line_number if reference is not None else None,
         )
         self._saved_occurrences[line.key] = (vocabulary, sentence.id)
         show_toast(saved_to_text(category.name), self, QCursor.pos())
@@ -1475,6 +1586,7 @@ class TranscriptWindow(QWidget):
     language_wanted = Signal(str)
     """Its caption window's language (ORIGINAL_ONLY: none), from the strip."""
     timing_wanted = Signal(str)
+    back_wanted = Signal(str, int)
 
     def __init__(
         self,
@@ -1488,6 +1600,7 @@ class TranscriptWindow(QWidget):
         card: LookupCard | None = None,
         panels: Sequence[Callable[[], QWidget]] = (),
         save_folder: SaveFolder | None = None,
+        kept: bool = True,
     ) -> None:
         """`theme`: the window theme (default: the new interface's now);
         `card`: the lookup card the caption windows share (none: no lookup);
@@ -1512,6 +1625,7 @@ class TranscriptWindow(QWidget):
             str(transcript.target) if transcript.target else ORIGINAL_ONLY
         )
         self.save_folder = save_folder or SaveFolder()
+        self.kept = kept
         self.timing = CaptionMode.WHOLE
         self.notice_shown: Notice | None = None
         self.animate = True  # the rail slides (off in the lab and tests)
@@ -1527,6 +1641,7 @@ class TranscriptWindow(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
         column.addWidget(self._build_strip())
+        column.addWidget(self._build_line_navigation())
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
@@ -1573,6 +1688,81 @@ class TranscriptWindow(QWidget):
         self.show_label(label, False)
         self._sync_strip()
         self.refresh()
+
+    def _build_line_navigation(self) -> QWidget:
+        """The controls shown while a saved occurrence is being inspected."""
+        bar = QWidget(self)
+        bar.setObjectName("transcript_window.line_navigation")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(12, 4, 12, 4)
+        self.line_back = QPushButton(_tr("Back"), bar)
+        self.line_previous = QPushButton(_tr("Previous saved line"), bar)
+        self.line_next = QPushButton(_tr("Next saved line"), bar)
+        self.line_find = QPushButton(_tr("Find"), bar)
+        for button in (
+            self.line_back,
+            self.line_previous,
+            self.line_next,
+            self.line_find,
+        ):
+            row.addWidget(button)
+        row.addStretch(1)
+        self.line_previous.clicked.connect(lambda: self._step_saved(-1))
+        self.line_next.clicked.connect(lambda: self._step_saved(1))
+        self.line_find.clicked.connect(self.search.setFocus)
+        self.line_back.clicked.connect(self._back_to_words)
+        self._navigation_keys: tuple[int, ...] = ()
+        self._return_to: tuple[str, int] | None = None
+        bar.hide()
+        self.line_navigation = bar
+        return bar
+
+    def show_saved_line(
+        self, key: int, saved_keys: Sequence[int], *, row_id: str = "", offset: int = 0
+    ) -> bool:
+        """Open and tint a live line, retaining the exact Words viewport place."""
+        if not self.show_line(key):
+            return False
+        available = {line.key for line in self.transcript.lines}
+        self._navigation_keys = tuple(k for k in saved_keys if k in available)
+        self._return_to = (row_id, offset)
+        self.line_navigation.show()
+        self._sync_saved_marks()
+        return True
+
+    def _step_saved(self, amount: int) -> bool:
+        if not self._navigation_keys or self.list.focused_line is None:
+            return False
+        try:
+            at = self._navigation_keys.index(self.list.focused_line)
+        except ValueError:
+            at = 0
+        return self.show_line(
+            self._navigation_keys[(at + amount) % len(self._navigation_keys)]
+        )
+
+    def _sync_saved_marks(self) -> None:
+        """Expose saved positions to the scrollbar and accessibility tools."""
+        keys = [line.key for line in self.transcript.lines]
+        positions = tuple(
+            keys.index(key) for key in self._navigation_keys if key in keys
+        )
+        self.list.bar.setProperty("savedMarks", positions)
+        self.list.bar.setAccessibleDescription(
+            _tr("Saved line marks: {count}").format(count=len(positions))
+        )
+
+    def _back_to_words(self) -> None:
+        if self._return_to is not None:
+            self.back_wanted.emit(*self._return_to)
+        self.line_navigation.hide()
+
+    def show_line(self, key: int) -> bool:
+        """Show one live-session caption at the top of the transcript."""
+        shown = self.list.show_line(key)
+        if shown:
+            self.refresh()
+        return shown
 
     # -- the app strip --------------------------------------------------------------
 
@@ -1804,8 +1994,8 @@ class TranscriptWindow(QWidget):
             text += " · " + (
                 _tr("following") if foot.following else _tr("scrolled back")
             )
-        if foot.count and not foot.searching:  # this session only (228)
-            text += " · " + _tr("gone when you quit, unless you save it")
+        if foot.count and not foot.searching and not self.kept:
+            text += " · " + _tr("not kept after you quit")
         if text != self.foot.text():
             self.foot.setText(text)
         if foot.following:

@@ -42,11 +42,11 @@ from polyglotic_desktop.core.learning.vocabulary import (
     Vocabulary,
     VocabularyChanged,
 )
+from polyglotic_desktop.core.learning.words_index import search_line
 from polyglotic_desktop.core.lexicon import compounds
 from polyglotic_desktop.core.lexicon.basic import BasicDictionary, absent
 from polyglotic_desktop.core.lexicon.chinese import (
     ChineseDictionary,
-    as_names,
     has_han,
 )
 from polyglotic_desktop.core.lexicon.class_evidence import for_spans
@@ -180,7 +180,7 @@ class LearningTools(QObject):
     (`vocabulary.load.rules`): the settings keep it."""
     _read = Signal(object)  # a _ReadAhead or None, from `prepare`'s thread
     _load_words_read = Signal()  # from `set_load_rules`' thread
-    _described = Signal(object)  # {EntryId: EntryText}, from `prepare`'s thread
+    _described = Signal(object)  # (texts, search lines), from `prepare`'s thread
 
     def __init__(
         self,
@@ -206,6 +206,14 @@ class LearningTools(QObject):
         off the interface thread (`set_load_rules`); None: the load reads
         where it is asked."""
         super().__init__(parent)
+        # The line cache pulls in the lexicon's composition machinery.  Keep
+        # it behind construction so importing the composition root remains
+        # cheap; main creates LearningTools after the first window exists.
+        from polyglotic_desktop.app.learning.word_data import LineWordsCache
+
+        # Views call this on the Qt interface thread. Pace owns a separate
+        # cache because its counter may run on the listening/session thread.
+        self._line_words = LineWordsCache()
         self._load_words = load_words
         self._load_wanted: LoadRules | None = None
         self._load_reader: threading.Thread | None = None
@@ -245,6 +253,8 @@ class LearningTools(QObject):
         ms at 10,000 words met on CC-CEDICT), until `read_ahead_done`."""
         self._read.connect(self._ahead)  # queued: emitted on `prepare`'s thread
         self._texts: dict[EntryId, EntryText] = {}
+        self._search_lines: dict[EntryId, str] = {}
+        """Each text read ahead's search line (`search_line`), made with it."""
         self.texts_read_ahead = False
         """Every word met's text (`describe`) has been read ahead (`prepare`)
         and handed over: Words' first search reads nothing from the
@@ -560,12 +570,15 @@ class LearningTools(QObject):
                 ahead = _ReadAhead(facts(), sizes)
             finally:  # failed too: Words isn't left waiting
                 self._read.emit(ahead)
-            texts = {}
+            texts, lines = {}, {}
             for entry_id in met:
                 text = _text(dictionary, entry_id)
                 if text is not None:
                     texts[entry_id] = text
-            self._described.emit(texts)
+                    lines[entry_id] = search_line(
+                        text.headword, text.traditional, text.reading, text.meaning
+                    )
+            self._described.emit((texts, lines))
 
         self.reading_ahead = True
         threading.Thread(target=read, name="dictionary", daemon=True).start()
@@ -581,12 +594,23 @@ class LearningTools(QObject):
         self.read_ahead_done.emit()
 
     @Slot(object)
-    def _know_texts(self, texts: Mapping[EntryId, EntryText]) -> None:
-        """Texts read ahead. A word the read didn't find is asked for again
-        when wanted - the dictionary may have been out."""
+    def _know_texts(
+        self, read: tuple[Mapping[EntryId, EntryText], Mapping[EntryId, str]]
+    ) -> None:
+        """Texts read ahead, and their search lines. A word the read didn't
+        find is asked for again when wanted - the dictionary may have been
+        out."""
+        texts, lines = read
         for entry_id, text in texts.items():
-            self._texts.setdefault(entry_id, text)
+            if self._texts.setdefault(entry_id, text) is text:
+                self._search_lines[entry_id] = lines[entry_id]
         self.texts_read_ahead = True
+
+    @property
+    def search_lines(self) -> Mapping[EntryId, str]:
+        """Each word's search line, from the text read ahead for it
+        (`WordsLearner.search_lines`)."""
+        return self._search_lines
 
     def _warm_basic(self) -> None:
         """Each basic dictionary's word split reads its data on first use -
@@ -669,13 +693,23 @@ class LearningTools(QObject):
         its sound is a name (`ChineseDictionary.named_by_sound`: 万里 of
         黄万里, "Huang Wanli"; polyglotic-hq 496)."""
         if language is not None and self.is_basic(language):
-            return self.basic[language].words_in(line, self.vocabulary.scheme)
+            basic_dictionary = self.basic[language]
+            return list(
+                self._line_words.line_words(
+                    basic_dictionary, line, language, self.vocabulary.scheme, said
+                ).words
+            )
         tools = self.of(language)
-        found = tools.dictionary.words_in(line, tools.vocabulary.scheme)
         dictionary = tools.dictionary
-        if not isinstance(dictionary, ChineseDictionary):
-            return found
-        return as_names(found, dictionary.named_by_sound(line, said))
+        return list(
+            tools._line_words.line_words(
+                dictionary,
+                line,
+                language or tools.language,
+                tools.vocabulary.scheme,
+                said,
+            ).words
+        )
 
     def pack_of(self, language: str | None) -> BasicDictionary | None:
         """The pack on this PC for a row in `language`, learned or not: its
@@ -726,14 +760,27 @@ class LearningTools(QObject):
         "OKです" where English's wouldn't)."""
         here = self.word_language(line[index : index + 1], language)
         if language is not None and language in self.basic and here in (language, "en"):
-            return self.basic[language].word_at(line, index)
+            pack_dictionary = self.basic[language]
+            return self._line_words.line_words(
+                pack_dictionary, line, language, self.vocabulary.scheme
+            ).word_at(index)
         if here is not None and here in self.basic:
-            return self.basic[here].word_at(line, index)
-        dictionary = self.of(here).dictionary
+            pack_dictionary = self.basic[here]
+            return self._line_words.line_words(
+                pack_dictionary, line, here, self.vocabulary.scheme
+            ).word_at(index)
+        tools = self.of(here)
+        dictionary = tools.dictionary
         if isinstance(dictionary, ChineseDictionary) and has_han(
             line[index : index + 1]
         ):
-            return dictionary.word_at(line, index)
+            return tools._line_words.line_words(
+                dictionary, line, here or tools.language, tools.vocabulary.scheme
+            ).word_at(index)
+        if isinstance(dictionary, EnglishDictionary):
+            return tools._line_words.line_words(
+                dictionary, line, here or tools.language, tools.vocabulary.scheme
+            ).word_at(index)
         return english_word_at(line, index)
 
     def lookup(self, word: str, language: str | None = None) -> list[DictionaryEntry]:

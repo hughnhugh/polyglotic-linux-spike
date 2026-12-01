@@ -748,6 +748,11 @@ class CaptionLook:
     edge: TextEdge = TextEdge.NONE
     """What's drawn around the letters (Visibility, `views.tone.TextEdge`):
     nothing, as always (481)."""
+    frosted: bool = True
+    """The panel's tint over the system's frosted material - what's behind
+    it, blurred - where the system offers one, a plain tint elsewhere
+    (`views.frost`, polyglotic-hq 1105): today's look exactly, as off is.
+    On, as the setting's default (`AppSettings.caption_frosted`)."""
 
 
 def face_chosen(look: CaptionLook, language: str) -> str | None:

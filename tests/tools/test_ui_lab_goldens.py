@@ -140,6 +140,10 @@ def one_state(
     # the transcript...) can't run here and fail this test on its own budgets
     # under load (it did, three times on 2026-11-07).
     monkeypatch.setattr(cli, "new_states", lambda: list(new_parts.STATES))
+    # This fixture exercises only the golden lifecycle. Design findings have
+    # their own tests and baseline; coupling them here makes a new detector
+    # rule turn a successfully approved picture back into a gate failure.
+    monkeypatch.setattr(cli, "design_gate", lambda _results: [])
     monkeypatch.setattr(goldens, "GOLDENS", store)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     yield state
@@ -162,7 +166,9 @@ def test_an_unapproved_difference_fails_the_gate_and_keeps_its_pictures(
         return shown
 
     monkeypatch.setattr(
-        new_parts, "STATES", [lab.State("ui_next.label", changed, True)]
+        new_parts,
+        "STATES",
+        [lab.State("ui_next.label", changed, True)],
     )
     assert cli.main(["--gate", "--out", str(out)]) == 1
     assert sorted(p.name for p in (out / "failed").glob("*.png")) == [

@@ -6,10 +6,13 @@ only."""
 
 import csv
 import io
+import json
 from datetime import date
 
 from tests.learning.fakes import Clock, MemoryLearningStore, facts, words_of
 
+from polyglotic_desktop.connection.learning import learning_event
+from polyglotic_desktop.connection.protocol import dump
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.levels import KnownLine
 from polyglotic_desktop.core.learning.lookups import LookupContext
@@ -90,6 +93,32 @@ def test_first_run_starts_with_no_level_and_the_default_categories() -> None:
     assert s.vocab.line is None and s.vocab.scheme == "hsk-2025"
     assert [c.name for c in s.vocab.categories] == ["Saved", "Tricky"]
     assert len(s.store.categories) == 2  # kept, so they can be renamed
+
+
+def test_sync_payload_has_no_note() -> None:
+    """A private saved-word note never crosses the learning sync boundary."""
+    s = Setup()
+    word = ENTRIES["榴莲"]
+    s.vocab.save(
+        word.entry_id,
+        "榴莲",
+        "榴蓮",
+        "liú lián",
+        "durian",
+        "saved",
+        LookupContext("榴莲好吃", "Durian is tasty"),
+    )
+    s.clock.advance(minutes=1)
+    s.vocab.edit_saved_word_note(word.entry_id, "Strong smell, soft fruit")
+
+    payload = [
+        dump(learning_event(event, f"event-{number}"))
+        for number, event in enumerate(s.vocab.learning_state())
+    ]
+    encoded = json.dumps(payload, sort_keys=True)
+    assert "Strong smell, soft fruit" not in encoded
+    assert "note" not in encoded
+    assert "note_edited_at" not in encoded
 
 
 def test_the_level_picker_sets_the_curve_and_it_is_kept() -> None:

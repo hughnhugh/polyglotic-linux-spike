@@ -51,7 +51,7 @@ from PySide6.QtCore import QObject, QPoint, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QCheckBox, QMenu, QMessageBox, QWidget
 
 from polyglotic_desktop.core.learning.vocabulary import Changed
-from polyglotic_desktop.core.listening.captions import CaptionUpdate
+from polyglotic_desktop.core.listening.captions import CaptionKind, CaptionUpdate
 from polyglotic_desktop.core.listening.recheck import RecheckResult
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.core.listening.timing import CaptionId
@@ -61,6 +61,7 @@ from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_marks import Learner
 from polyglotic_desktop.ui_next.caption_window import work_areas
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
+from polyglotic_desktop.ui_next.line_actions import LineSpeaker
 from polyglotic_desktop.ui_next.panels import LanguagesPanel, LookPanel, TimingPanel
 from polyglotic_desktop.ui_next.save_folder import SaveFolder
 from polyglotic_desktop.ui_next.selection_reading import SelectionReading
@@ -186,6 +187,8 @@ class Transcripts(QObject):
         parent: QObject | None = None,
         clock: Callable[[], datetime] | None = None,
         save_folder: SaveFolder | None = None,
+        finished_caption: Callable[[CaptionUpdate], None] | None = None,
+        kept: bool = True,
     ) -> None:
         """`windows`: the caption windows each app's transcript follows;
         `learner`: the learning tools, for saved words' colours; `clock`:
@@ -193,6 +196,8 @@ class Transcripts(QObject):
         `save_folder`: where Save transcript as... opens (Words' exports
         share it: `main`)."""
         self._clock = clock
+        self._finished_caption = finished_caption
+        self.kept = kept
         super().__init__(parent)
         self.windows = windows
         self.learner = learner
@@ -220,6 +225,7 @@ class Transcripts(QObject):
         """Back to live's hotkey as the OS writes it ("" none: 567)."""
         """The transcript windows opened, by app (closed ones kept, hidden)."""
         self.say_it: SelectionReading | None = None
+        self.line_speaker: LineSpeaker | None = None
         """Reads a selection aloud from its menu (polyglotic-hq 495)."""
         self._store = store
         self._areas = areas
@@ -241,6 +247,13 @@ class Transcripts(QObject):
         mic = self.windows.mic
         found = self.windows.labels.get(mic) if mic else None
         return found or SourceLabel(self.windows.you, YOU)
+
+    def set_kept(self, kept: bool) -> None:
+        """Update what open transcript footers say about this session."""
+        self.kept = kept
+        for shown in self.shown.values():
+            shown.kept = kept
+            shown.refresh()
 
     def follow(self) -> None:
         """Each captioned app's transcript as its caption window is now; the
@@ -304,6 +317,12 @@ class Transcripts(QObject):
         """A caption update (on the interface thread): to each captioned
         app's transcript it's for; its window repaints if open."""
         with spans.span("transcripts.apply"):
+            if (
+                update.kind is CaptionKind.FINISHED
+                and self._finished_caption is not None
+            ):
+                # The subscriber only enqueues; history storage never runs here.
+                self._finished_caption(update)
             for key in self.windows.windows:
                 found = self.transcripts.get(key)
                 if found is not None and found.apply(update):
@@ -413,7 +432,7 @@ class Transcripts(QObject):
 
     # -- the windows -------------------------------------------------------------------
 
-    def show(self, key: str) -> None:
+    def show(self, key: str, line: int | None = None) -> None:
         """App `key`'s transcript window, opened beside its caption window -
         or brought forward."""
         found = self.transcripts.get(key)
@@ -433,6 +452,8 @@ class Transcripts(QObject):
                 video=window.video_enabled or window.preset_menu.chosen == "video",
             )
             shown.show()
+            if line is not None:
+                shown.show_line(line)
             shown.raise_()
             shown.activateWindow()
         self.opened.emit()
@@ -453,8 +474,11 @@ class Transcripts(QObject):
             self.windows.card,
             self._panels(key) if window is not None else [],
             self.save_folder,
+            self.kept,
         )
         shown.set_live_keys(self.live_keys)
+        shown.list.line_speaker = self.line_speaker
+        shown.list.line_for = self.windows.line_for
         # beside its caption window - or, joined, the joined window it's a column of
         joined = self.windows.joined_window
         anchor: QWidget | None = joined if joined is not None else window

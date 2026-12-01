@@ -498,6 +498,7 @@ def _make_os_adapters(
         os_name=lambda: os_name,
         os_version=lambda: "1.0",
         data_folder=lambda: data,
+        settings_folder=lambda: data,
         show_error=lambda title, _text: log.record(f"show_error({title})"),
         seconds_since_launch=lambda: 0.1,
         read_fonts=lambda: False,

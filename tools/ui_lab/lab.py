@@ -522,16 +522,24 @@ def _run_states(
         photo.save(str(out / f"{state.name}.png"))
         lab.result.photo = photo
         before = diff = None
+        if state.visual_checks and golden_store is not None and state.gated:
+            lab.result.golden, before, diff = goldens.compare(
+                state.name, photo, golden_store
+            )
+        as_seen = partial(_as_seen, widget if state.scene else None)
+        inspected = checks.inspect(state.name, widget, as_seen)
+        lab.result.findings = (
+            inspected.findings
+            if state.visual_checks
+            else [
+                finding
+                for finding in inspected.findings
+                if finding.check == "empty_content"
+            ]
+        )
+        lab.result.notes = inspected.notes
+        lab.result.words = inspected.words
         if state.visual_checks:
-            if golden_store is not None and state.gated:
-                lab.result.golden, before, diff = goldens.compare(
-                    state.name, photo, golden_store
-                )
-            as_seen = partial(_as_seen, widget if state.scene else None)
-            inspected = checks.inspect(state.name, widget, as_seen)
-            lab.result.findings = inspected.findings
-            lab.result.notes = inspected.notes
-            lab.result.words = inspected.words
             lab.result.design = design.inspect(widget, as_seen)
         if shown is not None:
             shown(state.name, widget)

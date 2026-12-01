@@ -7,6 +7,8 @@ from tools.i18n.extract import read
 # Allow only the part of a source that contains a fixed number. A second
 # number added to the same source still needs a placeholder or its own reason.
 FIXED_NUMBERS = {
+    # The first-run flow has exactly three product-defined screens.
+    "FirstRun": ("Step {number} of 3",),
     # Service policy and invite-code format, owned by the server.
     "ProblemReport": ("Kept for 30 days to fix the problem",),
     "SignInDialog": ("16 letters and digits", "7KQM-X2PD-9VHT-C4RA"),

@@ -26,6 +26,7 @@ uu, ee) - read by the reading line over English (`readings`; polyglotic-hq
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
+from typing import cast
 
 from polyglotic_desktop.core.lexicon import spoken
 from polyglotic_desktop.core.lexicon.entries import (
@@ -208,7 +209,24 @@ class EnglishDictionary:
 
     def __init__(self, file: DictionaryFile) -> None:
         self._file = file
+        self.language = "en"
+        self._generation = 0
         self._meanings: MeaningsFile | None = None
+
+    @property
+    def generation(self) -> int:
+        return self._generation
+
+    def prepare(self) -> None:
+        """English's word split has no data to read ahead."""
+
+    def split(self, text: str) -> list[tuple[int, int]]:
+        """Each English word span in ``text``."""
+        return words(text)
+
+    def word_at(self, text: str, index: int) -> tuple[int, int] | None:
+        """The English word containing ``index``."""
+        return word_at(text, index)
 
     def explain_in(self, meanings: MeaningsFile | None) -> None:
         """Entries are shown with `meanings`' meanings from now on, where it
@@ -294,8 +312,15 @@ class EnglishDictionary:
         counts for and the facts Learning needs for a learner in
         `scheme_id` - for highlights and exposures. A capitalised word
         inside a sentence counts as a name, if it's one ("and Bill said")."""
+        return self.words_for_split(text, scheme_id, self.split(text))
+
+    def words_for_split(
+        self, text: str, scheme_id: str, split: Sequence[object]
+    ) -> list[WordInLine]:
+        """Entry facts for an already worked-out split of ``text``."""
         found = []
-        for start, end in words(text):
+        for part in split:
+            start, end = cast(tuple[int, int], part)
             entry = self.entry_for_word(text[start:end], inside_sentence(text, start))
             if entry is not None:
                 found.append(WordInLine(start, end, entry.facts(scheme_id)))

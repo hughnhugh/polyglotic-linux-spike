@@ -112,6 +112,11 @@ def test_sentences_are_exported_with_the_words_and_once_when_only_new() -> None:
     assert (deck.language, deck.front) == ("zh", "我今天去<b>超市</b>。")
     assert "polyglotic:sentence:" in export.text
 
+    vocab.edit_sentence(first.id, "我去了市场。", "I went to the market.")
+    edited = vocab.anki_words().export(language="zh").sentences[0]
+    assert edited.front == "我去了市场。"
+    assert edited.translation == "I went to the market."
+
     vocab.mark_exported(export.entry_ids, AnkiFormat.DECK)
     clock.advance(minutes=1)
     second = vocab.save_sentence(TWO_CAPTIONS.parts, "买水果", "", "saved")

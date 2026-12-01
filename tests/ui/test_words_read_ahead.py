@@ -116,6 +116,35 @@ def read_ahead(qapp: QApplication, tools: LearningTools) -> None:
 
 
 @pytest.mark.parametrize("english", [False, True])
+def test_words_first_search_makes_no_search_line_after_the_read_ahead(
+    qapp: QApplication, english: bool
+) -> None:
+    """Each word's search line is made with its text on the dictionary's
+    thread, and is the line its row's text gives: a first search makes none
+    on the interface thread - making them all took most of its 60.7 ms at
+    30,000 words met on gpubox (polyglotic-hq 1044)."""
+    tools, _ = started(english)
+    read_ahead(qapp, tools)
+    met = tools.vocabulary.met_entries()
+    assert tools.search_lines
+    assert set(tools.search_lines) == {e for e in met if tools.describe(e)}
+    page = WordsPage(tools, None)
+    try:
+        page.refresh()
+        rows = page.first.rows
+        for entry_id, line in tools.search_lines.items():
+            text = rows.text(entry_id)
+            assert text is not None and line == text.search_text
+        page.first.search.setText("a")  # in some word of either sample
+        page.first._searching.timeout.emit()
+        assert page.first.words.words.items  # found some
+        assert rows._searched == {}  # none made here
+    finally:
+        page.deleteLater()
+        qapp.processEvents()
+
+
+@pytest.mark.parametrize("english", [False, True])
 def test_words_first_search_reads_nothing_after_the_read_ahead(
     qapp: QApplication, english: bool
 ) -> None:
@@ -156,6 +185,8 @@ def opened_at_once(qapp: QApplication, tools: LearningTools) -> WordsPage:
     page = WordsPage(tools, None)
     tools.read_ahead_done.connect(page.learning_changed)
     tools.prepare()
+    page.tabs.setCurrentIndex(3)
+    page.learning_changed()
     page.resize(900, 700)
     page.show()  # offscreen
     return page
@@ -181,7 +212,7 @@ def test_words_opened_during_the_read_ahead_says_so_then_shows_the_words(
         assert tools.reading_ahead
         assert page.first.reading.isVisible() and not page.first.words.isVisible()
         assert [read for read in file.reads if read[1] == "MainThread"] == []
-        until(qapp, lambda: not page.first.reading.isVisible())
+        until(qapp, lambda: page.first.words.isVisible())
         assert tools.read_ahead and not tools.reading_ahead
         assert page.first.words.isVisible() and page.first.words.words.items
     finally:
@@ -205,7 +236,7 @@ def test_words_isnt_left_waiting_when_the_read_ahead_fails(qapp: QApplication) -
     page = opened_at_once(qapp, tools)
     try:
         assert page.first.reading.isVisible()
-        until(qapp, lambda: not page.first.reading.isVisible())
+        until(qapp, lambda: page.first.words.isVisible())
         assert not tools.read_ahead and not tools.reading_ahead
         assert page.first.words.isVisible() and page.first.words.words.items
     finally:

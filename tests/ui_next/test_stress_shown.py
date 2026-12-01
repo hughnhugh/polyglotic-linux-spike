@@ -17,6 +17,7 @@ from tests.ui_next.made_up import EN
 from tests.ui_next.test_caption_window import areas
 
 from polyglotic_desktop import main
+from polyglotic_desktop.adapters.background_learning import BackgroundLearningStore
 from polyglotic_desktop.core.learning.languages import LearningLanguages
 from polyglotic_desktop.core.learning.levels import LanguageChoices
 from polyglotic_desktop.core.lexicon.stress import MARK
@@ -42,6 +43,12 @@ MADE: list[QWidget] = []
 @pytest.fixture(autouse=True)
 def deleted() -> Iterator[None]:
     yield
+
+    close_made()
+
+
+def close_made() -> None:
+    """Destroy kept Qt objects before anything they refer to is closed."""
     while MADE:
         made = MADE.pop()
         if shiboken6.isValid(made):
@@ -57,10 +64,15 @@ def tools_with(tmp_path: Path, learned: tuple[str, ...]) -> Iterator[LearningToo
     languages = LearningLanguages.of("en", learned)
     beside = main.tools_beside(found, folder, data, languages)
     found.set_choices(LanguageChoices(), {c: LanguageChoices() for c in languages.all})
-    yield found
-    for each in (store, *(s for _, s in beside)):
-        each.close()
-    ru_file.close()
+    try:
+        yield found
+    finally:
+        # Caption windows hold LearningTools and receive its queued signals.  They
+        # must be gone before the learning workers are drained and closed.
+        close_made()
+        for each in (store, *(s for _, s in beside)):
+            each.close()
+        ru_file.close()
 
 
 @pytest.fixture
@@ -111,6 +123,20 @@ def test_a_mark_over_each_stressed_vowel_of_what_was_said(
         )
     shown.apply_changed(new_caption=True)
     assert over(shown, RowKind.ORIGINAL)[:2] == ["о", "у"]  # молоко́, ру́ку
+
+
+def test_windows_are_destroyed_before_learning_workers_close(
+    monkeypatch: pytest.MonkeyPatch, learner: LearningTools
+) -> None:
+    """A queued worker signal must not land on a kept, half-torn-down window."""
+    close = BackgroundLearningStore.close
+
+    def checked_close(store: BackgroundLearningStore) -> None:
+        assert not any(shiboken6.isValid(made) for made in MADE)
+        close(store)
+
+    monkeypatch.setattr(BackgroundLearningStore, "close", checked_close)
+    window(learner, STRESS)
 
 
 def test_a_mark_over_a_translation_into_russian(learner: LearningTools) -> None:

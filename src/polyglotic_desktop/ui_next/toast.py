@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QFont,
     QFontMetrics,
     QGuiApplication,
+    QMouseEvent,
     QPainter,
     QPaintEvent,
     QPen,
@@ -106,6 +107,8 @@ class Toast(QWidget):
         self._opacity = 1.0
         self._fade_started = 0.0
         self._fade_sec = TOAST_FADE_SEC.value
+        self._action: Callable[[], object] | None = None
+        self._expired: Callable[[], None] | None = None
         self._hold = QTimer(self, singleShot=True)
         self._hold.timeout.connect(self._begin_fade)
         self._fade = QTimer(self, interval=FRAME_MS)
@@ -137,6 +140,8 @@ class Toast(QWidget):
         *,
         duration: float | None = None,
         fade: float | None = None,
+        action: Callable[[], object] | None = None,
+        expired: Callable[[], None] | None = None,
     ) -> None:
         """Show `text` near `at` (global) or near the bottom of `over`'s window."""
         if not text:
@@ -149,6 +154,16 @@ class Toast(QWidget):
         self._text = text
         self._opacity = 1.0
         self._fade_sec = fade_sec
+        self._action = action
+        self._expired = expired
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, action is None
+        )
+        self.setCursor(
+            Qt.CursorShape.PointingHandCursor
+            if action is not None
+            else Qt.CursorShape.ArrowCursor
+        )
         self.setAccessibleName(text)
         size = self.sizeHint()
         self.resize(size)
@@ -168,6 +183,21 @@ class Toast(QWidget):
         self._fade.stop()
         self._opacity = 0.0
         self.hide()
+        expired, self._expired = self._expired, None
+        self._action = None
+        if expired is not None:
+            expired()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        """Run the toast's offered action when its pill is pressed."""
+        action = self._action
+        if action is not None and event.button() is Qt.MouseButton.LeftButton:
+            self._expired = None
+            action()
+            self.dismiss()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
     def _begin_fade(self) -> None:
         if _reduced_motion() or self._fade_sec <= 0.0:
@@ -236,6 +266,8 @@ def show_toast(
     *,
     duration: float | None = None,
     fade: float | None = None,
+    action: Callable[[], object] | None = None,
+    expired: Callable[[], None] | None = None,
 ) -> Toast:
     """Show a themed toast over `over`'s window (one reusable toast per window)."""
     global _last
@@ -247,6 +279,14 @@ def show_toast(
     previous = current_toast()
     if previous is not None and previous is not existing:
         previous.dismiss()
-    existing.show_message(text, over, at, duration=duration, fade=fade)
+    existing.show_message(
+        text,
+        over,
+        at,
+        duration=duration,
+        fade=fade,
+        action=action,
+        expired=expired,
+    )
     _last = weakref.ref(existing)
     return existing

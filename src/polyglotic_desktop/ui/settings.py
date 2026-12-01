@@ -94,6 +94,7 @@ from polyglotic_desktop.core.listening.timing import (
     default_caption_mode,
 )
 from polyglotic_desktop.core.listening.type_theirs import TypeWhat
+from polyglotic_desktop.ports.clips import ClipMode
 from polyglotic_desktop.ports.settings import SettingsStore
 from polyglotic_desktop.ui.languages import NOT_OFFERED
 from polyglotic_desktop.ui.theme import (
@@ -234,6 +235,15 @@ only where the record began before it was changed."""
 
 @dataclass(frozen=True)
 class AppSettings:
+    # Hidden release gate for the local session archive; no UI until legal review.
+    history_enabled: bool = False
+    # One-time acknowledgement shown with the first locally kept session.
+    kept_session_notice_shown: bool = False
+    history_keep_for: int = -1
+    history_never_keep_from: tuple[str, ...] = ()
+    history_game_notice_seen: bool = False
+    audio_clip_mode: str = ClipMode.SENTENCE.value
+    audio_clip_notice_seen: bool = False
     # the language being learned, whose learning data runs: "zh" or "en"
     # (core.learning.languages' FULL); None until chosen on Learning - the
     # first run asks none (polyglotic-hq 293) - and a change applies from
@@ -339,6 +349,12 @@ class AppSettings:
     caption_vibrance: int = 0
     caption_weight: int = 500  # the captions' font weight: Medium, as always
     caption_edge: str = "none"  # around the letters: "none", "shadow", "outline"
+    caption_frosted: bool = True
+    """Frosted: the caption windows' panel and menus over the system's blur
+    (polyglotic-hq 1105). On for new settings, a file from before it and
+    Look's reset; a stored off stays off; where the system can't blur, on
+    is today's plain tint exactly. The founder, 2026-11-29 ~18:08: "Yes the
+    frosted glass should be the default mode, can be toggled in look"."""
     colour_links_by_word_class: bool = False
     """Use the spoken word's class for both ends of each link. Off for new and
     existing settings until the two language taggers agree reliably (799)."""
@@ -1078,6 +1094,7 @@ _TUPLES = (  # stored as lists
     "changed",
     "own_presets",
     "main_window_size",
+    "history_never_keep_from",
 )
 
 
@@ -1507,6 +1524,14 @@ def _geometry(value: object) -> bool:
 
 
 _CHECKS: dict[str, Callable[[object], bool]] = {
+    "history_keep_for": lambda v: (
+        isinstance(v, int) and not isinstance(v, bool) and v in {-1, 0, 7, 30}
+    ),
+    "history_never_keep_from": lambda v: (
+        isinstance(v, list | tuple) and all(isinstance(name, str) for name in v)
+    ),
+    "audio_clip_mode": lambda v: isinstance(v, str) and v in tuple(ClipMode),
+    "audio_clip_notice_seen": lambda v: isinstance(v, bool),
     "learning": lambda v: v is None or v in FULL,
     "also_learning": lambda v: _codes(v),
     "not_now_learning": lambda v: _codes(v),

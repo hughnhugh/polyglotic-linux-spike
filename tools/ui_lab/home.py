@@ -135,8 +135,12 @@ def hub(
     desktop.settings.changed.connect(
         lambda: follow_settings(windows, desktop, _Sources())  # type: ignore[arg-type]
     )
+    # Home is the subject; its caption windows are pictured in W1 instead.
+    # ``follow_settings`` can join their columns, so hide that host too.
     for window in windows.windows.values():
-        window.hide()  # Home is the subject; the windows are elsewhere
+        window.hide()
+    if windows.joined_window is not None:
+        windows.joined_window.hide()
     built.window.resize(*(size or scaled(NORMAL)))
     built.window.show()
     lab.pump()
@@ -347,6 +351,8 @@ def everything_else(lab: Lab) -> QWidget:
     assert built.picker.value.everything_else and built.picker.value.full
     for window in built.windows.windows.values():
         window.hide()  # Home is the subject
+    if built.windows.joined_window is not None:
+        built.windows.joined_window.hide()  # its joined host too (as `_home`)
     return built.window
 
 
@@ -381,6 +387,12 @@ def wide(lab: Lab) -> QWidget:
 
 def page_switches(lab: Lab) -> QWidget:
     built = hub(lab, {"apps": ["Discord"]})
+    # Each page in the stylesheet ahead, as `main` has it a second after the
+    # start (decision 0158) and `pages.window_with` times first shows: the
+    # first show a learner's first click meets restyles nothing.
+    built.window.style_ahead()
+    for _ in built.window.pages:  # one page a turn
+        lab.pump()
     order = ["account", "settings", "help"]
     for key in order:  # each page shown for the first time
         lab.time(

@@ -68,7 +68,7 @@ context): never log them.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from PySide6.QtCore import (
     QEvent,
@@ -480,6 +480,16 @@ def _families(card: Card) -> Sequence[str]:
     return LATIN_FAMILIES
 
 
+def _recorded_as(card: Card) -> tuple[str, ...]:
+    """The forms a recording of the card's word may be kept under: its
+    Simplified spellings (or the word as written), then its dictionary form,
+    so an inflected word falls back to the lemma's recording (1146)."""
+    return (
+        *(card.simplified or (card.word,)),
+        *((card.base,) if card.base else ()),
+    )
+
+
 def _alpha(color: str, alpha: float) -> QColor:
     found = QColor(color)
     found.setAlphaF(alpha)
@@ -687,6 +697,16 @@ def _laid(
     return layout, height
 
 
+def _same_word(shown: WordAt, again: WordAt) -> bool:
+    """Whether `again` is the word `shown` - its key, its text and its
+    row's language - in its caption as that is now."""
+    return (
+        again.key == shown.key
+        and again.word == shown.word
+        and again.language == shown.language
+    )
+
+
 class LookupCard(QWidget):
     """The lookup card every caption window shares. `opened`: a word was
     looked up - hovered until the card showed, or pinned."""
@@ -727,6 +747,10 @@ class LookupCard(QWidget):
         """The window a pinned card came from: it closes with it."""
         self.above = True
         self._pending: WordAt | None = None
+        self._source: QObject | None = None
+        """The caption window or transcript the word shown came from: what
+        it re-reads there after an update is followed (`follow`)."""
+        self._pending_source: QObject | None = None
         self._saving = False  # the categories open under Save to
         self._copied = False  # Copy says "Copied" until the next action or word
         self._painted = _Painted(style.px(WIDTH))
@@ -770,10 +794,12 @@ class LookupCard(QWidget):
 
     # -- what the caption windows ask --------------------------------------------------
 
-    def hover(self, word: WordAt) -> None:
+    def hover(self, word: WordAt, source: QObject | None = None) -> None:
         """The mouse is on `word`: its lookup once it has rested there -
         FOLLOW_MS after it came if a hover card is showing already (it
-        follows the mouse). Not while a card is pinned."""
+        follows the mouse). Not while a card is pinned. `source`: the
+        caption window or transcript it's in, which hands the card the word
+        again as its caption changes (`follow`)."""
         if self.pinned:
             return
         self._hide.stop()
@@ -785,6 +811,7 @@ class LookupCard(QWidget):
             return
         resting = self._pending is not None and self._pending.key == word.key
         self._pending = word
+        self._pending_source = source
         if self.isVisible():
             self._follow.start()  # from the latest word the mouse came to
         elif not (resting and self._hover.isActive()):
@@ -806,7 +833,7 @@ class LookupCard(QWidget):
         self._follow.stop()
         self._hide.stop()
         self._pending = None
-        self._open(word, pinned=True)
+        self._open(word, pinned=True, source=origin)
         self.origin = origin
 
     def closed_with(self, window: QWidget) -> None:
@@ -829,6 +856,51 @@ class LookupCard(QWidget):
         if self.isVisible():
             self._render()
 
+    def following(self, source: QObject) -> tuple[int, int, int, int] | None:
+        """The key of the word shown, or about to show, from `source` - None
+        for none from there. Asked after each update `source` draws, so a
+        key check alone when no card is up."""
+        if self.isVisible():
+            request = self.request
+            if request is not None and self._source is source:
+                return request.key
+            return None
+        if self._pending is not None and self._pending_source is source:
+            return self._pending.key
+        return None
+
+    def follow(self, word: WordAt, source: QObject) -> None:
+        """`word`, re-read by `source` as its caption is now - finished, its
+        translation and word links in (polyglotic-hq 1111: a word hovered
+        while its caption was spoken never said "Here:" until it was looked
+        up again). The word shown takes its line's new context in place:
+        drawn again once, on the side it's on, not looked up or reported
+        again. One about to show takes it whole. Another word at that key
+        (the caption's words changed), one from elsewhere, or one in
+        another language: nothing - the right word's line or none."""
+        if self.isVisible():
+            shown = self.request
+            if (
+                shown is None
+                or self._source is not source
+                or not _same_word(shown, word)
+            ):
+                return
+            self.request = replace(shown, context=word.context)
+            if self.model.follow(word.context):
+                self._render(keep_side=True)
+        elif (
+            self._pending is not None
+            and self._pending_source is source
+            and _same_word(self._pending, word)
+        ):
+            self._pending = word
+
+    def dictionary_ready(self, language: str) -> None:
+        """Redraw an open card when the dictionary it uses becomes ready."""
+        if self.isVisible() and self.model.uses_dictionary(language):
+            self._render()
+
     def showing(self, key: tuple[int, int, int, int]) -> bool:
         """It shows, or is about to show, the word at `key` already."""
         if self.isVisible():
@@ -843,7 +915,9 @@ class LookupCard(QWidget):
         self.model.close()
         self.request = None
         self.origin = None
+        self._source = None
         self._pending = None
+        self._pending_source = None
         self._saving = False
         self._voice_help = False
         self._never_again = False
@@ -858,16 +932,18 @@ class LookupCard(QWidget):
     def _show_pending(self) -> None:
         self._follow.stop()
         if self._pending is not None and not self.pinned:
-            self._open(self._pending, pinned=False)
+            self._open(self._pending, pinned=False, source=self._pending_source)
         self._pending = None
+        self._pending_source = None
 
     def _hide_hover(self) -> None:
         if not self.pinned:
             self.close_card()
 
-    def _open(self, word: WordAt, pinned: bool) -> None:
+    def _open(self, word: WordAt, pinned: bool, source: QObject | None = None) -> None:
         with spans.span("lookup_card.pin" if pinned else "lookup_card.hover"):
             self.request = word
+            self._source = source
             self._saving = False
             self._copied = False
             self._hot = None
@@ -914,8 +990,9 @@ class LookupCard(QWidget):
             self._poll.stop()
             self._leave.stop()
 
-    def _render(self) -> None:
-        """Lays the card out, sizes it and places it by its word."""
+    def _render(self, keep_side: bool = False) -> None:
+        """Lays the card out, sizes it and places it by its word -
+        `keep_side`: on the side it's on, where it fits (`place`)."""
         word = self.request
         if word is None:
             return
@@ -942,7 +1019,11 @@ class LookupCard(QWidget):
             "\n".join(line for line in (description, machine_explanation) if line)
         )
         rect, self.above = place(
-            word.rect, word.row, Size(painted.width, painted.height()), word.area
+            word.rect,
+            word.row,
+            Size(painted.width, painted.height()),
+            word.area,
+            self.above if keep_side else None,
         )
         self.setGeometry(QRect(rect.x, rect.y, rect.width, rect.height))
         self.update()
@@ -990,7 +1071,7 @@ class LookupCard(QWidget):
         language = word_language(card)
         if language is None:
             return None
-        return language, self.speech.state(card.word, language, card.simplified)
+        return language, self.speech.state(card.word, language, _recorded_as(card))
 
     def _lay_out(self, card: Card, width: int) -> _Painted:
         painted = _Painted(width)
@@ -1000,10 +1081,16 @@ class LookupCard(QWidget):
         if card.pinned:
             self._top(painted, card, saying, room)
         self._headline(painted, card, room)
+        if self.speech is not None and self.speech.speaking_as is not None:
+            painted.text(
+                _tr("Saying {word}").format(word=self.speech.speaking_as),
+                _ui(12),
+                DIM,
+            )
         if (
             saying is not None
             and self.speech is not None
-            and self.speech.generated_voice(saying[0], card.word, card.simplified)
+            and self.speech.generated_voice(saying[0], card.word, _recorded_as(card))
         ):
             painted.text(_tr("AI voice"), _ui(11), DIM)
         if saying is not None and saying[1] is Say.NO_VOICE and self._voice_help:
@@ -1750,7 +1837,9 @@ class LookupCard(QWidget):
         if state is Say.NO_VOICE:
             self._voice_help = not self._voice_help
         else:
-            self.speech.toggle(card.word, language, card.simplified)
+            self.speech.toggle(
+                card.word, language, _recorded_as(card), card.base or None
+            )
 
     @staticmethod
     def _say_key(watched: QObject, event: QKeyEvent) -> bool:

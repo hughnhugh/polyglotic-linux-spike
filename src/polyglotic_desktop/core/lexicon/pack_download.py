@@ -15,6 +15,35 @@ from collections import deque
 from dataclasses import dataclass
 from enum import StrEnum
 
+from polyglotic_desktop.core.shared.tunables import tunable
+
+BUILT_IN_FIRST_RETRY_MIN = tunable(
+    "lexicon.built_in_first_retry",
+    2.0,
+    "minutes",
+    (0.5, 120.0),
+    source="1126: quickly recover initial recordings after starting offline",
+)
+BUILT_IN_SECOND_RETRY_MIN = tunable(
+    "lexicon.built_in_second_retry",
+    10.0,
+    "minutes",
+    (0.5, 120.0),
+    source="1126: retry initial recordings without sustained network pressure",
+)
+BUILT_IN_THIRD_RETRY_MIN = tunable(
+    "lexicon.built_in_third_retry",
+    30.0,
+    "minutes",
+    (0.5, 120.0),
+    source="1126: last short recovery before the normal daily check",
+)
+BUILT_IN_FIRST_RETRIES_MIN = (
+    BUILT_IN_FIRST_RETRY_MIN,
+    BUILT_IN_SECOND_RETRY_MIN,
+    BUILT_IN_THIRD_RETRY_MIN,
+)
+
 
 class Step(StrEnum):
     """Where a download is."""

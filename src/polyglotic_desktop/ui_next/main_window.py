@@ -48,6 +48,7 @@ is `main`'s to answer (`closed_without_tray`, polyglotic-hq 571).
 """
 
 import math
+from functools import partial
 from itertools import pairwise
 from typing import Protocol, runtime_checkable
 
@@ -126,6 +127,7 @@ SIDEBAR_GLYPHS = {
     "home": Glyph.HOME,
     "words": Glyph.WORDS,
     "learning": Glyph.LEARNING,
+    "history": Glyph.LEARNING,
     "account": Glyph.ACCOUNT,
     "settings": Glyph.SETTINGS,
     "help": Glyph.HELP,
@@ -253,6 +255,14 @@ class InParts(Protocol):
 
     def use_sheet(self, sheet: str) -> None:
         """`sheet` on what it shows now; on any other part when it's shown."""
+
+
+@runtime_checkable
+class PreparedAhead(Protocol):
+    """A hidden page with light work to finish after it has been styled."""
+
+    def prepare_ahead(self) -> None:
+        """Prepare the page for its first show, without showing it."""
 
 
 def minimum_size() -> tuple[int, int]:
@@ -438,8 +448,15 @@ class MainWindow(QMainWindow):
         self.sidebar.setStyleSheet(self.sheet)
         self._ahead: list[str] = []
         """The pages `style_ahead` has still to look at, next first."""
+        self._prepared_ahead: set[QWidget] = set()
+        """Pages whose one post-start preparation turn has run."""
 
     # -- pages ---------------------------------------------------------------------------
+
+    def add_history_page(self, page: QWidget, *, history_kept: bool) -> None:
+        """Add History under Learning only while the archive release gate is on."""
+        if history_kept:
+            self.add_page("history", _tr("History"), page)
 
     def add_page(
         self,
@@ -577,7 +594,26 @@ class MainWindow(QMainWindow):
             stale = isinstance(page, InParts) or page.styleSheet() != self.sheet
             if stale and page is not self.stack.currentWidget():
                 self._styled(page)
-                break
+            if page is not self.stack.currentWidget():
+                # Preparation gets a slot of its own after this page's restyle
+                # slot.  In particular, it can never lengthen the synchronous
+                # `style_ahead` call or the page's first visible switch.
+                prepared = page.page if isinstance(page, Centred) else page
+                if isinstance(prepared, PreparedAhead):
+                    QTimer.singleShot(0, self, partial(self._prepare, page))
+                else:
+                    QTimer.singleShot(0, self, self._style_next)
+                return
+
+    def _prepare(self, shown: QWidget) -> None:
+        page = shown.page if isinstance(shown, Centred) else shown
+        if (
+            shown is not self.stack.currentWidget()
+            and page not in self._prepared_ahead
+            and isinstance(page, PreparedAhead)
+        ):
+            page.prepare_ahead()
+            self._prepared_ahead.add(page)
         if self._ahead:
             QTimer.singleShot(0, self, self._style_next)
 

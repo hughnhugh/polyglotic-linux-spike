@@ -3,6 +3,9 @@ what may never be in the packed app, the licences collected, Windows' file
 properties. The build itself runs in CI (.github/workflows/package.yml)."""
 
 import ast
+import gzip
+import hashlib
+import io
 import json
 import os
 import shutil
@@ -321,29 +324,116 @@ def test_a_downloaded_pack_must_work_in_the_packed_app_without_simplemma() -> No
     ]
 
 
-def test_packs_go_in_the_installer_only_when_asked(tmp_path: Path) -> None:
-    """Decision 0124: `--packs ru` copies both of Russian's files and its
-    credits, each stamped with the build's version; nothing otherwise."""
+def test_a_build_without_a_local_pack_build_still_ships_the_credits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The 0.1.15 preview's build (2026-12-01): the installer bundles the
+    published Japanese pack, but copied its credits from a pack build on this
+    machine, which a release's build never makes. The credits come from the
+    pack's spec instead, the same text the pack builder writes."""
+    from tests.packs_storage import tiny_pack
+    from tools.dictionaries import packs
+
+    raw = tiny_pack(
+        tmp_path / "elsewhere", language="ja", dictionary="jmdict"
+    ).read_bytes()
+    packed = gzip.compress(raw, mtime=0)
+    manifest = tmp_path / "bundled.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "languages": {
+                    "ja": {
+                        "file": "jmdict-en-2026.11.16.sqlite",
+                        "url": "https://example.invalid/jmdict.gz",
+                        "gz_sha256": hashlib.sha256(packed).hexdigest(),
+                        "sha256": hashlib.sha256(raw).hexdigest(),
+                        "credits_from": "jmdict.CREDITS.md",
+                    }
+                }
+            }
+        )
+    )
+    monkeypatch.setattr(build, "BUNDLED_PACKS_MANIFEST", manifest)
+    monkeypatch.setattr(
+        build.urllib.request, "urlopen", lambda _url: io.BytesIO(packed)
+    )
+    empty = tmp_path / "no-pack-build"
+    empty.mkdir()
+    folder = tmp_path / "Polyglotic" / "dictionaries" / build.IN_THE_INSTALLER
+    build.bundle_packs(["ja"], empty, folder, "0.1.5")
+    shipped = (folder / "jmdict.CREDITS.md").read_text(encoding="utf-8")
+    assert shipped == packs.credits(packs.PACKS["ja"])
+    assert "JMdict" in shipped and "CC BY-SA 4.0" in shipped
+
+
+def test_bundled_japanese_is_the_published_pack_pinned_by_both_digests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The build downloads one English JMDict edition without rewriting it."""
     from tests.packs_storage import tiny_pack
 
-    from polyglotic_desktop.adapters.sqlite_dictionary import SqliteDictionary
-
     built = tmp_path / "built"
-    tiny_pack(built)
-    tiny_pack(built, meanings="zh")
+    raw = tiny_pack(built, language="ja", dictionary="jmdict").read_bytes()
+    packed = gzip.compress(raw, mtime=0)
+    manifest = tmp_path / "bundled.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "languages": {
+                    "ja": {
+                        "file": "jmdict-en-2026.11.16.sqlite",
+                        "url": "https://example.invalid/jmdict.gz",
+                        "gz_sha256": hashlib.sha256(packed).hexdigest(),
+                        "sha256": hashlib.sha256(raw).hexdigest(),
+                        "credits_from": "jmdict.CREDITS.md",
+                    }
+                }
+            }
+        )
+    )
+    monkeypatch.setattr(build, "BUNDLED_PACKS_MANIFEST", manifest)
+    monkeypatch.setattr(
+        build.urllib.request, "urlopen", lambda _url: io.BytesIO(packed)
+    )
     folder = tmp_path / "Polyglotic" / "dictionaries" / build.IN_THE_INSTALLER
-    copied = build.bundle_packs(["ru"], built, folder, "0.1.5")
+    copied = build.bundle_packs(["ja"], built, folder, "0.1.5")
     assert sorted(p.name for p in folder.iterdir()) == [
-        "wiktru-zh.sqlite",
-        "wiktru.CREDITS.md",
-        "wiktru.sqlite",
+        "bundled_packs.json",
+        "jmdict-en-2026.11.16.sqlite",
+        "jmdict.CREDITS.md",
     ]
-    for path in copied:
-        file = SqliteDictionary(path)
-        assert file.info["pack_version"] == "0.1.5"
-        file.close()
-    with pytest.raises(FileNotFoundError):
-        build.bundle_packs(["es"], built, folder, "0.1.5")
+    assert copied[0].read_bytes() == raw
+    installed = json.loads((folder / "bundled_packs.json").read_text())
+    assert (
+        installed["packs"][copied[0].name]["sha256"] == hashlib.sha256(raw).hexdigest()
+    )
+
+    bad = json.loads(manifest.read_text())
+    bad["languages"]["ja"]["gz_sha256"] = "0" * 64
+    manifest.write_text(json.dumps(bad))
+    with pytest.raises(ValueError, match="compressed digest mismatch"):
+        build.bundle_packs(["ja"], built, tmp_path / "bad", "0.1.5")
+
+
+def test_every_platform_build_carries_japanese_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The shared packaging entry point serves Windows, macOS and Linux."""
+    called: list[tuple[str, ...]] = []
+
+    def package(*_args: object) -> int:
+        called.append(tuple(_args[4]))  # type: ignore[arg-type]
+        return 0
+
+    monkeypatch.setattr(build, "build", package)
+    assert build.main(["v0.1.5"]) == 0
+    assert called == [("ja",)]
+    assert [layout.folder for layout in (build.WINDOWS, build.MACOS, build.LINUX)] == [
+        "Polyglotic",
+        "Polyglotic.app",
+        "Polyglotic",
+    ]
 
 
 def test_a_linux_build_carries_qts_x11_plugin_and_libxcb_cursor(

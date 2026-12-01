@@ -76,6 +76,20 @@ def test_spanish_words_with_simplemmas_lemma() -> None:
     assert all(w.content for w in words)
 
 
+def test_spanish_plural_verb_endings_are_not_enclitics() -> None:
+    split = SpacedSplit("es", simplemma=False)
+    assert split.words("hablábamos")[0].guesses == ()
+    assert split.words("comíamos")[0].guesses == ()
+    assert split.words("vivimos")[0].guesses == ()
+
+
+def test_spanish_enclitics_still_leave_valid_verb_forms() -> None:
+    split = SpacedSplit("es", simplemma=False)
+    assert split.words("dámelo")[0].guesses == ("da",)
+    assert split.words("diciéndoselo")[0].guesses == ("diciendo",)
+    assert split.words("cómetelo")[0].guesses == ("come",)
+
+
 def test_a_spanish_word_beside_chinese_characters_is_a_word_of_its_own() -> None:
     assert texts(SpacedSplit("es"), "用español说") == ["español"]
 

@@ -119,6 +119,7 @@ from polyglotic_desktop.core.listening.hotkeys import (
     default_scope,
 )
 from polyglotic_desktop.ui_next import glyphs, style
+from polyglotic_desktop.ui_next.audio_clips import ClipSettings
 from polyglotic_desktop.ui_next.controls import (
     Card,
     Combo,
@@ -169,6 +170,7 @@ from polyglotic_desktop.ui_next.presets_card import (
     PresetPanel,
     PresetsPanel,
 )
+from polyglotic_desktop.ui_next.preview_pin import CLEAR_GAP, PreviewSlot
 from polyglotic_desktop.ui_next.settings_marks import PinnedCard, mark_card
 from polyglotic_desktop.ui_next.settings_popover import SizeSlider, size_badge
 from polyglotic_desktop.ui_next.sound_card import SoundCard
@@ -247,6 +249,10 @@ TAB = 16
 PINNED_GAP = 16
 """Between the pinned title and sections and what scrolls under them: the
 column's spacing."""
+CLEAR_TRIES = 3  # constant: a loop's bound, not a judgement
+"""Times a control is scrolled clear of what's pinned (`_clear_of_pinned`):
+the second only if the first moved the pins, which scrolling up does once
+at most (it unpins Look's preview)."""
 
 
 def _tr(text: str) -> str:
@@ -715,6 +721,8 @@ class SettingsPage(Page):
         app.addWidget(self._marked(appearance, Glyph.THEME))
 
         app.addWidget(self._marked(self._transcripts(), Glyph.TRANSCRIPTS))
+        self.audio_clips = ClipSettings()
+        app.addWidget(self._marked(self.audio_clips, Glyph.SPEAKER))
 
         updates = Card(
             _tr("Updates"),
@@ -1171,9 +1179,16 @@ class SettingsPage(Page):
     def _ink_tabs(self) -> None:
         """Each section's mark on its tab and in the dropdown, in the theme
         and at the text size now: dim, as the tab's name is, and the text's
-        colour on the chosen one."""
+        colour on the chosen one. Keep them when neither changed: applying
+        the page's sheet on its first show used to paint all twenty icons a
+        second time, although ``_head`` had already painted the identical
+        set while the page was made."""
         theme = style.current()
         side = style.px(TAB)
+        ink = (theme["TEXT_DIM"], theme["TEXT"], side)
+        if self.__dict__.get("_tabs_ink") == ink:
+            return
+        self._tabs_ink = ink
         for key, button in zip(SECTIONS, self.sections.buttons, strict=True):
             button.setIcon(
                 glyphs.icon(MARKS[key], theme["TEXT_DIM"], side, on=theme["TEXT"])
@@ -1273,7 +1288,65 @@ class SettingsPage(Page):
 
     def _place_pinned(self) -> None:
         """The card the learner is in, by name, under the sections - once
-        its own title has scrolled away under them; hidden at a card's top."""
+        its own title has scrolled away under them; hidden at a card's top -
+        and under it Look's preview while Look's settings scroll (1110)."""
+        self._place_name()
+        slot = self._preview_slot()
+        if slot is not None:  # the name is at the viewport's top
+            slot.place(
+                self.viewport(), self.pinned.height() if self.pinned.isVisible() else 0
+            )
+
+    def _preview_slot(self) -> PreviewSlot | None:
+        """Look's preview's room, once Look is made."""
+        look = self.__dict__.get("_look")
+        return look.preview_slot if look is not None else None
+
+    def clear_line(self) -> int:
+        """The viewport's y under all that's pinned over it - the card's
+        name, Look's preview - with a gap: where a control Tab or a find
+        goes to may start (1110)."""
+        line = 0
+        if self.pinned.isVisible():
+            line = self.pinned.height() + style.px(CLEAR_GAP.value)
+        slot = self._preview_slot()
+        below = slot.clear_line(self.viewport()) if slot is not None else None
+        return max(line, below or 0)
+
+    def _clear_of_pinned(self, widget: QWidget | None) -> None:
+        """`widget` scrolled down from under what's pinned, if it's there -
+        again if that moved what's pinned (a few times at most: scrolling up
+        only ever unpins)."""
+        inner = self.widget()
+        if widget is None or inner is None or not inner.isAncestorOf(widget):
+            return
+        bar = self.verticalScrollBar()
+        for _ in range(CLEAR_TRIES):
+            under = self.clear_line() - widget.mapTo(self.viewport(), QPoint(0, 0)).y()
+            if under <= 0 or bar.value() == bar.minimum():
+                return
+            bar.setValue(bar.value() - under)
+
+    def focusNextPrevChild(self, next: bool) -> bool:
+        """Tab and Shift+Tab: Qt's scroll to the control, then clear of
+        what's pinned (1110)."""
+        moved = super().focusNextPrevChild(next)
+        if moved:
+            self._clear_of_pinned(self.focusWidget())
+        return moved
+
+    def ensureWidgetVisible(
+        self,
+        childWidget: QWidget,
+        xmargin: int = 50,  # constant: Qt's own
+        ymargin: int = 50,  # constant: Qt's own default margins
+    ) -> None:
+        """Qt's, then clear of what's pinned: a find, or a way in to a
+        setting (1110)."""
+        super().ensureWidgetVisible(childWidget, xmargin, ymargin)
+        self._clear_of_pinned(childWidget)
+
+    def _place_name(self) -> None:
         card = self._card_scrolled_into()
         if card is None or card.title is None:
             self.pinned.hide()
@@ -1501,6 +1574,9 @@ class SettingsPage(Page):
         column = self._section_layout(key)
         for card, glyph in placed:
             column.addWidget(self._marked(card, glyph))
+        if key == "look" and self._look.preview_slot is not None:
+            # pinned over all of Look's tab: Fonts and Reset change it too (1110)
+            self._look.preview_slot.contain(self.section[key])
 
     @property
     def presets(self) -> PresetsPanel:
@@ -1622,16 +1698,29 @@ class SettingsPage(Page):
         self._current = key
         if make and key in CAPTION_CARDS and key not in self._made:
             # made hidden, so they're shown with it, in this frame: added to
-            # a box on show, Qt shows each card only once the event loop turns
-            self.section[key].setVisible(False)
-            self._make(key)
+            # a box on show, Qt shows each card only once the event loop turns.
+            # Keep updates off across construction and the one final reveal:
+            # otherwise Qt schedules paints and layouts for intermediate states
+            # of a long translated section, then throws those states away before
+            # the event loop can draw any of them.
+            box = self.section[key]
+            box.setVisible(False)
+            box.setUpdatesEnabled(False)
+            try:
+                self._make(key)
+            finally:
+                box.setUpdatesEnabled(True)
         self.sections.set_value(key)
         blocked = self.section_picker.blockSignals(True)
         self.section_picker.setCurrentIndex(SECTIONS.index(key))
         self.section_picker.blockSignals(blocked)
         self._styled(self.section[key])  # before it's shown: polished once
         for each, box in self.section.items():
-            box.setVisible(each == key)
+            visible = each == key
+            # isHidden(), not isVisible(): before the page itself shows, every
+            # box reads not-visible, and a box that must hide would stay shown
+            if box.isHidden() == visible:
+                box.setVisible(visible)
         self._show_preset_line()
         self.verticalScrollBar().setValue(0)
         self._place_pinned()
@@ -1656,7 +1745,12 @@ class SettingsPage(Page):
         parts = [
             *(w for w in self.children() if w is not self.viewport()),
             *(w for w in column.children() if w not in sections),
-            *(box for box in sections if not box.isHidden()),
+            *(
+                box
+                for box in sections
+                if not box.isHidden()
+                or (box is self.section[self._current] and self._current in self._made)
+            ),
         ]
         for part in parts:
             if isinstance(part, QWidget):
@@ -1689,10 +1783,43 @@ class SettingsPage(Page):
         self._show_chosen(self.language_picker, code)
 
     def showEvent(self, event: QShowEvent) -> None:
-        if self._current in CAPTION_CARDS and self._current not in self._made:
-            self.show_section(self._current)  # first shown: its cards made now
+        current = self._current
+        if current in CAPTION_CARDS and (
+            current not in self._made or self.section[current].isHidden()
+        ):
+            # first shown: its cards made now - or, made ahead hidden
+            # (`prepare_ahead`), shown now with all a first show does but build
+            self.show_section(current)
         self.show_typing_permission()  # given in System Settings meanwhile (438)
         super().showEvent(event)
+
+    def prepare_ahead(self) -> None:
+        """Build and lay out the opening caption section while still hidden.
+
+        `MainWindow.style_ahead` calls this after applying the window sheet.
+        Construction only binds the existing views and creates controls:
+        downloads remain driven by a face choice, and the visible-only typing
+        permission check remains in `showEvent`.
+        """
+        key = self._current
+        if key not in CAPTION_CARDS or key in self._made:
+            return
+        box = self.section[key]
+        box.setVisible(False)
+        box.setUpdatesEnabled(False)
+        try:
+            self._make(key)
+            self._styled(box)
+            box.ensurePolished()
+            layout = box.layout()
+            if layout is not None:
+                layout.activate()
+            inner = self.widget()
+            inner_layout = inner.layout() if inner is not None else None
+            if inner_layout is not None:
+                inner_layout.activate()
+        finally:
+            box.setUpdatesEnabled(True)
 
     def show_command(self, command: str) -> None:
         """How a desktop shortcut starts this app (`polyglotic` or the AppImage

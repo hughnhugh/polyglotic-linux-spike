@@ -438,9 +438,8 @@ def test_all_caption_settings_opens_the_main_window_on_settings_look(
 def test_a_caption_windows_bar_opens_saved_sentences(
     qapp: QApplication,
 ) -> None:
-    """The caption window bar's button, clicked (polyglotic-hq 1010): Saved
-    sentences brings the main window in front on Words, scrolled to the
-    Saved sentences card."""
+    """Saved toggles the attached panel; its explicit Open action is the
+    route to Words > Saved sentences (panel-1 replaces 1010's direct route)."""
     built = Built(MemorySettingsStore({"apps": ["Web Browser"]}), tools=True)
     hub = built.hub
     page = hub.words
@@ -456,6 +455,12 @@ def test_a_caption_windows_bar_opens_saved_sentences(
     qapp.processEvents()
     qapp.processEvents()
 
+    assert hub.window.current == "settings"
+    assert window.side_panel is not None and window.side_panel.isVisible()
+
+    window.side_panel.open_saved.click()
+    qapp.processEvents()
+
     assert hub.window.isVisible() and hub.window.current == "words"
     card = page.first.sentences
     assert card.isVisible()
@@ -463,7 +468,9 @@ def test_a_caption_windows_bar_opens_saved_sentences(
     assert inner is not None
     top = card.mapTo(inner, card.rect().topLeft()).y()
     scrolled = page.verticalScrollBar().value()
-    assert scrolled > 0  # it was scrolled to
+    # Sentences is now the first Words tab, so its card can already begin at
+    # the viewport top rather than requiring the old long-page scroll.
+    assert scrolled >= 0
     assert 0 <= top - scrolled < page.viewport().height()  # its top in view
 
     built.close()

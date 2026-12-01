@@ -147,6 +147,7 @@ def transcript_1000(lab: Lab) -> QWidget:
 
 
 def transcript_scrolled_back(lab: Lab) -> QWidget:
+    """The standalone transcript, held away from its live bottom."""
     shown = surface(lab, TRANSCRIPT, TRANSCRIPT_LINES, CAPTIONS)
     _scrolled(shown, 2_000)
     new_captions(lab, [shown], budgets.NEW_CAPTION)

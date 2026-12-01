@@ -7,12 +7,15 @@ today's `ui.learning.LearningTools`, which `main` hands over.)"""
 from dataclasses import replace
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QTextCharFormat
 from PySide6.QtWidgets import QApplication
 from tests.lexicon.sample import english_sample
 from tests.ui.fakes import chinese_tools, tools_for
 
+from polyglotic_desktop.core.learning.curriculum import ChosenWords
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.vocabulary import Changed
@@ -29,7 +32,7 @@ from polyglotic_desktop.core.listening.display import (
     RowKind,
     WordLinks,
 )
-from polyglotic_desktop.core.shared import WordStatus
+from polyglotic_desktop.core.shared import EntryId, WordStatus
 from polyglotic_desktop.main import caption_look
 from polyglotic_desktop.ui import use_presets
 from polyglotic_desktop.ui.learning import LearningTools
@@ -66,6 +69,65 @@ from polyglotic_desktop.ui_next.word_classes import (
 )
 
 EN = Language("en")
+
+
+@given(
+    st.lists(
+        st.sampled_from(
+            (
+                "same_look",
+                "new_look",
+                "exposure",
+                "status",
+                "empty_load",
+                "whole_load",
+                "missing_forget",
+                "present_forget",
+                "paint",
+            )
+        ),
+        max_size=30,
+    )
+)
+def test_revision_changes_exactly_when_marks_may_have_changed(
+    qapp: QApplication, operations: list[str]
+) -> None:
+    tools = chinese_tools()
+    view = CaptionLines((APP,), EN, keep=10)
+    view.apply(finished("revision", clause("电脑", "computer")))
+    line = view.lines[0]
+    marks = CaptionMarks(tools)
+    quiet_load = replace(
+        marks.panel, quiet=True, quiet_words=frozenset((ChosenWords.LOAD,))
+    )
+
+    for operation in operations:
+        marks(line, 0)  # Ensure calls that selectively forget have a cached line.
+        before = marks.revision
+        changed = False
+        if operation == "same_look":
+            marks.set_look(marks.word_links, marks.introductions, marks.panel)
+        elif operation == "new_look":
+            panel = quiet_load if marks.panel != quiet_load else Panel()
+            marks.set_look(marks.word_links, marks.introductions, panel)
+            changed = True
+        elif operation == "exposure":
+            changed = marks.learning_changed(Changed.EXPOSURES.value)
+        elif operation == "status":
+            changed = marks.learning_changed(Changed.STATUSES.value)
+        elif operation == "empty_load":
+            changed = bool(marks.load_changed(frozenset()))
+        elif operation == "whole_load":
+            outcome = marks.load_changed(None)
+            changed = outcome is None
+        elif operation == "missing_forget":
+            changed = bool(marks.forget(EntryId("missing"), ()))
+        elif operation == "present_forget":
+            entry = next(iter(marks._kept[line.key].entries), EntryId("missing"))
+            changed = bool(marks.forget(entry, (line.rows[0].text,)))
+        else:
+            marks(line, 0)
+        assert (marks.revision != before) is changed
 
 
 def marked(
@@ -307,6 +369,10 @@ def test_classified_and_unclassified_links_keep_every_endpoint(
             assert [
                 fmt.underlineColor().name() for _, _, fmt in drawn
             ] == expected_colours
+            assert all(
+                fmt.underlineStyle() is QTextCharFormat.UnderlineStyle.NoUnderline
+                for _, _, fmt in drawn
+            )
 
 
 def test_a_new_caption_with_highlights_within_its_budget(qapp: QApplication) -> None:
@@ -362,7 +428,7 @@ def test_no_learning_marks_until_the_dictionary_is_ready(qapp: QApplication) -> 
     marks = CaptionMarks(tools)
     line = view.lines[0]
     assert dashed(marks(line, 0)) == [] and not tools.ready
-    tools.dictionary.prepare()  # type: ignore[union-attr]
+    tools.dictionary.prepare()
     assert tools.ready
     assert (2, 4, IN_DECK) in dashed(marks(line, 0))
 

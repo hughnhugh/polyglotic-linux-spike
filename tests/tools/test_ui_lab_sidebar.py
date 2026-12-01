@@ -3,8 +3,8 @@
 from pathlib import Path
 
 import pytest
-from PySide6.QtWidgets import QApplication
-from tools.ui_lab import checks, sidebar
+from PySide6.QtWidgets import QApplication, QWidget
+from tools.ui_lab import checks, pages, sidebar
 from tools.ui_lab.lab import Lab
 
 
@@ -31,6 +31,17 @@ def test_sidebar_states_cover_the_required_visual_variants() -> None:
         "ui_next.sidebar_narrow",
     }
     assert all(state.gated for state in sidebar.STATES)
+
+
+def test_history_lab_sidebar_matches_the_apps_learning_group(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    lab = Lab(qapp, tmp_path)
+    window = pages.window_with(lab, "history", QWidget())
+
+    assert [button.text() for button in window.top_buttons] == ["Home", "History"]
+    assert not window.foot_buttons
+    window.close()
 
 
 @pytest.mark.parametrize("light", [False, True])

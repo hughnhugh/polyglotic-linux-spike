@@ -200,7 +200,7 @@ def test_plus_ended_says_what_ended_what_stays_and_what_to_do(
     card = StateCard(QAction("Pause"))
     card.show_state(HomeState(ListeningState.PLUS_ENDED, chosen=True))
     assert card.title_label.text() == "Plus has ended"
-    assert "Your words and lookups stay" in card.detail.text()
+    assert "Your words, lookups and transcripts stay" in card.detail.text()
     assert "get Plus to listen again" in card.detail.text()
     assert not card.get_plus.isHidden() and card.pause.isHidden()
     assert card.get_plus.text() == "Get Plus"
@@ -214,22 +214,25 @@ def test_plus_ended_says_what_ended_what_stays_and_what_to_do(
     assert not card.plan.isHidden()
 
 
-def test_plus_ended_says_what_really_stays(qapp: QApplication) -> None:
-    """polyglotic-hq 235 (228's note): "Your words, transcripts and lookups
-    stay" read as if transcripts are stored, but a transcript lasts only
-    the session unless it's saved (#346). Home's line and Help's check
-    both say what stays, and that a transcript is gone when you quit - in
-    the transcript's own words."""
+def test_plus_ended_says_what_history_keeps(qapp: QApplication) -> None:
     from polyglotic_desktop.core.listening.check import Problem
     from polyglotic_desktop.ui_next.help_page import problem
 
     card = StateCard(QAction("Pause"))
     card.show_state(HomeState(ListeningState.PLUS_ENDED, chosen=True))
+    assert "Your words, lookups and transcripts stay" in card.detail.text()
+    card.set_transcripts_kept(False)
+    assert "Your words and lookups stay" in card.detail.text()
+    assert "transcripts" not in card.detail.text()
     _, help_fix = problem(Problem.PLUS_ENDED, "")
-    for said in (card.detail.text(), help_fix):
-        assert "Your words and lookups stay" in said
-        assert "transcripts" not in said
-        assert "a transcript is gone when you quit, unless you save it" in said
+    assert help_fix == (
+        "Get Plus on Account, and captions start again by themselves. "
+        "Your words and lookups stay; a transcript is gone when you quit, "
+        "unless you save it."
+    )
+    _, kept_help_fix = problem(Problem.PLUS_ENDED, "", transcripts_kept=True)
+    assert "words, lookups and sessions stay until you delete them" in kept_help_fix
+    assert "except sessions you mark Don't keep" in kept_help_fix
 
 
 def test_a_plan_with_plus_again_is_plus_and_an_ended_one_isnt() -> None:

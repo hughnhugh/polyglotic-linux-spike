@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import TracebackType
 
 import pytest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
@@ -19,11 +20,13 @@ from tests.ui.fakes import Built
 
 from polyglotic_desktop.adapters.signed_feed import public_keys
 from polyglotic_desktop.adapters.sqlite_learning import VERSION as LEARNING_VERSION
+from polyglotic_desktop.adapters.sqlite_learning import LearningStoreMigrationError
 from polyglotic_desktop.main import (
     CAPTION_LOG,
     CrashLog,
     LastCrash,
     last_crash,
+    show_start_failure,
     start_logging,
     where,
 )
@@ -31,13 +34,16 @@ from polyglotic_desktop.main import (
 SECRET = "a caption: 你好, and C:\\Users\\someone\\private.txt"
 
 
-def caught(error: BaseException) -> tuple[type[BaseException], BaseException, object]:
+def caught(
+    error: BaseException,
+) -> tuple[type[BaseException], BaseException, TracebackType]:
     def failing_at_start() -> None:
         raise error
 
     try:
         failing_at_start()
     except BaseException as e:  # noqa: BLE001 - the hook's input
+        assert e.__traceback__ is not None
         return type(e), e, e.__traceback__
     raise AssertionError("didn't raise")
 
@@ -46,10 +52,10 @@ def test_at_start_logged_by_type_and_place_and_the_box_shown(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     shown: list[str] = []
-    crashes = CrashLog(lambda: shown.append("box"))
+    crashes = CrashLog(lambda _: shown.append("box"))
 
     with caplog.at_level(logging.ERROR):
-        crashes.uncaught(*caught(ValueError(SECRET)))  # type: ignore[arg-type]
+        crashes.uncaught(*caught(ValueError(SECRET)))
 
     assert "uncaught ValueError at start" in caplog.text
     assert "test_main_crashes.py:" in caplog.text
@@ -63,11 +69,11 @@ def test_while_running_logged_and_nothing_shown(
 ) -> None:
     """Qt hands a slot's exception to the hook and carries on: no box."""
     shown: list[str] = []
-    crashes = CrashLog(lambda: shown.append("box"))
+    crashes = CrashLog(lambda _: shown.append("box"))
     crashes.running = True
 
     with caplog.at_level(logging.ERROR):
-        crashes.uncaught(*caught(KeyError(SECRET)))  # type: ignore[arg-type]
+        crashes.uncaught(*caught(KeyError(SECRET)))
 
     assert "uncaught KeyError while running" in caplog.text
     assert "你好" not in caplog.text
@@ -75,7 +81,37 @@ def test_while_running_logged_and_nothing_shown(
 
 
 def test_from_source_no_box() -> None:
-    CrashLog().uncaught(*caught(ValueError("x")))  # type: ignore[arg-type]
+    CrashLog().uncaught(*caught(ValueError("x")))
+
+
+def test_a_refused_migration_is_shown_in_its_own_words(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    shown: list[tuple[str, str]] = []
+    data = Path("made-up-data")
+    crashes = CrashLog(
+        lambda failure: show_start_failure(
+            data, lambda title, message: shown.append((title, message)), failure
+        )
+    )
+
+    with caplog.at_level(logging.ERROR):
+        crashes.uncaught(*caught(LearningStoreMigrationError("private detail")))
+
+    assert shown == [
+        (
+            "Polyglotic",
+            (
+                "Polyglotic couldn't start because upgrading your learning data would "
+                "have changed information already saved there. Nothing was written. "
+                "Please contact us before trying again."
+            ),
+        )
+    ]
+    assert "uncaught" in caplog.text
+    assert "LearningStoreMigrationError at start" in caplog.text
+    assert "private detail" not in str(shown)
+    assert "private detail" not in caplog.text
 
 
 def test_a_threads_exception_is_logged_by_type_and_place(
@@ -216,7 +252,7 @@ def test_an_error_is_noted_for_the_next_start_without_its_message(
     crashes = CrashLog(None, marker)
     crashes.session = lambda: "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b"
     with caplog.at_level(logging.ERROR):
-        crashes.uncaught(*caught(ValueError(SECRET)))  # type: ignore[arg-type]
+        crashes.uncaught(*caught(ValueError(SECRET)))
     text = marker.read_text(encoding="utf-8")
     assert "你好" not in text and "someone" not in text
     noted = json.loads(text)

@@ -1,0 +1,14 @@
+[
+  {
+    "date": "2026-12-01",
+    "file": "src/polyglotic_desktop/ui_next/caption_window.py",
+    "new_ceiling": 10990,
+    "reason": "1300 (2026-12-01): the side panel's host geometry - the bar, word hits, Save/Copy and the live zone mapped into a canvas a left panel shifts, and the caption's own rectangle tracked, saved and sized - fixes for bugs learners hit in 0.1.15-preview.5. Follow-up: move the panel-hosting code into its own module under 763's SPLIT-PLAN."
+  },
+  {
+    "date": "2026-12-01",
+    "file": "src/polyglotic_desktop/ui_next/joined_window.py",
+    "new_ceiling": 1016,
+    "reason": "1300 (2026-12-01): the joined window's side panel - the caption rectangle tracked through move, resize and close, the panel's close button connected, dividers and the bar on the caption surface, Wayland placement - fixes for bugs learners hit in 0.1.15-preview.5. Follow-up: move the panel-hosting code into its own module under 763's SPLIT-PLAN."
+  }
+]

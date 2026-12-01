@@ -47,7 +47,7 @@ from polyglotic_desktop.core.listening.display import (
     caption_rows,
     with_link_classes,
 )
-from polyglotic_desktop.core.listening.history import Caption, CaptionHistory
+from polyglotic_desktop.core.listening.history import Caption, CaptionHistory, Change
 from polyglotic_desktop.core.listening.sources import SourceId, SourceLabel
 from polyglotic_desktop.core.listening.timing import CaptionId
 from polyglotic_desktop.ports.word_breaks import WordBreaks
@@ -310,7 +310,11 @@ class CaptionLines:
             models=False,
         )
         self._text_size = _clamped(text_size, sizes)
-        self._lines: tuple[Line, ...] = ()
+        self._lines: list[Line] = []
+        self._shown: tuple[Line, ...] | None = ()
+        """`lines` as handed out: the same tuple until a line changes
+        (callers compare it by identity), None once `_lines` moved."""
+        self._line_positions: dict[int, int] = {}
         self._built: dict[int, tuple[Caption, Line, SourceId | None]] = {}
         """Caption, projected line and the source immediately above it."""
         self._delays: dict[CaptionId, CaptionDelay] = {}
@@ -325,7 +329,9 @@ class CaptionLines:
     @property
     def lines(self) -> tuple[Line, ...]:
         """The lines, oldest first (in key order)."""
-        return self._lines
+        if self._shown is None:
+            self._shown = tuple(self._lines)
+        return self._shown
 
     def caption(self, key: int) -> Caption | None:
         """The caption a line shows, by the line's key: its clauses in every
@@ -388,8 +394,10 @@ class CaptionLines:
             self._delays[update.caption_id] = took
             while len(self._delays) > DELAYS_KEPT:
                 del self._delays[next(iter(self._delays))]
-        self._history.apply(update, hold_live_translation=hold_live_translation)
-        return self._history_changed()
+        change = self._history.apply_change(
+            update, hold_live_translation=hold_live_translation
+        )
+        return self._history_changed(change)
 
     def use_checked(
         self,
@@ -400,8 +408,10 @@ class CaptionLines:
     ) -> bool:
         """The best model's version of a finished caption, which the
         learner said is right ("Looks wrong?"), in its place."""
-        self._history.use_checked(caption_id, clauses, language, languages_heard)
-        return self._history_changed()
+        change = self._history.use_checked_change(
+            caption_id, clauses, language, languages_heard
+        )
+        return self._history_changed(change)
 
     # -- the learner's choices -----------------------------------------------------
 
@@ -454,7 +464,7 @@ class CaptionLines:
         transcript's length, polyglotic-hq 334)."""
         self.keep = keep
         self._history.set_limits(keep, keep_for)
-        self._history_changed()
+        self._history_changed(None)
 
     def show_sources(self, sources: Collection[SourceId]) -> None:
         """Whose captions show from now on (the user's own mic shown or
@@ -471,10 +481,129 @@ class CaptionLines:
 
     # -- keeping the lines in step ---------------------------------------------------
 
-    def _history_changed(self) -> bool:
+    def _history_changed(self, change: Change | None) -> bool:
         if self._history.version == self._history_version:
             return False
+        if change is not None:
+            return self._apply_change(change)
         return self._rebuild(everything=False)
+
+    def _apply_change(self, change: Change) -> bool:
+        """Project an ordinary history change without walking the history."""
+        # The established production projection deliberately preserves card
+        # labels after a preceding card leaves (project 552). Hidden live
+        # captions also mean a history-front count is not a line-front count.
+        # Those structural cases therefore use that exact old path.
+        if (change.removed or change.dropped_front) and (
+            self._finished_only
+            or self._display.labels.language_once
+            or self._display.labels.source_once
+        ):
+            return self._rebuild(everything=False)
+        lines = self._lines
+        self._shown = None  # edited in place below
+        changed = False
+        removed = set(change.removed)
+        if change.dropped_front:
+            removed.update(line.key for line in lines[: change.dropped_front])
+        removed_positions = sorted(
+            self._line_positions[key] for key in removed if key in self._line_positions
+        )
+        relabel_positions = {
+            position - removed_before
+            for removed_before, position in enumerate(removed_positions)
+        }
+        if removed:
+            lines[:] = [line for line in lines if line.key not in removed]
+            self._line_positions = {line.key: n for n, line in enumerate(lines)}
+            changed = True
+
+        caption = change.caption
+        if caption is not None and not (self._finished_only and caption.live):
+            position = self._line_positions.get(caption.key)
+            if position is None:
+                # A caption normally arrives at the end. A formerly hidden live
+                # caption can finish late behind newer lines; that rare ordering
+                # needs the reference projection to discover its position.
+                if lines and caption.key < lines[-1].key:
+                    return self._rebuild(everything=False)
+                position = len(lines)
+            before = self._built.get(lines[position - 1].key) if position else None
+            previous = self._built.get(caption.key)
+            labels = self._display.labels
+            if (
+                previous is not None
+                and labels.language_once
+                and labels.source_once
+                and not labels.show_time
+            ):
+                # Project 552: a card keeps its established heading while its
+                # caption changes, just as the former production rebuild did.
+                label = (previous[1].label, previous[1].label_color)
+            else:
+                label = labels.of(
+                    caption,
+                    self._delays.get(caption.caption_id),
+                    before[0] if before is not None else None,
+                )
+            line = self._line(caption, *label)
+            if position == len(lines):
+                lines.append(line)
+                self._line_positions[line.key] = position
+                changed = True
+            else:
+                changed = changed or lines[position] != line
+                lines[position] = line
+            self._built[caption.key] = (
+                caption,
+                lines[position],
+                before[0].source_id if before is not None else None,
+            )
+            relabel_positions.add(position + 1)
+
+        for key in removed:
+            self._built.pop(key, None)
+        # A label may depend on the caption immediately above it.
+        preserve_card_labels = (
+            self._display.labels.language_once
+            and self._display.labels.source_once
+            and not self._display.labels.show_time
+        )
+        if not preserve_card_labels:
+            for next_position in sorted(relabel_positions):
+                if next_position < len(lines):
+                    relabelled = self._relabel(lines, next_position)
+                    if relabelled is None:
+                        return self._rebuild(everything=False)
+                    changed = changed or relabelled
+
+        self._history_version = self._history.version
+        if not changed:
+            return False
+        self.revision += 1
+        return True
+
+    def _relabel(self, lines: list[Line], position: int) -> bool | None:
+        """The label of the line at `position` again, from the caption now
+        above it: True if it changed; None if the line isn't built (the
+        caller rebuilds)."""
+        found = self._built.get(lines[position].key)
+        if found is None:
+            return None
+        above = self._built[lines[position - 1].key][0] if position else None
+        label = self._display.labels.of(
+            found[0], self._delays.get(found[0].caption_id), above
+        )
+        line = found[1]
+        if (line.label, line.label_color) != label:
+            line = replace(line, label=label[0], label_color=label[1])
+        lines[position] = line
+        self._built[line.key] = (
+            found[0],
+            line,
+            above.source_id if above is not None else None,
+        )
+        return found[1] != line
 
     def _rebuild(self, everything: bool, *, reclassify: bool = False) -> bool:
         """The lines from the history's captions: a caption's line is
@@ -530,11 +659,12 @@ class CaptionLines:
             lines.append(line)
         self._modelled = (self._display.target, self._display.second)
         self._history_version = self._history.version
-        kept = tuple(lines)
-        if not everything and _same(kept, self._lines):
+        if not everything and _same(lines, self._lines):
             return False
         self._built = built
-        self._lines = kept
+        self._lines = lines
+        self._shown = None
+        self._line_positions = {line.key: n for n, line in enumerate(lines)}
         self.revision += 1
         return True
 
@@ -634,7 +764,7 @@ def _cuts(
     return tuple(found)
 
 
-def _same(a: tuple[Line, ...], b: tuple[Line, ...]) -> bool:
+def _same(a: Sequence[Line], b: Sequence[Line]) -> bool:
     """The same lines, each the very same object (none rebuilt)."""
     return len(a) == len(b) and all(x is y for x, y in zip(a, b, strict=True))
 

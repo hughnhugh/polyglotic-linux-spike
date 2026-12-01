@@ -105,6 +105,43 @@ def card(qapp: QApplication) -> Iterator[HotkeysCard]:
     shiboken6.delete(made)
 
 
+def test_scope_controls_are_deferred_until_hotkeys_are_shown(
+    qapp: QApplication,
+) -> None:
+    """1120: hidden scope button groups do not tax Settings' first show."""
+    made = HotkeysCard()
+    assert all(line._scope is None for line in made.lines.values())
+
+    made.show()
+    qapp.processEvents()
+
+    assert all(line._scope is not None for line in made.lines.values())
+    shiboken6.delete(made)
+
+
+def test_first_show_uses_the_saved_scope_visibility_and_choice(
+    qapp: QApplication,
+) -> None:
+    """A prompt in a key box cannot override the model's scope visibility."""
+    made = HotkeysCard()
+    no_key = made.lines["copy"]
+    with_key = made.lines["live"]
+    made.show_keys(
+        {"copy": "", "live": "space"},
+        (),
+        scopes={"live": HotkeyScope.APP.value},
+    )
+    no_key.box.setText("Choose a key")
+
+    made.show()
+    qapp.processEvents()
+
+    assert not no_key.scope.isVisible()
+    assert with_key.scope.isVisible()
+    assert with_key.scope.buttons[0].isChecked()
+    shiboken6.delete(made)
+
+
 def test_each_hotkey_is_listed_with_its_key_and_a_way_to_clear_it(
     card: HotkeysCard,
 ) -> None:

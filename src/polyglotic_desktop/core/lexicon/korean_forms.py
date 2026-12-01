@@ -251,6 +251,21 @@ def _stems(rest: str) -> list[str]:
     return found
 
 
+def _s_irregular_stem(rest: str, ending: str) -> str | None:
+    """Restore ㅅ before 아/어 when its loss left both vowels written.
+
+    A regular open stem contracts with 아/어 (지 + 어 -> 져, 나 + 아 -> 나).
+    Therefore an uncontracted pair in 지어, 나아 or 그어 identifies the
+    spelling produced when an irregular final ㅅ was lost.
+    """
+    if not ending.startswith(("아", "어")) or not rest:
+        return None
+    last = _syllable(rest[-1])
+    if last is None or last[2] != 0:
+        return None
+    return rest[:-1] + _join(last[0], last[1], _S)
+
+
 def _predicates(word: str) -> list[tuple[int, str]]:
     """(how much was cut, the dictionary form: stem + 다) for each stem
     `word` may be a predicate's form of."""
@@ -259,6 +274,9 @@ def _predicates(word: str) -> list[tuple[int, str]]:
         if word.endswith(ending) and len(word) > len(ending):
             rest = word[: -len(ending)]
             stems = _stems(rest)
+            irregular = _s_irregular_stem(rest, ending)
+            if irregular:
+                stems.insert(0, irregular)
             if ending[0] in _WITH_EU:  # after a consonant, not ㄹ (살다 + 을: 살)
                 last = _syllable(rest[-1])
                 final = last[2] if last else 0
@@ -386,7 +404,16 @@ def bases(word: str) -> tuple[str, ...]:
         found += [(1, 1, word[:-1] + "하다"), (1, 2, word[:-1])]
     if word.endswith("치") and len(word) > 2:  # 의도치: 의도하지, written short
         found += [(1, 1, word[:-1] + "하다"), (1, 2, word[:-1])]
-    found += [(1, cut, verb) for cut, verb in _predicates(word)]
+    predicates = _predicates(word)
+    s_irregulars = {
+        stem + "다"
+        for ending in ENDINGS
+        if word.endswith(ending) and len(word) > len(ending)
+        if (stem := _s_irregular_stem(word[: -len(ending)], ending)) is not None
+    }
+    found += [
+        (-1 if verb in s_irregulars else 1, cut, verb) for cut, verb in predicates
+    ]
     found += [  # 내뿜는: 내뿜다, then 뿜다
         (1, cut + 1, verb[1:])
         for _, cut, verb in list(found)

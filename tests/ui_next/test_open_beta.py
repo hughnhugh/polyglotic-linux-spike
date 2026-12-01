@@ -280,6 +280,20 @@ def test_email_sign_in_presents_invite_codes_as_the_alternative(
     assert dialog.invite.text() == "Use an invite code instead"
 
 
+def test_email_sign_in_step_is_only_part_of_first_run(qapp: QApplication) -> None:
+    args = (
+        lambda: Region("AU"),
+        lambda *_: "challenge",
+        lambda *_: ACCOUNT,
+        lambda _: None,
+    )
+    standalone = EmailSignIn(*args)
+    first_run = EmailSignIn(*args, first_run=True)
+
+    assert standalone.step.isHidden()
+    assert not first_run.step.isHidden()
+
+
 @pytest.mark.parametrize(
     ("country", "age", "shown"),
     [

@@ -199,6 +199,7 @@ from polyglotic_desktop.core.listening.transcript import as_text
 from polyglotic_desktop.core.shared import EntryId
 from polyglotic_desktop.core.shared.open_beta import UsageMeter
 from polyglotic_desktop.perf import spans, trace
+from polyglotic_desktop.ports.history import LineRef
 from polyglotic_desktop.ui_next import maintenance as maintenance_words
 from polyglotic_desktop.ui_next import reading_lines, style
 from polyglotic_desktop.ui_next.above_all import (
@@ -210,6 +211,7 @@ from polyglotic_desktop.ui_next.above_all import (
 from polyglotic_desktop.ui_next.above_all import (
     CAPTION_WINDOW_FLAGS as WINDOW_FLAGS,
 )
+from polyglotic_desktop.ui_next.audio_clips import RecordButton
 from polyglotic_desktop.ui_next.caption_delay import delay_text
 from polyglotic_desktop.ui_next.caption_layout import (
     LINK_GAP_PX,
@@ -246,6 +248,7 @@ from polyglotic_desktop.ui_next.copying import (
     copy_key_is_ours,
     saved_feedback,
 )
+from polyglotic_desktop.ui_next.follow_trace import record_window, watch_window
 from polyglotic_desktop.ui_next.glyphs import Glyph, icon, paint, text_width
 from polyglotic_desktop.ui_next.languages import (
     in_sentence,
@@ -253,6 +256,15 @@ from polyglotic_desktop.ui_next.languages import (
     shown_name,
     spoken_name,
     spoken_names,
+)
+from polyglotic_desktop.ui_next.line_actions import (
+    LineAction,
+    LineActionKey,
+    LineSpeaker,
+    UndoUnsave,
+    actions,
+    by_key,
+    listen_action,
 )
 from polyglotic_desktop.ui_next.lookup_card import LookupCard
 from polyglotic_desktop.ui_next.os_words import (
@@ -401,10 +413,12 @@ from polyglotic_desktop.ui_next.views.tone import (
     vibrant,
 )
 from polyglotic_desktop.ui_next.views.zones import PAUSE_SEC, Zones
+from polyglotic_desktop.ui_next.window_backdrop import Frost
 from polyglotic_desktop.ui_next.word_classes import legend_html
 
 if TYPE_CHECKING:
     from polyglotic_desktop.ui_next.joined_window import JoinedWindow
+    from polyglotic_desktop.ui_next.panel import SidePanel
 
 log = logging.getLogger(__name__)
 
@@ -1994,7 +2008,10 @@ class Canvas(CaptionSurface):
             if not QRegion(self.rect()).subtracted(event.region()).isEmpty():
                 self.update()  # Qt clipped this event to only part of the canvas.
         else:
+            fresh = self._drawn_revision != self.view.revision
             self._drawn_revision = self.view.revision
+            if fresh:  # what's drawn changed: an open card's word, as it is now
+                self.owner.follow_card()
 
     def _paint_frame(self, painter: QPainter) -> None:
         with spans.span("caption_window.paint"):
@@ -2002,6 +2019,10 @@ class Canvas(CaptionSurface):
             self._paint_panel(painter)
             if self.owner.band_shown:
                 self._paint_band(painter)
+            elif self.owner.record_button.isChecked():
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor("#ff5050"))
+                painter.drawEllipse(4, 4, 10, 10)
 
     def _log_paint_failure(self, error: Exception) -> None:
         canvas = self.owner.canvas  # one limit for the window and its live zone
@@ -2125,6 +2146,9 @@ class Canvas(CaptionSurface):
         color.setAlphaF(look.opacity)
         edge = shade(self.owner.bar, 46) if whole else None
         left, right = self._sides()
+        host = self.owner.host  # a joined window's column: the material is its
+        frost = host.frost if host is not None else self.owner.frost
+        radius = frost.corner(PANEL_RADIUS)  # Windows 11's 8 while frosted (1105)
         if not self.owner.locked:  # every corner takes the mouse (398)
             painter.fillRect(self.rect(), HIT_TESTED)
         divider = shade(self.owner.bar, 38) if left else None
@@ -2133,23 +2157,29 @@ class Canvas(CaptionSurface):
         if not copies_exactly(painter):
             # painted scaled (the UI lab's screen of windows) or recorded
             # (its design check reads the shapes): drawn there, as it was
-            draw_panel(painter, area, color, edge, divider)
+            draw_panel(painter, area, color, edge, divider, radius)
             return
         ratio = painter.device().devicePixelRatioF()
         drawn = (
             width, top, bottom, ratio, color.rgba(),
             edge.rgba() if edge else None, left, right,
-            divider.rgba() if divider else None,
+            divider.rgba() if divider else None, radius,
         )  # fmt: skip
         kept = self._panel_kept
         if kept is None or kept[0] != drawn:
             if self.owner.host is not None and self.owner.host.dragging:
                 # The next drag step has another size. Draw the three panels
                 # straight onto the window instead of allocating three pixmaps.
-                draw_panel(painter, area, color, edge, divider)
+                draw_panel(painter, area, color, edge, divider, radius)
                 return
             picture = panel_picture(
-                QSize(width, math.ceil(bottom)), ratio, area, color, edge, divider
+                QSize(width, math.ceil(bottom)),
+                ratio,
+                area,
+                color,
+                edge,
+                divider,
+                radius,
             )
             kept = self._panel_kept = (drawn, picture)
         painter.drawPixmap(QPointF(0.0, 0.0), kept[1])
@@ -4247,12 +4277,20 @@ def shade(ink: BarInk, alpha: int) -> QColor:
     return QColor(red, green, blue, alpha)
 
 
+PANEL_RADIUS = 12
+"""Logical px: a caption window's panel's corners. Frosted on Windows 11
+takes the system's 8 instead (`Frost.corner`, `views.frost.SYSTEM_CORNER_PX`):
+Windows rounds the material to 8 whatever is asked, so a 12 px panel would
+leave a sliver of it past each corner (1105)."""
+
+
 def draw_panel(
     painter: QPainter,
     area: QRectF,
     color: QColor,
     edge: QColor | None,
     divider: QColor | None,
+    radius: float = PANEL_RADIUS,
 ) -> None:
     """A caption window's panel over `area` (a joined window's column's
     runs on past its inner sides): a rounded rectangle in `color`, with a 1
@@ -4260,7 +4298,7 @@ def draw_panel(
     from the column before, if one."""
     painter.setBrush(color)
     painter.setPen(QPen(edge, 1) if edge is not None else Qt.PenStyle.NoPen)
-    painter.drawRoundedRect(area.adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+    painter.drawRoundedRect(area.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
     if divider is not None:
         painter.setPen(QPen(divider, 1))
         painter.drawLine(QPointF(0.5, area.top() + 1), QPointF(0.5, area.bottom() - 1))
@@ -4301,6 +4339,7 @@ def panel_picture(
     color: QColor,
     edge: QColor | None,
     divider: QColor | None,
+    radius: float = PANEL_RADIUS,
 ) -> QPixmap:
     """The panel (`draw_panel`) drawn once into a transparent picture
     `size` wide and high at the screen's scale `ratio`: copied onto a
@@ -4310,7 +4349,7 @@ def panel_picture(
     picture.fill(Qt.GlobalColor.transparent)
     painter = QPainter(picture)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    draw_panel(painter, area, color, edge, divider)
+    draw_panel(painter, area, color, edge, divider, radius)
     painter.end()
     return picture
 
@@ -4478,7 +4517,10 @@ class CaptionWindow(CaptionTopLevel):
     """An alpha tester's "Report a problem" (polyglotic-hq 275)."""
     """Close: stop captioning this app (= untick it)."""
     transcript_wanted = Signal()
+    transcript_line_wanted = Signal(int)
+    """Open this app's transcript at one caption from the live session."""
     saved_sentences_wanted = Signal()
+    geometry_changed = Signal(QRect)
     all_settings_wanted = Signal()
     """All caption settings...: Settings > Captions in the main window."""
     links_wanted = Signal(bool, tuple)
@@ -4578,6 +4620,7 @@ class CaptionWindow(CaptionTopLevel):
         self.setFont(style.ui_font())  # its own words, painted or not
         self.setMouseTracking(True)
         self.key, self.source, self.index = key, source, index
+        watch_window(self)
         self.choices = choices
         self.language_sizes: dict[Language, float] | None = None
         self._size_languages: tuple[Language, ...] = ()
@@ -4586,6 +4629,10 @@ class CaptionWindow(CaptionTopLevel):
         self.label = label
         self._batching_settings = False
         self.look = look or CaptionLook()
+        self.frost = Frost(
+            self, lambda: (self.look.frosted, self.look.background), PANEL_RADIUS
+        )
+        """Frosted's material under its panel (1105)."""
         self.mic = mic
         self.timing = CaptionMode.WHOLE
         self.second_languages: Mapping[Language, Language] = {}
@@ -4602,6 +4649,13 @@ class CaptionWindow(CaptionTopLevel):
         # whether it is present at all.
         self.labels = Labels(language_once=True)
         self._saved_occurrences: SavedLines = {}
+        self.side_panel: SidePanel | None = None
+        self._panel_caption_geometry: QRect | None = None
+        self._panel_window_geometry: QRect | None = None
+        self._panel_side = "right"
+        self._undo_unsave = UndoUnsave()
+        self.line_speaker: LineSpeaker | None = None
+        self.line_for: Callable[[object], LineRef | None] = lambda _key: None
         """Its lines in Saved sentences (`SavedLines`): a line heard is one
         bookmark; kept up to date by `learning_changed`."""
         self.windows = 1  # caption windows there are (for Join windows)
@@ -4856,6 +4910,9 @@ class CaptionWindow(CaptionTopLevel):
         self._build_controls()
         self._build_band()
         self._build_line_actions()
+        # The panel is not part of the first frame.  Building it on the event
+        # loop's first turn delayed that frame even though the panel was
+        # hidden; `toggle_side_panel` makes it when the learner first asks.
         self.pill = LivePill(self)
         self.pill.setObjectName("caption_window.back_to_live")
         self.pill.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -4891,6 +4948,29 @@ class CaptionWindow(CaptionTopLevel):
         self.notice.setStyleSheet(notice_style())
         self.notice.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.notice.hide()
+        self.kept_notice = QWidget(self)
+        self.kept_notice.setObjectName("caption_window.kept_notice")
+        self.kept_notice.setStyleSheet(notice_style())
+        kept_row = QHBoxLayout(self.kept_notice)
+        kept_row.setContentsMargins(8, 4, 8, 4)
+        kept_row.addWidget(
+            QLabel(
+                pc_or_mac(
+                    _tr("Sessions are kept on this PC until you delete them."),
+                    _tr("Sessions are kept on this Mac until you delete them."),
+                )
+            )
+        )
+        self.kept_change = QPushButton(_tr("Change"))
+        self.kept_change.setObjectName("caption_window.kept_notice.change")
+        self.kept_ok = QPushButton(_tr("OK"))
+        self.kept_ok.setObjectName("caption_window.kept_notice.ok")
+        kept_row.addWidget(self.kept_change)
+        kept_row.addWidget(self.kept_ok)
+        self.kept_change.clicked.connect(lambda: self._answer_kept_notice(True))
+        self.kept_ok.clicked.connect(lambda: self._answer_kept_notice(False))
+        self.kept_notice.hide()
+        self._band_was_shown_before_kept_notice = False
         self._notice_foot = 0.0
         """Where the captions were last told to start, under the notice."""
         self.pace = PaceLabel(self)
@@ -5111,6 +5191,8 @@ class CaptionWindow(CaptionTopLevel):
         if not self._into_view(update):
             return False
         self.apply_changed(new_caption=True)
+        if self.side_panel is not None and self.side_panel.isVisible():
+            self._refresh_side_panel()
         return True
 
     def _into_view(self, update: CaptionUpdate) -> bool:
@@ -6002,7 +6084,7 @@ class CaptionWindow(CaptionTopLevel):
     def _come_home(self) -> None:
         """The fade-out timer fired: live again, at rest."""
         self._veil.stop()
-        if self.deck is None or self.view.scroll.following:
+        if self._veil_at is None or self.deck is None or self.view.scroll.following:
             return
         self.view.scroll.follow()
         self.glide.stop()
@@ -6034,9 +6116,21 @@ class CaptionWindow(CaptionTopLevel):
         its new place from where it stood, by a card both views show - or,
         with none, the last of the way from the side it comes from, `back`
         from above. Never faster than `GLIDE_FASTEST`."""
+        # A far-away Back to live waits for the veil's midpoint before it
+        # follows.  A later learner scroll supersedes that deferred trip home;
+        # otherwise its timer can land after the scroll and unexpectedly take
+        # the view live again.
+        if self._veil.isActive() and not home:
+            self._veil.stop()
+            self._veil_at = None
+        was_following = self.view.scroll.following
         canvas = self.canvas
         before = canvas.rest_rows()
         change()
+        if was_following != self.view.scroll.following:
+            self._trace_follow(
+                "scrolled_back" if not self.view.scroll.following else "back_to_live"
+            )
         self._refresh()
         if not self.sliding:
             return
@@ -6288,13 +6382,10 @@ class CaptionWindow(CaptionTopLevel):
     def card_height(self, line: Line, laid: float) -> float:
         """Room for this card's current rows and one pending translation.
         A wrapped translation takes its measured height only while shown."""
+        if self.view.target is not None and self.look.show_original:
+            self._translation_size()
         translated = any(row.kind is RowKind.TRANSLATION for row in line.rows)
-        room = (
-            self._translation_room()
-            if self.view.target is not None and self.look.show_original
-            else 0.0
-        )
-        if room and not translated:
+        if self.view.target is not None and self.look.show_original and not translated:
             if line.key not in self._bare_heights:
                 if len(self._bare_heights) > 4 * CAPTION_WINDOW_LINES:
                     self._bare_heights.clear()
@@ -6304,6 +6395,13 @@ class CaptionWindow(CaptionTopLevel):
             if self._bare_heights[line.key] is not None:
                 self._bare_heights[line.key] = laid
         bare = self._bare_heights.get(line.key)
+        room = (
+            self._translation_room()
+            if self.view.target is not None
+            and self.look.show_original
+            and (translated or bare is not None)
+            else 0.0
+        )
         tall = laid
         if room and bare is not None:
             if bare <= laid:
@@ -6451,7 +6549,13 @@ class CaptionWindow(CaptionTopLevel):
             return False
         if self._divider(pos) is not None or self._edges(pos):
             return False
-        return self.canvas.hit(pos) is not None
+        return self.canvas.hit(self._canvas_position(pos)) is not None
+
+    def _canvas_position(self, pos: QPointF) -> QPointF:
+        """Map a window event position to the shifted caption canvas."""
+        # Keep the sub-pixel position: character boundaries are fractional at
+        # several text scales, and QPoint/mapFrom would round before hit-testing.
+        return pos - QPointF(self.canvas.pos())
 
     def _hold(self) -> None:
         """The mouse moves over a caption's words: the view holds - nothing
@@ -6997,6 +7101,7 @@ class CaptionWindow(CaptionTopLevel):
         self.canvas.hold()
         previous = self.look
         self.look = look
+        self.frost.follow()
         self._style_pace()
         style = self._style(look)
         if style != self.canvas.engine.style:  # laid out again: a font, link room
@@ -7055,6 +7160,7 @@ class CaptionWindow(CaptionTopLevel):
         self._refresh()
 
     def set_timing(self, mode: CaptionMode) -> None:
+        changed = self.timing is not mode
         if self.timing is not mode:
             self._resume_timer.stop()
         self.timing = mode
@@ -7068,6 +7174,8 @@ class CaptionWindow(CaptionTopLevel):
         if hasattr(self, "timing_chip"):  # its name, once the bar is made
             self._fit_band()
         self._refresh_popovers()
+        if changed:
+            self._trace_follow("display_mode_changed")
 
     # -- Steady's two zones (views.zones; polyglotic-hq 526, decision 0251) -------
 
@@ -7175,13 +7283,14 @@ class CaptionWindow(CaptionTopLevel):
         if self.zones is None:
             return
         line = self.zone.line_height()
-        most = max(1, int((self.height() - 2 * PAD - line) // line))
+        canvas = self.canvas.geometry()
+        most = max(1, int((canvas.height() - 2 * PAD - line) // line))
         lines = min(self.zones.live_lines(self.clock()), most)
         # each line with the gap under it but the newest, at the foot - as
         # `needed` stacks captions (559: the true pitch, 2 px a line more,
         # left the transcript above no room for a caption at 960 x 395)
         tall = math.ceil(line * lines - self.zone.gap_after()) + int(ZONE_TOP)
-        room = max(0, self.height() - 2 * PAD)
+        room = max(0, canvas.height() - 2 * PAD)
         tall = min(tall, room)
         self.zone.lines_tall = float(tall)
         needed = self.zone.needed()
@@ -7189,7 +7298,9 @@ class CaptionWindow(CaptionTopLevel):
             tall = 0
         else:
             tall = min(max(tall, math.ceil(needed) + int(ZONE_TOP)), room)
-        rect = QRect(0, self.height() - PAD - tall, self.width(), tall)
+        rect = QRect(
+            canvas.x(), canvas.y() + canvas.height() - PAD - tall, canvas.width(), tall
+        )
         if rect != self.zone.geometry():
             self.zone.setGeometry(rect)
             self.canvas.update()
@@ -7269,6 +7380,8 @@ class CaptionWindow(CaptionTopLevel):
         bookmark empty again."""
         if what == Changed.SENTENCES.value and forget_unsaved(self._saved_occurrences):
             self._draw_line_action_glyphs()
+        if what == Changed.SENTENCES.value:
+            self._refresh_side_panel()
         if self.marks.learning_changed(what):
             style = self.canvas.engine.style
             if style.follows_known:
@@ -7351,6 +7464,28 @@ class CaptionWindow(CaptionTopLevel):
             self.notices.brief(text, now, seconds)
         self._show_notice(now)
         self._wake()
+
+    def show_kept_notice(self) -> None:
+        """Use the bar's line for the first-kept notice, without moving captions."""
+        self.kept_notice.adjustSize()
+        self._band_was_shown_before_kept_notice = self.band_shown
+        self._show_band(True)
+        # The notice replaces the bar rather than competing with its menus.
+        # ``band_shown`` stays true, so painting already keeps caption ink out
+        # of this line and no caption rectangle is re-laid out.
+        self.band.hide()
+        self.kept_notice.move(max(0, (self.width() - self.kept_notice.width()) // 2), 4)
+        self.kept_notice.show()
+        self.kept_notice.raise_()
+
+    def _answer_kept_notice(self, change: bool) -> None:
+        self.kept_notice.hide()
+        if self._band_was_shown_before_kept_notice:
+            self.band.show()
+        else:
+            self._show_band(False)
+        if change:
+            self.all_settings_wanted.emit()
 
     # -- the learner's choices ---------------------------------------------------------
 
@@ -7623,6 +7758,7 @@ class CaptionWindow(CaptionTopLevel):
             self.host.strips_changed()
         self.changed.emit()
         self.mic_changed.emit()
+        self._trace_follow("source_filter_changed")
 
     def set_preset(self, preset: Preset) -> None:
         """At a preset's place; the size kept."""
@@ -7802,6 +7938,7 @@ class CaptionWindow(CaptionTopLevel):
             return
         self.view.scroll.follow()
         self._refresh()
+        self._trace_follow("back_to_live")
 
     def go_to_oldest(self) -> None:
         """Jump to the oldest caption kept in this window."""
@@ -8175,8 +8312,8 @@ class CaptionWindow(CaptionTopLevel):
         self._action(
             "saved_sentences",
             _tr("Saved sentences"),
-            _tr("Open Saved sentences on the Words page"),
-            self.saved_sentences_wanted.emit,
+            _tr("Show saved sentences beside this caption window"),
+            self.toggle_side_panel,
             glyph=Glyph.WORDS,
         )
         self._action(
@@ -8208,6 +8345,11 @@ class CaptionWindow(CaptionTopLevel):
         chip.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         chip.clicked.connect(self.toggle_languages)
         row.addWidget(chip)
+        self.record_button = RecordButton(band)
+        self.record_button.menu_changed.connect(self._fit_band)
+        self.record_button.toggled.connect(lambda _: self.canvas.update())
+        self.record_button.toggled.connect(self._wake)
+        row.addWidget(self.record_button)
         row.addStretch(1)
         # the preset chip ("Video ▾", polyglotic-hq 556): its dropdown
         chip = self.preset_chip = QToolButton(band)
@@ -8272,6 +8414,7 @@ class CaptionWindow(CaptionTopLevel):
         self.tips.watch(self.timing_chip)
         self.tips.watch(self.mic_button)
         self.tips.watch(self.usage_ring)
+        self.tips.watch(self.record_button)
         self._draw_glyphs()
         band.hide()
         self.set_timing(self.timing)
@@ -8321,13 +8464,17 @@ class CaptionWindow(CaptionTopLevel):
         row = QHBoxLayout(box)
         row.setContentsMargins(*(LINE_ACTION_MARGIN,) * 4)
         row.setSpacing(2)
+        declared = actions()
+        save_action = by_key(declared, LineActionKey.SAVE)
+        copy_action = by_key(declared, LineActionKey.COPY)
+        transcript_action = by_key(declared, LineActionKey.SHOW_IN_TRANSCRIPT)
         save_button = self.line_save_button = QToolButton(box)
         save_button.setObjectName("caption_window.line_actions.save")
         save_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         save_button.setCursor(Qt.CursorShape.PointingHandCursor)
         save_button.setMouseTracking(True)
-        save_button.setToolTip(_tr("Save caption"))
-        save_button.setAccessibleName(_tr("Save caption"))
+        save_button.setToolTip(save_action.name)
+        save_button.setAccessibleName(save_action.name)
         save_button.clicked.connect(self._save_hovered_line)
         row.addWidget(save_button)
         copy_button = self.line_copy_button = QToolButton(box)
@@ -8335,10 +8482,26 @@ class CaptionWindow(CaptionTopLevel):
         copy_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         copy_button.setCursor(Qt.CursorShape.PointingHandCursor)
         copy_button.setMouseTracking(True)
-        copy_button.setToolTip(_tr("Copy caption"))
-        copy_button.setAccessibleName(_tr("Copy caption"))
+        copy_button.setToolTip(copy_action.tooltip)
+        copy_button.setAccessibleName(copy_action.name)
         copy_button.clicked.connect(self._copy_hovered_line)
         row.addWidget(copy_button)
+        listen_action = by_key(declared, LineActionKey.LISTEN)
+        listen_button = self.line_listen_button = QToolButton(box)
+        listen_button.setObjectName("caption_window.line_actions.listen")
+        listen_button.setToolTip(listen_action.tooltip)
+        listen_button.setAccessibleName(listen_action.name)
+        listen_button.clicked.connect(self._listen_hovered_line)
+        row.addWidget(listen_button)
+        transcript_button = self.line_transcript_button = QToolButton(box)
+        transcript_button.setObjectName("caption_window.line_actions.transcript")
+        transcript_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        transcript_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        transcript_button.setMouseTracking(True)
+        transcript_button.setToolTip(transcript_action.name)
+        transcript_button.setAccessibleName(transcript_action.name)
+        transcript_button.clicked.connect(self._show_hovered_line_in_transcript)
+        row.addWidget(transcript_button)
         self.tips.watch(save_button, near=True)
         self.tips.watch(copy_button, near=True)
         self._style_line_actions()
@@ -8379,11 +8542,47 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         for button, glyph in (
             (self.line_save_button, self._line_save_glyph()),
             (self.line_copy_button, Glyph.COPY),
+            (self.line_transcript_button, Glyph.TRANSCRIPTS),
+            (self.line_listen_button, self._line_listen_action().icon),
         ):
             button.setIcon(icon(glyph, ink.text, side, disabled=ink.disabled))
             button.setIconSize(QSize(side, side))
             button.setFixedSize(button_side, button_side)
         self.line_actions.adjustSize()
+
+    def _line_listen_action(self) -> LineAction:
+        line = (
+            self._line_by_key(self._hovered_line)
+            if self._hovered_line is not None
+            else None
+        )
+        row = (
+            next((row for row in line.rows if row.kind is RowKind.ORIGINAL), None)
+            if line is not None
+            else None
+        )
+        saved = (
+            self._saved_occurrences.get(self._hovered_line)
+            if self._hovered_line is not None
+            else None
+        )
+        return listen_action(
+            bool(
+                row is not None
+                and self.line_speaker is not None
+                and self.line_speaker.playing(
+                    row.text.removesuffix(LIVE_TRAIL),
+                    str(row.language or ""),
+                    str(saved[1]) if saved is not None else None,
+                )
+            )
+        )
+
+    def sync_line_listen(self) -> None:
+        action = self._line_listen_action()
+        self.line_listen_button.setToolTip(action.name)
+        self.line_listen_button.setAccessibleName(action.name)
+        self._draw_line_action_glyphs()
 
     def _line_save_glyph(self) -> Glyph:
         key = getattr(self, "_hovered_line", None)
@@ -8489,7 +8688,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             self.buttons["minimise"].setVisible(self.host is None)
         self.buttons["report"].setVisible(self.reporting)
         room = self.host.controls_width(self) if self.host is not None else 0
-        width = max(0, self.width() - 2 * placement.CORNER_ZONE - room)
+        width = max(0, self.canvas.width() - 2 * placement.CORNER_ZONE - room)
         target = self.choices.target
         languages = language_chip_label(self.choices.spoken_language, target)
         preset = preset_chip_label(self.preset_menu)
@@ -8577,7 +8776,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             chip.setVisible(visible[chip])
         # inside the corner zones, so every edge still resizes
         self.band.setGeometry(
-            placement.CORNER_ZONE,
+            self.canvas.x() + placement.CORNER_ZONE,
             placement.EDGE_ZONE - 1,
             width,
             band_height() - placement.EDGE_ZONE,
@@ -8607,6 +8806,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
                 *self.buttons.items(),
                 ("mic", self.mic_button),
                 ("usage", self.usage_ring),
+                ("record", self.record_button),
             )
             if (destinations if name in DESTINATIONS else not button.isHidden())
         )
@@ -8909,6 +9109,8 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         if shown:
             self._fit_band()  # the theme as it is now
         self.band.setVisible(shown)
+        if self.kept_notice.isVisible():
+            self.band.hide()
         if shown:
             self.band.raise_()
             self._tip_text_size()
@@ -9041,6 +9243,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         """After the view changed: Back to live, a repaint."""
         if self._batching_settings:
             return
+        pill_was_visible = self.pill.isVisible()
         self._deal_again()
         lines = self.view.lines
         held = self.view_held()
@@ -9065,6 +9268,11 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         self._sync_bar()
         self.canvas.changed()
         self.canvas.update()
+        if pill_was_visible != self.pill.isVisible():
+            self._trace_follow("pill_shown" if self.pill.isVisible() else "pill_hidden")
+
+    def _trace_follow(self, action: str) -> None:
+        record_window(self, action)
 
     def _place_overlays(self) -> None:
         self._place_bar()
@@ -9116,7 +9324,9 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
                 # Qt defers the hidden band's resize until it shows.
                 layout.setGeometry(self.band.rect())
         # The language chip crosses the stretch when the chips become icons.
-        ends = [self.tag.x() + self.tag.width()]
+        ends = [
+            widget.x() + widget.width() for widget in (self.tag, self.record_button)
+        ]
         right: list[QWidget] = [b for b in self.buttons.values() if not b.isHidden()]
         if not self.chip.isHidden():
             if self.strip_labels is StripLabels.ICONS:
@@ -9261,6 +9471,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         line = self._notice_line()
         awake = (
             self.always_shown
+            or self.record_button.isChecked()
             or (line is not None and line.isVisible())
             or self.band_shown
             or self.hovered
@@ -9354,8 +9565,12 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
     # -- events -------------------------------------------------------------------------
 
     def resizeEvent(self, event: QResizeEvent) -> None:
-        self.show_every_line()  # poured again at the new width: all of it
+        self._sync_panel_caption_geometry()
         self.canvas.setGeometry(self.rect())
+        # An attached panel shifts and/or shrinks the caption canvas. Restore
+        # that rectangle before laying out overlays which are anchored to it.
+        self._attach_side_panel()
+        self.show_every_line()  # poured again at the new width: all of it
         if self.deck is not None:
             self._refresh()  # what fits a card changed with the width
         self._place_zone()
@@ -9363,6 +9578,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         self._place_overlays()
         if self.set_up is not None:
             self.set_up.follow()
+        self.geometry_changed.emit(self.frameGeometry())
 
     def set_show_pace(self, on: bool) -> None:
         if on != self.choices.show_pace:
@@ -9436,6 +9652,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         row_height = self.canvas.engine.style.text_px * self.choices.text_size
         visible = (
             self.choices.show_pace
+            and not self.video_enabled
             and self.rect().contains(rect)
             and rect.bottom() + PAD + row_height <= self.height()
         )
@@ -9472,8 +9689,198 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         return float(self.pace.geometry().bottom() + PAD)
 
     def moveEvent(self, event: object) -> None:
+        self._sync_panel_caption_geometry()
         if self.set_up is not None:
             self.set_up.follow()
+        self.geometry_changed.emit(self.frameGeometry())
+        self._attach_side_panel()
+
+    def _sync_panel_caption_geometry(self) -> None:
+        """Carry the live caption rectangle through a panel-host move or resize."""
+        caption = self._panel_caption_geometry
+        before = self._panel_window_geometry
+        if caption is None or before is None:
+            return
+        now = self.frameGeometry()
+        caption.translate(now.x() - before.x(), now.y() - before.y())
+        caption.setSize(
+            caption.size()
+            + QSize(now.width() - before.width(), now.height() - before.height())
+        )
+        self._panel_window_geometry = QRect(now)
+
+    def _caption_place(self) -> Rect:
+        """The learner's caption rectangle, excluding an attached panel."""
+        caption = self._panel_caption_geometry
+        return to_rect(caption) if caption is not None else self._place()
+
+    def _resize_minimum(self) -> Size:
+        """The host minimum which leaves the caption at its own minimum."""
+        least = self._minimum()
+        if self._panel_caption_geometry is None:
+            return least
+        if self._panel_side == "below":
+            return Size(
+                least.width, least.height + self.height() - self.canvas.height()
+            )
+        return Size(
+            least.width + self.width() - self.canvas.width(),
+            least.height + self.height() - self.canvas.height(),
+        )
+
+    def _build_side_panel(self) -> None:
+        """Build on the session's idle turn so opening only maps a window."""
+        if self.side_panel is not None or self.host is not None:
+            return
+        # The panel is deliberately absent from the startup import set.  Import
+        # it on the idle turn that builds it, not while main wires the windows.
+        from polyglotic_desktop.ui_next.panel import SidePanel
+
+        panel = self.side_panel = SidePanel(self, self._side_panel_action)
+        panel.open_saved_wanted.connect(self.saved_sentences_wanted)
+        panel.pop_out_wanted.connect(self._pop_out_side_panel)
+        panel.close_wanted.connect(self._close_side_panel)
+        self._refresh_side_panel()
+        self._attach_side_panel()
+
+    def _attach_side_panel(self) -> None:
+        panel = self.side_panel
+        if panel is None or self._panel_caption_geometry is None:
+            return
+        caption = self._panel_caption_geometry
+        width = panel.width()
+        panel_height = (
+            self.height() - caption.height()
+            if self._panel_side == "below"
+            else self.height()
+        )
+        if self._panel_side == "left":
+            panel.setGeometry(0, 0, width, panel_height)
+            self.canvas.setGeometry(width, 0, caption.width(), caption.height())
+        elif self._panel_side == "below":
+            panel.setGeometry(0, caption.height(), width, panel_height)
+            self.canvas.setGeometry(0, 0, caption.width(), caption.height())
+        else:
+            panel.setGeometry(caption.width(), 0, width, panel_height)
+            self.canvas.setGeometry(0, 0, caption.width(), caption.height())
+        self._fit_band()
+
+    @staticmethod
+    def _panel_text(line: Line) -> str:
+        return "\n".join(row.text for row in line.rows)
+
+    def _refresh_side_panel(self) -> None:
+        panel = self.side_panel
+        if panel is None:
+            return
+        from polyglotic_desktop.ui_next.panel import SavedPanelLine
+
+        saved = set(self._saved_occurrences)
+        panel.set_saved(
+            [
+                SavedPanelLine(line.key, self._panel_text(line))
+                for line in self.view.lines
+                if line.key in saved
+            ]
+        )
+        panel.set_transcript([self._panel_text(line) for line in self.view.lines])
+        self.controls["saved_sentences"].setText(
+            _trn("%n saved sentence(s)", len(saved))
+        )
+
+    def _side_panel_action(self, action: LineActionKey, key: int) -> None:
+        """Dispatch a Saved row through the caption window's existing commands."""
+        if action is LineActionKey.LISTEN:
+            line = self._line_by_key(key)
+            row = (
+                next((r for r in line.rows if r.kind is RowKind.ORIGINAL), None)
+                if line is not None
+                else None
+            )
+            if (
+                row is not None
+                and row.language is not None
+                and self.line_speaker is not None
+            ):
+                self.line_speaker.listen(
+                    row.text.removesuffix(LIVE_TRAIL), row.language
+                )
+        elif action is LineActionKey.COPY:
+            line = self._line_by_key(key)
+            if line is not None:
+                self._copy([line])
+        elif action is LineActionKey.SHOW_IN_TRANSCRIPT:
+            self.transcript_line_wanted.emit(key)
+        elif action is LineActionKey.SAVE:
+            self.save_line(key)
+
+    def _close_side_panel(self) -> None:
+        panel = self.side_panel
+        if panel is None:
+            return
+        panel.hide()
+        if self._panel_caption_geometry is not None:
+            caption_geometry = self._panel_caption_geometry
+            self._panel_caption_geometry = None
+            self._panel_window_geometry = None
+            self.canvas.setGeometry(
+                0,
+                0,
+                caption_geometry.width(),
+                caption_geometry.height(),
+            )
+            self.setGeometry(caption_geometry)
+
+    def toggle_side_panel(self, *, keyboard: bool = False) -> None:
+        if self.host is not None:
+            # A joined caption is a child column and cannot host the attached panel.
+            self.saved_sentences_wanted.emit()
+            return
+        if self.side_panel is None:
+            self._build_side_panel()
+        panel = self.side_panel
+        if panel is None:
+            # Preserve the existing destination if panel construction is unavailable.
+            self.saved_sentences_wanted.emit()
+            return
+        self._refresh_side_panel()
+        if panel.isVisible() and panel.tabs.currentIndex() == 0:
+            self._close_side_panel()
+            return
+        if self._panel_caption_geometry is None:
+            from polyglotic_desktop.ui_next.panel import panel_geometry
+
+            caption = QRect(self.frameGeometry())
+            self._panel_caption_geometry = caption
+            screen = self.screen()
+            available = screen.availableGeometry() if screen is not None else caption
+            wayland = QGuiApplication.platformName().casefold() == "wayland"
+            grown, _panel_rect, self._panel_side = panel_geometry(
+                caption, available, wayland
+            )
+            needed = panel.minimumSizeHint().height()
+            if self._panel_side == "below":
+                grown.setHeight(caption.height() + needed)
+            else:
+                grown.setHeight(max(caption.height(), needed))
+            self.setGeometry(grown)
+            host = self.frameGeometry()
+            caption.moveTopLeft(
+                host.topLeft()
+                + QPoint(panel.width() if self._panel_side == "left" else 0, 0)
+            )
+            self._panel_window_geometry = QRect(host)
+        self._attach_side_panel()
+        panel.toggle_saved()
+        if keyboard:
+            panel.tabs.setCurrentIndex(1)
+            panel.find_field.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def _pop_out_side_panel(self) -> None:
+        """Pop out at this session and put the caption rectangle back."""
+        if self.side_panel is not None and self.side_panel.isVisible():
+            self.toggle_side_panel()
+        self.transcript_wanted.emit()
 
     def enterEvent(self, event: QEnterEvent) -> None:
         self.came_over()
@@ -9554,7 +9961,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         edges = self._edges(pos)
         word = self._marked_at(pos) if not edges else None
         if word is not None:  # a click looks it up, a drag selects a phrase
-            index = self.canvas.hit(pos)
+            index = self.canvas.hit(self._canvas_position(pos))
             self._selecting = _Selecting(
                 word, index[3] if index else word.start, QPointF(pos)
             )
@@ -9618,7 +10025,13 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         """A resize step: the dragged edges moved, re-laid out in this frame."""
         area = self._area(drag.start)
         rect = placement.resized(
-            drag.start, drag.edges, dx, dy, self.choices.preset, self._minimum(), area
+            drag.start,
+            drag.edges,
+            dx,
+            dy,
+            self.choices.preset,
+            self._resize_minimum(),
+            area,
         )
         self._set_place(rect)
         self.canvas.repaint()
@@ -9675,7 +10088,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             if drag is not None and not drag.edges and self._on_label(event):
                 self.pick_app()  # the strip's label: which app (F12)
             return
-        place = self._place()
+        place = self._caption_place()
         if drag.edges:
             self.choices = replace(self.choices, geometry=place)  # the preset kept
             say_resized(f"caption window {self.index}", drag, place, self._minimum())
@@ -9703,12 +10116,13 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         """The caption block under `pos`, eligible for the soft hover tint
         and Save/Copy side buttons (never over Video subtitles, locked windows,
         edges, dividers, or the hover strip)."""
-        if self.locked or self.video_enabled:
+        if self.locked:
             return None
         if self.band.isVisible() and self.band.geometry().contains(pos.toPoint()):
             return None
         if self._divider(pos) is not None or self._edges(pos):
             return None
+        pos = self._canvas_position(pos)
         zone_top = (
             self.zone.y() + self.zone.clear_top if self.zones is not None else None
         )
@@ -9733,7 +10147,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             return
         was = self._hovered_line
         self._hovered_line = key
-        self._draw_line_action_glyphs()
+        self.sync_line_listen()
         self.canvas.hovered_line = key
         self._repaint_line_keys(was, key)
         self._place_line_actions()
@@ -9743,10 +10157,10 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         """Overlay the Save/Copy pill on the right margin of the hovered caption
         without shifting caption layout."""
         box = self.line_actions
+        self.line_transcript_button.setVisible(not self.video_enabled)
         if (
             self._hovered_line is None
             or self.locked
-            or self.video_enabled
             or self._drag is not None
             or self._selecting is not None
         ):
@@ -9766,6 +10180,8 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
                 box.hide()
             return
         hovered_line, found = hovered
+        if not any(line.key == hovered_line.key for line, _, _ in self.zone.placed):
+            found = found.translated(QPointF(self.canvas.pos()))
         # Your own speech sits on the right (`own_right`) with its header
         # there: the pill goes on the left so it never covers the text.
         on_left = hovered_line.by_you and self.canvas.engine.style.own_right
@@ -9897,7 +10313,22 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             return
         found = self.word_at(word)
         if found is not None:
-            card.hover(found)
+            card.hover(found, self)
+
+    def follow_card(self) -> None:
+        """The captions drawn changed: the card's word from here, re-read
+        as its caption is now, for its "Here:" line - which a caption still
+        being spoken, or not yet translated, doesn't have (polyglotic-hq
+        1111). A key check alone when the card shows nothing from here."""
+        card = self.card
+        if card is None:
+            return
+        key = card.following(self)
+        if key is None:
+            return
+        found = self.word_at(Marked(*key))
+        if found is not None:  # its line isn't drawn now: as it was
+            card.follow(found, self)
 
     # -- copying (polyglotic-hq 333) ------------------------------------------------------
 
@@ -10022,6 +10453,34 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
     def _copy_hovered_line(self) -> None:
         self.copy_hovered_line()
 
+    def _show_hovered_line_in_transcript(self) -> None:
+        """Open the transcript anchored at the caption under the pointer."""
+        if self._hovered_line is not None:
+            self.transcript_line_wanted.emit(self._hovered_line)
+
+    def _listen_hovered_line(self) -> None:
+        line = (
+            self._line_by_key(self._hovered_line)
+            if self._hovered_line is not None
+            else None
+        )
+        row = (
+            next((row for row in line.rows if row.kind is RowKind.ORIGINAL), None)
+            if line is not None
+            else None
+        )
+        if row is not None and self.line_speaker is not None:
+            saved = (
+                self._saved_occurrences.get(self._hovered_line)
+                if self._hovered_line is not None
+                else None
+            )
+            self.line_speaker.listen(  # a saved line's own clip first (1128)
+                row.text.removesuffix(LIVE_TRAIL),
+                str(row.language or ""),
+                str(saved[1]) if saved is not None else None,
+            )
+
     def save_line(self, key: int, *, at: QPoint | None = None) -> bool:
         """Toggle caption `key` in Saved sentences, updating its bookmark now."""
         learner = self.learner
@@ -10048,8 +10507,21 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         already = self._saved_occurrences.pop(key, None)
         if already is not None:
             saved_vocabulary, sentence_id = already
+            saved = saved_vocabulary.sentence(sentence_id)
             saved_vocabulary.unsave_sentence(sentence_id)
+            if saved is not None:
+                self._undo_unsave.offer(
+                    lambda: self._restore_unsaved(key, saved_vocabulary, saved)
+                )
+                show_toast(
+                    _tr("Caption unsaved — Undo"),
+                    self,
+                    at,
+                    action=self.undo_unsave,
+                    expired=self._undo_unsave.clear,
+                )
             self._draw_line_action_glyphs()
+            self._refresh_side_panel()
             return True
         category = vocabulary.category("saved") or (
             vocabulary.categories[0] if vocabulary.categories else None
@@ -10057,19 +10529,34 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         if category is None:
             return False
         try:
+            reference = self.line_for(line.caption_id)
             sentence = vocabulary.save_sentence(
                 found.parts,
                 found.original,
                 found.translation,
                 category.id,
                 found.translation_language,
+                reference.session_id if reference is not None else None,
+                reference.line_number if reference is not None else None,
+                captions=found.captions,
             )
             self._saved_occurrences[key] = (vocabulary, sentence.id)
         except ValueError:
             return False
         show_toast(saved_feedback(), self, at)
         self._draw_line_action_glyphs()
+        self._refresh_side_panel()
         return True
+
+    def _restore_unsaved(self, key: int, vocabulary, sentence) -> None:
+        vocabulary.restore_sentence(sentence)
+        self._saved_occurrences[key] = (vocabulary, sentence.id)
+        self._draw_line_action_glyphs()
+        self._refresh_side_panel()
+
+    def undo_unsave(self) -> bool:
+        """Restore the most recently unsaved caption occurrence once."""
+        return self._undo_unsave.undo()
 
     def _saved_line(self, key: int) -> bool:
         """Whether caption `key` is in Saved sentences: one look in its
@@ -10101,7 +10588,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
     def _marked_at(self, pos: QPointF) -> Marked | None:
         """The word under `pos`, by the word split - None for none."""
         learner = self.learner
-        hit = self.canvas.hit(pos)
+        hit = self.canvas.hit(self._canvas_position(pos))
         if learner is None or hit is None:
             return None
         line, row, _, index = hit
@@ -10245,6 +10732,10 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             return False
         vocabulary = learner.of(found.language).vocabulary
         sentence = found
+        caption_ids = {line.caption_id for line, *_rest in pieces}
+        reference = (
+            self.line_for(next(iter(caption_ids))) if len(caption_ids) == 1 else None
+        )
 
         def save(category_id: CategoryId) -> str:
             try:
@@ -10254,6 +10745,9 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
                     sentence.translation,
                     category_id,
                     sentence.translation_language,
+                    reference.session_id if reference is not None else None,
+                    reference.line_number if reference is not None else None,
+                    captions=sentence.captions,
                 )
             except ValueError:
                 return ""
@@ -10296,7 +10790,8 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         if self.band.isVisible() and self.band.geometry().contains(pos.toPoint()):
             return False
         rects = held_rects(self.placed(), chosen)
-        return any(rect.contains(pos) for rect in rects)
+        canvas_pos = self._canvas_position(pos)
+        return any(rect.contains(canvas_pos) for rect in rects)
 
     def _select_across(self, selecting: _Selecting, row: LaidRow, to: Place) -> None:
         """A drag from a word out of its clause and side, to `to`: a
@@ -10329,6 +10824,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             if (pos - selecting.press).manhattanLength() < drag_distance():
                 return
             selecting.moved = True
+        pos = self._canvas_position(pos)
         word = selecting.word
         shown = self.canvas.shown_row(word.key, word.row, (word.start, word.end))
         if shown is None or self.learner is None:
@@ -10423,6 +10919,14 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         return True
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        if (
+            self.video_enabled
+            and event.key() == Qt.Key.Key_P
+            and not event.isAutoRepeat()
+        ):
+            self.toggle_side_panel(keyboard=True)
+            event.accept()
+            return
         if event.matches(QKeySequence.StandardKey.Copy) and not event.isAutoRepeat():
             if self.held.selection is not None and self.held.copy(None):
                 event.accept()

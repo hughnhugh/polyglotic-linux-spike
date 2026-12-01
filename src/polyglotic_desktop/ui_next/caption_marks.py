@@ -299,6 +299,12 @@ class CaptionMarks:
         self.panel = Panel()
         self._kept: dict[int, _Kept] = {}
         self._formats: dict[tuple[str, str, int], QTextCharFormat] = {}
+        self._revision = 0
+
+    @property
+    def revision(self) -> int:
+        """Version of the marks' cached inputs, for paint-cache keys."""
+        return self._revision
 
     def set_look(
         self,
@@ -317,6 +323,7 @@ class CaptionMarks:
             self.word_links, self.introductions = word_links, introductions
             self.panel = panel
             self._kept.clear()
+            self._revision += 1
 
     def learning_changed(self, what: str) -> bool:
         """Statuses, saved words or the level changed: True if what shows
@@ -326,6 +333,7 @@ class CaptionMarks:
         if what == Changed.SENTENCES.value:
             return False  # a saved sentence marks nothing (459)
         self._kept.clear()
+        self._revision += 1
         return True
 
     def load_changed(self, entries: frozenset[EntryId] | None) -> set[int] | None:
@@ -340,6 +348,7 @@ class CaptionMarks:
             return set()
         if entries is None or len(entries) > MANY:
             self._kept.clear()
+            self._revision += 1
             return None
         found = {
             key
@@ -348,6 +357,8 @@ class CaptionMarks:
         }
         for key in found:
             del self._kept[key]
+        if found:
+            self._revision += 1
         return found
 
     def forget(self, entry_id: EntryId, texts: Collection[str]) -> set[int]:
@@ -366,6 +377,8 @@ class CaptionMarks:
                 found.add(key)
         for key in found:
             del self._kept[key]
+        if found:
+            self._revision += 1
         return found
 
     def __call__(self, line: Line, row: int) -> Sequence[Mark]:

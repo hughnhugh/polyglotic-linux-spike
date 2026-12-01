@@ -58,6 +58,7 @@ from polyglotic_desktop.ui_next.caption_window import (
     notice_text,
 )
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
+from polyglotic_desktop.ui_next.end_session import EndSessionCard
 from polyglotic_desktop.ui_next.toast import current_toast
 from polyglotic_desktop.ui_next.views.app_choices import AppChoice, AppState
 from polyglotic_desktop.ui_next.views.caption_window import (
@@ -599,6 +600,14 @@ def notice(lab: Lab) -> QWidget:
     shown = window(lab)
     shown.set_connection(Notice.RECONNECTING, 4.0)
     shown._tick()
+    hovered(lab, shown)
+    return shown
+
+
+def notice_kept(lab: Lab) -> QWidget:
+    """The first locally kept session's two-answer, non-modal notice."""
+    shown = window(lab)
+    shown.show_kept_notice()
     hovered(lab, shown)
     return shown
 
@@ -1198,10 +1207,66 @@ def three_windows(lab: Lab) -> QWidget:
     return _Screen(shown)
 
 
+def bar(lab: Lab) -> CaptionWindow:
+    """The one Saved button in the caption bar, including its count."""
+    shown = window(lab, captions=8)
+    hovered(lab, shown)
+    shown.controls["saved_sentences"].setText("2 saved sentences")
+    return shown
+
+
+def _side_panel(lab: Lab, *, tab: int = 0, empty: bool = False) -> CaptionWindow:
+    shown = window(lab, captions=12)
+    if not empty:
+        vocabulary = chinese_tools().vocabulary
+        for line in shown.view.lines[:2]:
+            shown._saved_occurrences[line.key] = (vocabulary, "made-up-id")
+    shown.toggle_side_panel()
+    assert shown.side_panel is not None
+    shown.side_panel.tabs.setCurrentIndex(tab)
+    lab.pump()
+    return shown
+
+
+def side_saved(lab: Lab) -> CaptionWindow:
+    return _side_panel(lab)
+
+
+def side_saved_empty(lab: Lab) -> CaptionWindow:
+    return _side_panel(lab, empty=True)
+
+
+def side_transcript_live(lab: Lab) -> CaptionWindow:
+    return _side_panel(lab, tab=1)
+
+
+def end_kept(lab: Lab) -> QWidget:
+    shown = window(lab)
+    card = EndSessionCard(shown, 12, kept=True, delete=lambda: None)
+    card.show()
+    card.raise_()
+    lab.pump()
+    return shown
+
+
+def end_not_kept(lab: Lab) -> QWidget:
+    shown = window(lab)
+    card = EndSessionCard(shown, 12, kept=True, delete=lambda: None)
+    card.dont_keep()
+    card.show()
+    card.raise_()
+    lab.pump()
+    return shown
+
+
 STATES = [
     State(f"ui_next.w1_{name}", run, gated=True, scene=scene)
     for name, run, scene in (
         ("idle", idle, True),
+        ("bar", bar, True),
+        ("side_saved", side_saved, True),
+        ("side_saved_empty", side_saved_empty, True),
+        ("side_transcript_live", side_transcript_live, True),
         ("arriving", arriving, True),
         ("hovered", hovered_state, True),
         ("caption_hovered", caption_hovered, True),
@@ -1226,10 +1291,13 @@ STATES = [
         ("scrollbar", scrollbar, True),
         ("paused", paused, True),
         ("notice", notice, True),
+        ("notice_kept", notice_kept, True),
         ("notices", notices, True),
         ("maintenance_soon", maintenance_soon, True),
         ("maintenance_during", maintenance_during, True),
         ("empty", empty, True),
+        ("end_kept", end_kept, True),
+        ("end_not_kept", end_not_kept, True),
         ("everything_empty", everything_empty, True),
         ("new", new_window, True),
         ("my_speech", my_speech, True),

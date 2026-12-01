@@ -7,12 +7,14 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import (
+    QAction,
     QFont,
     QFontDatabase,
     QPainter,
@@ -37,6 +39,7 @@ from tools.ui_lab.checks import Finding, Waiver
 
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_layout import LATIN_FAMILIES
+from polyglotic_desktop.ui_next.main_window import MainWindow
 
 
 @pytest.fixture
@@ -84,6 +87,25 @@ def test_a_page_that_fits_has_no_findings(page: QWidget) -> None:
     assert any(note.startswith("tab order:") for note in result.notes)
 
 
+def test_text_covered_by_a_pinned_preview_is_not_checked_for_contrast(
+    page: QWidget,
+) -> None:
+    low = QLabel("Ink", page)
+    low.setStyleSheet("color: #111111; background: #111111")
+    low.setGeometry(20, 20, 100, 30)
+    pinned = QWidget(page)
+    pinned.setObjectName("look.preview_band")
+    pinned.setStyleSheet("background: #ffffff")
+    pinned.setGeometry(0, 0, 160, 70)
+    pinned.raise_()
+
+    assert found(page, "contrast") == []
+
+    # With the cover gone, the planted low contrast remains caught.
+    pinned.hide()
+    assert len(found(page, "contrast")) == 1
+
+
 def test_text_cut_off_by_its_label_is_found(page: QWidget) -> None:
     label = QLabel("A rather long label that will not fit in its width", page)
     label.setObjectName("page.long")
@@ -107,6 +129,23 @@ def test_a_word_recoloured_by_drawing_it_again_cut_to_the_word_is_not_cut_off(
             painter.end()
 
     Picked(page).setGeometry(0, 0, 300, 60)
+    assert found(page, "clipped_text") == []
+
+
+def test_a_formatted_run_split_between_complementary_clips_is_not_cut_off(
+    page: QWidget,
+) -> None:
+    class Formatted(QWidget):
+        def paintEvent(self, event: QPaintEvent) -> None:
+            painter = QPainter(self)
+            for clip in (QRectF(0, 0, 55, 50), QRectF(55, 0, 245, 50)):
+                painter.save()
+                painter.setClipRect(clip)
+                painter.drawText(10, 30, "one formatted line")
+                painter.restore()
+            painter.end()
+
+    Formatted(page).setGeometry(0, 0, 300, 60)
     assert found(page, "clipped_text") == []
 
 
@@ -274,7 +313,14 @@ def test_a_finding_on_a_new_part_fails_the_gate_unless_waived(
     for gated, waivers, fails in (
         (True, (), 1),
         (False, (), 0),
-        (True, (Waiver("accessible_name", "ui_next.*", "lab_page > *", "a test"),), 0),
+        (
+            True,
+            (
+                Waiver("accessible_name", "ui_next.*", "lab_page > *", "a test"),
+                Waiver("empty_content", "ui_next.*", "lab_page*", "a test"),
+            ),
+            0,
+        ),
     ):
         name = "ui_next.unnamed" if gated else "ui.unnamed"
         monkeypatch.setattr(new_parts, "STATES", [lab.State(name, unnamed, gated)])
@@ -282,10 +328,138 @@ def test_a_finding_on_a_new_part_fails_the_gate_unless_waived(
         out = tmp_path / f"{gated}{len(waivers)}"
         assert cli.main(["--gate", "--out", str(out)]) == fails
         written = json.loads((out / f"{name}.json").read_text(encoding="utf-8"))
-        (finding,) = written["findings"]
-        assert finding["check"] == "accessible_name"
-        assert ("waived" in finding) == bool(waivers)
+        assert {finding["check"] for finding in written["findings"]} == {
+            "accessible_name",
+            "empty_content",
+        }
+        assert all(
+            ("waived" in finding) == bool(waivers) for finding in written["findings"]
+        )
         assert "## Code checks" in (out / "summary.md").read_text(encoding="utf-8")
+
+
+def test_main_window_with_no_visible_page_text_fails_empty_content(qapp) -> None:
+    window = MainWindow(QAction("Quit"))
+    empty = QWidget()
+    window.add_page("home", "Home", empty)
+    window.resize(1000, 740)
+    window.show()
+    window.go_to("home")
+    qapp.processEvents()
+    pieces = checks.record_text(window)
+    assert [
+        finding.check
+        for finding in checks._empty_content(
+            window, checks._content_text(window, pieces)
+        )
+    ] == ["empty_content"]
+
+    QLabel("Welcome", empty).show()
+    qapp.processEvents()
+    pieces = checks.record_text(window)
+    assert len(checks._content_text(window, pieces)) == 1
+    assert checks._empty_content(window, checks._content_text(window, pieces)) == []
+    window.close()
+    window.deleteLater()
+
+
+def test_content_text_excludes_sidebar_and_clipped_text_and_handles_standalone(
+    qapp,
+) -> None:
+    window = MainWindow(QAction("Quit"))
+    page = QWidget()
+    window.add_page("home", "Home", page)
+    clipped = QLabel("Outside", page)
+    clipped.setGeometry(-200, 20, 80, 20)
+    window.resize(1000, 740)
+    window.show()
+    qapp.processEvents()
+
+    blank = QWidget()
+    blank.resize(120, 30)
+    blank.show()
+    qapp.processEvents()
+    blank_content = checks._content_text(blank, checks.record_text(blank))
+    assert blank_content == []
+    assert [f.check for f in checks._empty_content(blank, blank_content)] == [
+        "empty_content"
+    ]
+    blank.close()
+    pieces = checks.record_text(window)
+    assert checks._content_text(window, pieces) == []
+
+    positive = QLabel("Inside", page)
+    positive.setGeometry(20, 20, 80, 20)
+    positive.show()
+    qapp.processEvents()
+    assert len(checks._content_text(window, checks.record_text(window))) == 1
+
+    standalone = QLabel("Standalone")
+    standalone.resize(120, 30)
+    standalone.show()
+    qapp.processEvents()
+    assert len(checks._content_text(standalone, checks.record_text(standalone))) == 1
+    standalone.close()
+    window.close()
+    window.deleteLater()
+    qapp.processEvents()
+
+
+def test_sidebar_only_clipped_glyph_and_icon_only_are_empty_content(qapp) -> None:
+    for text, geometry in (
+        ("Clipped", (-30, 20, 60, 20)),
+        ("×", (20, 20, 30, 20)),
+    ):
+        window = MainWindow(QAction("Quit"))
+        page = QWidget()
+        window.add_page("home", "Home", page)
+        QLabel(text, page).setGeometry(*geometry)
+        window.resize(1000, 740)
+        window.show()
+        qapp.processEvents()
+        content = checks._content_text(window, checks.record_text(window))
+        assert content == []
+        assert len(checks._empty_content(window, content)) == 1
+        window.close()
+        window.deleteLater()
+        qapp.processEvents()
+
+
+def test_caption_glyph_run_placeholder_counts_as_readable_content(
+    page: QWidget, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Content(QWidget):
+        def paintEvent(self, event: QPaintEvent) -> None:
+            painter = QPainter(self)
+            painter.drawText(20, 30, "…")  # what Qt reports for drawGlyphRun
+            painter.end()
+
+    monkeypatch.setattr(checks, "CONTENT", (*checks.CONTENT, Content))
+    Content(page).setGeometry(0, 0, 100, 50)
+    page.show()
+    qapp = QApplication.instance()
+    assert qapp is not None
+    qapp.processEvents()
+    content = checks._content_text(page, checks.record_text(page))
+    assert len(content) == 1
+    assert checks._empty_content(page, content) == []
+
+
+def test_text_inside_a_clip_region_hole_is_empty_content(qapp) -> None:
+    widget = QLabel("Hidden in the hole")
+    widget.resize(140, 30)
+    widget.show()
+    qapp.processEvents()
+    recorded = checks.record_text(widget)
+    assert recorded
+    content = checks._content_text(
+        widget, [replace(piece, fully_shown=False) for piece in recorded]
+    )
+    assert content == []
+    assert [finding.check for finding in checks._empty_content(widget, content)] == [
+        "empty_content"
+    ]
+    widget.close()
 
 
 class _Rows(QWidget):

@@ -245,6 +245,15 @@
         ],
         "sql": "CREATE TABLE lookups (\n            entry_id TEXT PRIMARY KEY,\n            pinned INTEGER NOT NULL,\n            hovered INTEGER NOT NULL,\n            last_at TEXT NOT NULL,\n            pinned_since_known INTEGER NOT NULL\n        ) WITHOUT ROWID"
       },
+      "saved_sentence_lines": {
+        "columns": [
+          "sentence_id",
+          "session_id",
+          "line_number"
+        ],
+        "rows": [],
+        "sql": "CREATE TABLE saved_sentence_lines (sentence_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, line_number INTEGER NOT NULL)"
+      },
       "saved_sentences": {
         "columns": [
           "id",
@@ -268,7 +277,9 @@
           "category_id",
           "source_sentence",
           "source_translation",
-          "saved_at"
+          "saved_at",
+          "note",
+          "note_edited_at"
         ],
         "rows": [
           [
@@ -280,7 +291,9 @@
             "food",
             "Fixture line: 水。",
             "Fixture line: water.",
-            "last Tuesday"
+            "last Tuesday",
+            "",
+            null
           ],
           [
             "fixture:zh:cha",
@@ -291,7 +304,9 @@
             "food",
             "Fixture line: 我喝茶。",
             "Fixture line: I drink tea.",
-            "2026-10-20T18:45:30.250000+00:00"
+            "2026-10-20T18:45:30.250000+00:00",
+            "",
+            null
           ],
           [
             "fixture:zh:ni",
@@ -302,10 +317,12 @@
             "interesting",
             "Fixture line: 你好吗？",
             "Fixture line: how are you?",
-            "2026-10-01T09:00:00+00:00"
+            "2026-10-01T09:00:00+00:00",
+            "",
+            null
           ]
         ],
-        "sql": "CREATE TABLE saved_words (\n            entry_id TEXT PRIMARY KEY,\n            headword TEXT NOT NULL,\n            traditional TEXT NOT NULL,\n            reading TEXT NOT NULL,\n            meaning TEXT NOT NULL,\n            category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,\n            source_sentence TEXT NOT NULL,\n            source_translation TEXT NOT NULL,\n            saved_at TEXT NOT NULL\n        ) WITHOUT ROWID"
+        "sql": "CREATE TABLE saved_words (\n            entry_id TEXT PRIMARY KEY,\n            headword TEXT NOT NULL,\n            traditional TEXT NOT NULL,\n            reading TEXT NOT NULL,\n            meaning TEXT NOT NULL,\n            category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,\n            source_sentence TEXT NOT NULL,\n            source_translation TEXT NOT NULL,\n            saved_at TEXT NOT NULL\n        , note TEXT NOT NULL DEFAULT '', note_edited_at TEXT) WITHOUT ROWID"
       },
       "set_words": {
         "columns": [
@@ -371,7 +388,7 @@
         "sql": "CREATE TABLE statuses (\n            entry_id TEXT PRIMARY KEY,\n            status TEXT NOT NULL,\n            source TEXT NOT NULL,\n            at TEXT NOT NULL\n        ) WITHOUT ROWID"
       }
     },
-    "user_version": 11
+    "user_version": 13
   },
   "from_version": 1,
   "level_copy": {
@@ -476,6 +493,8 @@
           "entry_id": "fixture:zh:cha",
           "headword": "茶",
           "meaning": "tea",
+          "note": "",
+          "note_edited_at": null,
           "reading": "chá",
           "saved_at": "2026-10-20T18:45:30.250000Z",
           "source_sentence": "Fixture line: 我喝茶。",
@@ -487,6 +506,8 @@
           "entry_id": "fixture:zh:ni",
           "headword": "你",
           "meaning": "you",
+          "note": "",
+          "note_edited_at": null,
           "reading": "nǐ",
           "saved_at": "2026-10-01T09:00:00Z",
           "source_sentence": "Fixture line: 你好吗？",
@@ -525,5 +546,5 @@
     "saved_sentences": [],
     "status_changes": []
   },
-  "to_version": 11
+  "to_version": 13
 }

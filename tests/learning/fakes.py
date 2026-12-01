@@ -97,6 +97,16 @@ class MemoryLearningStore:
     def saved_sentences(self) -> list[StoredSentence]:
         return list(self.sentences.values())
 
+    def saved_sentence_lines(self, session_id: str) -> list[int]:
+        return sorted(
+            {
+                sentence.line_number
+                for sentence in self.sentences.values()
+                if sentence.session_id == session_id
+                and sentence.line_number is not None
+            }
+        )
+
     def save_sentence(self, sentence: StoredSentence) -> None:
         self.sentences[sentence.id] = sentence
 

@@ -59,9 +59,25 @@ change is being confirmed.
 
 ### New
 
+- The caption window's side panel shows this session's transcript and saved sentences beside your captions. Search them, or filter by source.
+- Words now has separate tabs for Sentences, Saved words, Repeated and Progress.
+- Add your own note to a saved word, and edit a saved sentence without losing the line as heard.
+- Frosted: the caption window and its menus blur what's behind them, where your system can. It's on by default; turn it off in Settings > Look.
+
 ### Better
 
+- First-click lookups now find more Japanese grammar words, Spanish joined pronouns and Korean irregulars.
+- Say it can use a dictionary word's recording when the exact form has none.
+- Your first start shows Step 1 of 3 and lets you go Back without losing your choices.
+- Words keeps each heading's count visible, and names an open word in its filter.
+- Arrows link words with their curve alone, without an underline.
+- On Windows, saved words stay on this PC instead of in a roaming profile.
+- The preview in Settings > Look stays in view as you scroll, so you see each change as you make it.
+
 ### Fixed
+
+- Settings opens as quickly as it did before 0.1.13.
+- A hovered word's card shows what it means in its line as soon as the caption has it.
 
 ## 0.1.14 - 2026-11-30
 
@@ -74,6 +90,7 @@ change is being confirmed.
 - Mainland China sign-in asks separately before speech crosses a border.
 - Checkout can check the caption connection before payment.
 - Play saved sentences and words aloud from Words.
+- Save the real audio with your sentences: turn on the red dot in the caption window, and Listen plays it back.
 
 ### Better
 

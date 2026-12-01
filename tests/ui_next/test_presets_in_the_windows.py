@@ -456,3 +456,19 @@ def test_video_selects_its_own_renderer(
     assert window.deck is None
     windows.set_subtitles(None)
     assert not window.video_enabled
+
+
+def test_video_default_has_no_pace_readout_and_one_reading_row(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    from polyglotic_desktop.ui import use_presets
+    from polyglotic_desktop.ui.settings import AppSettings
+
+    window = opened(windows, qapp)
+    value = use_presets.chosen(AppSettings(), use_presets.VIDEO)
+    windows.set_presets(replace(MENU, video_lines_shown=value.video_lines_shown))
+    window.set_show_pace(True)
+    windows.set_subtitles((value.subtitle_size, value.subtitle_width))
+    window._place_pace()
+    assert window.pace.isHidden()
+    assert window.preset_menu.video_lines_shown == 1

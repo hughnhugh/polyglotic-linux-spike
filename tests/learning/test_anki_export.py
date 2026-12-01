@@ -487,3 +487,25 @@ def test_a_saved_word_outlives_its_entry_in_a_new_dictionary() -> None:
     assert (front, reading, meaning) == ("旧 (舊)", "jiù", "old")
     assert (sentence, translation) == ("<b>旧</b>书", "old book")
     assert note.guid == guid(gone)
+
+
+def test_a_saved_word_note_exports_under_the_meaning_without_changing_no_note() -> None:
+    s = Setup()
+    text = TEXTS[DURIAN]
+    s.vocab.save(
+        DURIAN,
+        text.headword,
+        text.traditional,
+        text.reading,
+        text.meaning,
+        "saved",
+        LookupContext("榴莲好吃", "Durian is tasty"),
+    )
+    before = s.vocab.export_anki(describe).text
+    assert s.vocab.export_anki(describe).text == before
+    s.clock.advance(minutes=1)
+    s.vocab.edit_saved_word_note(DURIAN, "Strong smell, soft fruit")
+    after = s.vocab.export_anki(describe).text
+    assert after != before
+    note = read_like_anki(after).notes[0]
+    assert note.fields[3] == "durian<br>Strong smell, soft fruit"

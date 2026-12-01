@@ -61,6 +61,7 @@ src/polyglotic_desktop/
       offers.py        which caption timings each use offers on the bar's timing chip - Video's Instant and Delayed translation, Conversation's Steady and Instant, Learning's Steady and Calm and its translation after or with, Everyday's four: one table, `OFFERED` (polyglotic-hq 593, 585's rule 11)
       spoken.py        the spoken languages: every one the speech model can be told (its 30), for caption windows and dictation alike, and the ones named last (polyglotic-hq 317, decision 0108); when Detect has heard one steadily enough to suggest naming it (decision 0109)
       australian.py    English in Australian spelling, for dictation: colour, centre, organise, travelled; words whose spelling depends on their meaning left alone
+    history/         History's keep rules (polyglotic-hq 1027, switched off): the choices and the archive's last check (`retention`), what counts as a call - a call app, a call site by window title, whole-PC capture while one plays, two-way speech (`calls`; RULES #34)
     learning/        lookups, saved words and sentences, deck words (the line a word was learned from; decision 0026), the Anki file, word statuses, highlights, exposures
       vocabulary.py    Vocabulary: the learner's level, statuses, saved words, exposures; learning events; applying the server's
       first_known.py   "mark the first N words known" as a move of the known line, with Undo and Reset back to the line before (polyglotic-hq 342, decision 0134)
@@ -118,6 +119,7 @@ src/polyglotic_desktop/
       capture.py       WASAPI capture: one app, everything else (all but one app), the whole system, the mic; one app tried on Windows 10 2004+, with a trial that gives up on a PC where it fails (0076)
       apps.py          the apps with sound, for the app picker
       categories.py    app -> category (browser, video, call, game, other); the known-apps list's public names
+      window_titles.py an app's window titles, for History's call test only - never stored or sent (1027)
       devices.py       outputs and mics, and Windows' defaults
       com.py           calling COM through ctypes
       network_cost.py  whether Windows calls the connection metered (the Network List Manager's cost): a pack's download asks first on one (decision 0122)
@@ -315,7 +317,10 @@ src/polyglotic_desktop/
     trace_summary.py   what timelines say: segments, hangs and their causes (`sound_unheard` among them, decision 0256), bursts, drops; the usage statistics' summary and a problem report's rows
     turns.py           short turns at the interpreter while a long stretch of Python runs beside the interface: a pack's warm-up (decision 0207)
     watchdog.py        logs any stretch of interface-thread work over 50 ms by `file.py:function` and duration; on in normal use (`main` starts it)
+  app/               application services between ports and adapters
+    sessions.py        History's live side (1027): finished captions held, calls kept only on Keep, written on the archive's own thread
   adapters/          storage and other infrastructure behind the ports
+    sqlite_history.py     History's archive, `history.db` in the OS's local (not roaming) app data, version 1 (1027)
     sqlite_dictionary.py  the dictionary files (decision 0009); the learner's never stops the app (199)
     read_connections.py   a read-only file's connection per thread, never closed under a query (a pack's and a meanings file's; 220, 995)
     audio_file.py         a pack's commonest words recorded ahead of time, Ogg Opus with the shared header kept once, on 64 kB pages (decision 0133; polyglotic-hq 405); a pack's rider, fetched after it (0192); a built-in dictionary's (CC-CEDICT's) from the list's own `built_in` entry, only for its learners (0197)
@@ -344,6 +349,7 @@ src/polyglotic_desktop/
     mic_bleed.py       MicBleedCheck - the mic's audio vs what the PC played
     dictionary.py      DictionaryFile - one dictionary's entries on disk
     word_split.py      WordSplit, SplitWord - the words in a line of one language, and the dictionary forms to look them up as
+    history.py         SessionIndex, SessionHeader, SessionLine, SessionMark - History's sessions and an open one in memory (1027)
     learning.py        LearningStore - the learner's own learning data on this PC
     settings.py        SettingsStore - the user's settings, remembered between launches
     credentials.py     CredentialStore, DeviceCredentials - the install id and device token

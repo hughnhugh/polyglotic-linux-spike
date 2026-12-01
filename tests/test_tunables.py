@@ -1,5 +1,6 @@
 """Layer precedence, reading constraints and the file-free startup path."""
 
+import importlib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -18,7 +19,13 @@ def reset_store() -> Iterator[None]:
 
 
 def test_all_declarations_are_collected_and_have_unique_names() -> None:
-    written = [name for name, *_ in tunables.locations(tunables.SOURCE)]
+    found = list(tunables.locations(tunables.SOURCE))
+    # each declaring module imported here, whatever ran before in this worker:
+    # one no earlier test imported failed it by order (polyglotic-hq 1110)
+    for _, path, _ in found:
+        parts = path.relative_to(tunables.SOURCE.parent).with_suffix("").parts
+        importlib.import_module(".".join(parts))
+    written = [name for name, *_ in found]
     assert sorted(written) == sorted(declarations())
 
 
