@@ -361,6 +361,98 @@ def test_waiting_ends_when_every_run_has(monkeypatch: pytest.MonkeyPatch) -> Non
     assert slept == [checks.POLL_S]
 
 
+def http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(
+        "https://api.github.test/run", code, "error", Message(), None
+    )
+
+
+def test_wait_treats_two_404s_as_not_ready(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    good_jobs = {
+        "jobs": [
+            {},
+            {"name": "not-ready"},
+            {"status": "queued"},
+            {"name": "linux 0", "status": "completed", "conclusion": "success"},
+        ]
+    }
+    jobs_answers: list[Any] = [http_error(404), good_jobs, good_jobs]
+    run_answers: list[Any] = [http_error(404), {"status": "completed"}]
+
+    def jobs(path: str) -> Any:
+        answer = jobs_answers.pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    def run(path: str) -> Any:
+        answer = run_answers.pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    github = stand_in({
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1/jobs"): jobs,
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1"): run,
+    })  # fmt: skip
+    slept: list[float] = []
+    checks.wait(github, {"tests": 1}, slept.append)
+    assert slept == [checks.POLL_S, checks.POLL_S]
+    assert "tests / linux 0: success" in capsys.readouterr().out
+
+
+def test_wait_treats_a_non_object_jobs_answer_as_not_ready(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    answers: list[Any] = [
+        None,
+        {"jobs": [{"name": "linux 0", "status": "completed", "conclusion": "success"}]},
+    ]
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    github = stand_in({
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1/jobs"): lambda path: answers.pop(0),
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1"): {"status": "completed"},
+    })  # fmt: skip
+    checks.wait(github, {"tests": 1}, lambda seconds: None)
+    assert "tests / linux 0: success" in capsys.readouterr().out
+
+
+def test_wait_rejects_a_run_missing_past_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = iter((0.0, 0.0, checks.MISSING_S + 1))
+    monkeypatch.setattr(checks.time, "monotonic", lambda: next(now))
+
+    def missing(path: str) -> Any:
+        raise http_error(404)
+
+    github = stand_in(
+        {
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/7/jobs"): missing,
+        }
+    )
+    with pytest.raises(checks.CheckError, match="tests.*7"):
+        checks.wait(github, {"tests": 7}, lambda seconds: None)
+
+
+@pytest.mark.parametrize("code", [401, 403])
+def test_wait_does_not_hide_an_authentication_error(code: int) -> None:
+    def denied(path: str) -> Any:
+        raise http_error(code)
+
+    github = stand_in(
+        {
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1/jobs"): denied,
+        }
+    )
+    with pytest.raises(urllib.error.HTTPError) as raised:
+        checks.wait(github, {"tests": 1}, lambda seconds: None)
+    assert raised.value.code == code
+
+
 def test_clean_up_cancels_a_run_still_going_and_deletes_the_branches() -> None:
     github = stand_in({
         ("GET", f"/repos/{checks.PUBLIC}/actions/runs/4/artifacts"): {"artifacts": []},

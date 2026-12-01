@@ -1,5 +1,6 @@
 # Regenerate with python -m tools.import_set --update --reason "..."
-# Reason: the connection check (1051): main imports connection.caption_check, which reads core.shared.client
+# Reason: 1278: polyglotic_desktop.ui_next.follow_trace (71 lines; json, logging, QtCore and perf.trace, all loaded already) is imported by the caption window for the owner's content-free detail trace; with the trace off it installs nothing
+
 PySide6
 __feature__
 polyglotic_desktop
@@ -22,15 +23,21 @@ polyglotic_desktop.adapters.relaunch
 polyglotic_desktop.adapters.run_health
 polyglotic_desktop.adapters.spaced_split
 polyglotic_desktop.adapters.sqlite_dictionary
+polyglotic_desktop.adapters.sqlite_history
 polyglotic_desktop.adapters.sqlite_learning
 polyglotic_desktop.adapters.sqlite_outbox
 polyglotic_desktop.adapters.tunables_file
 polyglotic_desktop.adapters.velopack_updates
 polyglotic_desktop.adapters.windows_session
+polyglotic_desktop.app
+polyglotic_desktop.app.sessions
 polyglotic_desktop.connection
 polyglotic_desktop.connection.app
 polyglotic_desktop.connection.caption_check
 polyglotic_desktop.core
+polyglotic_desktop.core.history
+polyglotic_desktop.core.history.retention
+polyglotic_desktop.core.history.sources
 polyglotic_desktop.core.learning
 polyglotic_desktop.core.learning.anki
 polyglotic_desktop.core.learning.bands
@@ -53,6 +60,7 @@ polyglotic_desktop.core.learning.sentences
 polyglotic_desktop.core.learning.statuses
 polyglotic_desktop.core.learning.theme
 polyglotic_desktop.core.learning.vocabulary
+polyglotic_desktop.core.learning.words_index
 polyglotic_desktop.core.lexicon
 polyglotic_desktop.core.lexicon.arabic
 polyglotic_desktop.core.lexicon.basic
@@ -84,6 +92,7 @@ polyglotic_desktop.core.listening.australian
 polyglotic_desktop.core.listening.caption_model
 polyglotic_desktop.core.listening.captions
 polyglotic_desktop.core.listening.check
+polyglotic_desktop.core.listening.clip_limits
 polyglotic_desktop.core.listening.continuations
 polyglotic_desktop.core.listening.delays
 polyglotic_desktop.core.listening.dictation
@@ -143,10 +152,12 @@ polyglotic_desktop.platform.sample
 polyglotic_desktop.ports
 polyglotic_desktop.ports.anki_deck
 polyglotic_desktop.ports.capture
+polyglotic_desktop.ports.clips
 polyglotic_desktop.ports.consent
 polyglotic_desktop.ports.credentials
 polyglotic_desktop.ports.dictionary
 polyglotic_desktop.ports.feedback
+polyglotic_desktop.ports.history
 polyglotic_desktop.ports.learning
 polyglotic_desktop.ports.mic_bleed
 polyglotic_desktop.ports.one_copy
@@ -189,6 +200,7 @@ polyglotic_desktop.ui.widgets
 polyglotic_desktop.ui_next
 polyglotic_desktop.ui_next.above_all
 polyglotic_desktop.ui_next.account_page
+polyglotic_desktop.ui_next.audio_clips
 polyglotic_desktop.ui_next.caption_delay
 polyglotic_desktop.ui_next.caption_faces
 polyglotic_desktop.ui_next.caption_layout
@@ -205,8 +217,10 @@ polyglotic_desktop.ui_next.controls
 polyglotic_desktop.ui_next.copying
 polyglotic_desktop.ui_next.crash_offer
 polyglotic_desktop.ui_next.dictation_key
+polyglotic_desktop.ui_next.end_session
 polyglotic_desktop.ui_next.face_rows
 polyglotic_desktop.ui_next.first_window
+polyglotic_desktop.ui_next.follow_trace
 polyglotic_desktop.ui_next.fonts
 polyglotic_desktop.ui_next.fonts_ahead
 polyglotic_desktop.ui_next.glyphs
@@ -219,6 +233,7 @@ polyglotic_desktop.ui_next.known_map_card
 polyglotic_desktop.ui_next.lab_panel
 polyglotic_desktop.ui_next.languages
 polyglotic_desktop.ui_next.learning_page
+polyglotic_desktop.ui_next.line_actions
 polyglotic_desktop.ui_next.load_card
 polyglotic_desktop.ui_next.lookup_card
 polyglotic_desktop.ui_next.main_window
@@ -226,11 +241,14 @@ polyglotic_desktop.ui_next.maintenance
 polyglotic_desktop.ui_next.no_tray
 polyglotic_desktop.ui_next.os_words
 polyglotic_desktop.ui_next.pack_row
+polyglotic_desktop.ui_next.panel
+polyglotic_desktop.ui_next.panel.side_panel
 polyglotic_desktop.ui_next.panels
 polyglotic_desktop.ui_next.plan
 polyglotic_desktop.ui_next.pointer_watch
 polyglotic_desktop.ui_next.preset_popover
 polyglotic_desktop.ui_next.presets_card
+polyglotic_desktop.ui_next.preview_pin
 polyglotic_desktop.ui_next.reading_lines
 polyglotic_desktop.ui_next.resize_handle
 polyglotic_desktop.ui_next.save_folder

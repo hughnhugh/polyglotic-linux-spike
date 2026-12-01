@@ -38,6 +38,7 @@ from polyglotic_desktop.ui_next.home import Page
 from polyglotic_desktop.ui_next.settings_page import SECTIONS, SettingsPage
 from polyglotic_desktop.ui_next.transcripts import Transcripts
 from polyglotic_desktop.ui_next.views.placement import Rect
+from polyglotic_desktop.ui_next.words_page import BELOW_FOLD_DELAY_MS, WordsPage
 
 A_LISTS_KEYS = (
     Qt.FocusPolicy.TabFocus if sys.platform == "darwin" else Qt.FocusPolicy.StrongFocus
@@ -156,6 +157,18 @@ def test_the_wheel_changes_nothing_on_any_page(
                 page.show_section(section)
                 qapp.processEvents()
                 changed += changed_by_the_wheel(page, f"settings.{section}")
+        elif isinstance(page, WordsPage):
+            # Sentences can legitimately contain no controls. Exercise every
+            # Words surface, including cards painted one frame after opening.
+            exercised = False
+            for tab in range(page.tabs.count()):
+                page.tabs.setCurrentIndex(tab)
+                QTest.qWait(BELOW_FOLD_DELAY_MS + 1)
+                shown = controls(page)
+                if shown:
+                    exercised = True
+                    changed += changed_by_the_wheel(page, f"words.{tab}")
+            assert exercised, "nothing to turn the wheel over on Words"
         else:
             qapp.processEvents()
             changed += changed_by_the_wheel(page, key)

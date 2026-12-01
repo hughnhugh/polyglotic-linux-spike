@@ -157,6 +157,7 @@ class Item:
     own: bool = True
     category: Category | None = None
     sentence: str = ""
+    note: str = ""
 
 
 class WordModel(QAbstractTableModel):
@@ -292,7 +293,7 @@ class WordDelegate(QStyledItemDelegate):
         else:
             text = model.text(index)
             meaning = text.meaning if text else ""
-            self._two_lines(painter, rect, meaning, item.details, base)
+            self._lines(painter, rect, [item.note, meaning, item.details], base)
         painter.restore()
 
     def _word(
@@ -343,22 +344,20 @@ class WordDelegate(QStyledItemDelegate):
             small.elidedText(text.reading, Qt.TextElideMode.ElideRight, width),
         )
 
-    def _two_lines(
-        self,
-        painter: QPainter,
-        rect: QRect,
-        first: str,
-        second: str,
-        base: QFont,
+    def _lines(
+        self, painter: QPainter, rect: QRect, texts: Sequence[str], base: QFont
     ) -> None:
-        """`first` in the text's colour over `second`, smaller and fainter,
-        centred in the row."""
+        """A learner note above the meaning, then faint row details."""
         theme = style.current()
         inner = rect.adjusted(PAD, 4, -PAD, -4)
         width = inner.width()
-        lines = [(first, _font(base, 13), theme["TEXT"])]
-        if second:
-            lines.append((second, _font(base, 12), theme["TEXT_FAINT"]))
+        note, meaning, details = texts
+        lines = []
+        if note:
+            lines.append((note, _font(base, 12), theme["TEXT"]))
+        lines.append((meaning, _font(base, 13), theme["TEXT"]))
+        if details:
+            lines.append((details, _font(base, 12), theme["TEXT_FAINT"]))
         height = sum(QFontMetrics(f).height() for _, f, _c in lines)
         y = inner.top() + max(0, (inner.height() - height) // 2)
         for text, font, ink in lines:
@@ -654,7 +653,8 @@ class WordTable(QTableView):
             return
         column = self.words.column(index)
         if column is Column.MEANING:
-            column = Column.WORD  # the whole word is the lookup's
+            # Keep the meaning action distinct: saved words edit their note,
+            # while WordsPage still opens the lookup for every other table.
             index = index.siblingAtColumn(self.words.columns.index(Column.WORD))
         cell = self.visualRect(index)
         on_screen = QRect(self.viewport().mapToGlobal(cell.topLeft()), cell.size())

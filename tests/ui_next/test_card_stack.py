@@ -417,6 +417,54 @@ def test_a_labelled_card_keeps_room_for_its_label_too(
     assert canvas._tall(window.view.lines[-1]) == before
 
 
+def test_an_untranslated_card_does_not_measure_translation_room(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = say(windows, caption(1, translated=False))
+    measured = 0
+
+    def translation_room(_window: CaptionWindow) -> float:
+        nonlocal measured
+        measured += 1
+        return 20.0
+
+    monkeypatch.setattr(CaptionWindow, "_translation_room", translation_room)
+    line = window.view.lines[-1]
+    window._bare_heights.pop(line.key, None)
+    monkeypatch.setattr(window, "_untranslated", lambda _line: True)
+    window.card_height(line, window.canvas._laid(line).height)
+    assert measured == 0
+
+
+def test_a_card_waiting_for_translation_keeps_translation_room(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = say(windows, caption(1, translated=False, live=True))
+    line = window.view.lines[-1]
+    laid = window.canvas._laid(line).height
+    window._bare_heights.pop(line.key, None)
+    monkeypatch.setattr(window, "_untranslated", lambda _line: False)
+    monkeypatch.setattr(window, "_translation_room", lambda: 20.0)
+
+    assert window.card_height(line, laid) == laid + 20.0
+
+
+def test_a_translated_card_drops_kept_height_on_first_call_after_resize(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = say(windows, caption(1))
+    line = window.view.lines[-1]
+    laid = window.canvas._laid(line).height
+    window._translation_size()
+    window._bare_heights[line.key] = laid
+    monkeypatch.setattr(window, "_probe_room", lambda: 20.0)
+
+    window.resize(window.width() - 100, window.height())
+    QApplication.processEvents()
+
+    assert window.card_height(line, laid) == laid
+
+
 def test_the_stack_glides_to_a_new_card_and_never_from_far(
     windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -773,6 +821,30 @@ def test_back_to_live_from_far_comes_home_behind_a_fade(
     assert window.view.lines[-1].caption_id in home
     canvas = window.canvas
     assert len(canvas.placed) + len(canvas.turning) >= 5  # full: not half empty
+
+
+def test_a_scroll_cancels_a_deferred_back_to_live_from_far(
+    windows: CaptionWindows,
+) -> None:
+    """1277: the fade timer belongs to the Back-to-live request that made it.
+
+    If the learner scrolls again before its midpoint, that newer choice wins;
+    the old timer must not unexpectedly return the window to live.
+    """
+    window = say(windows, *(caption(n) for n in range(1, 30)))
+    window.scroll_bar.setValue(0)
+    rest(windows)
+    window.pill.click()
+    assert window._veil.isActive() and not window.view.scroll.following
+
+    wheel(window, -1)
+    assert not window._veil.isActive()
+    assert not window.view.scroll.following
+    anchor = window.view.scroll.anchor
+
+    window._veil.timeout.emit()  # a queued timeout from the cancelled request
+    assert not window.view.scroll.following
+    assert window.view.scroll.anchor == anchor
 
 
 @pytest.mark.parametrize("timer_after", [VEIL_SEC / 2 - 0.007, VEIL_SEC + 0.05])
@@ -1409,6 +1481,7 @@ def test_video_pages_keep_whole_subtitles_in_reading_order_through_scroll_and_re
     windows: CaptionWindows,
 ) -> None:
     window = windows.windows["app"]
+    window.set_presets(replace(window.preset_menu, video_lines_shown=3))
     windows.set_timing(CaptionMode.INSTANT)
     windows.set_subtitles((0.045, 0.8))
     window.set_text_size(1)
@@ -1637,6 +1710,7 @@ def test_video_hover_return_wraps_a_finished_caption_without_a_ghost(
     windows.set_timing(CaptionMode.INSTANT)
     windows.set_subtitles((0.045, 0.8))
     window = windows.windows["app"]
+    window.set_presets(replace(window.preset_menu, video_lines_shown=3))
     window.set_look(
         replace(
             window.look,
@@ -1929,6 +2003,7 @@ def test_shrinking_video_with_two_occupied_tracks_preserves_one_reading_slot(
     windows: CaptionWindows,
 ) -> None:
     window = windows.windows["app"]
+    window.set_presets(replace(window.preset_menu, video_lines_shown=2))
     windows.set_timing(CaptionMode.INSTANT)
     windows.set_subtitles((0.045, 0.8))
     window.set_look(replace(window.look, show_source=False, show_language=False))

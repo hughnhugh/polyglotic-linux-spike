@@ -307,6 +307,55 @@ def test_w3_the_lookup_after_the_hover_delay(
     within(budgets.LOOKUP_HOVER, lambda: sampled(qapp, hovers))
 
 
+def test_w3_a_new_caption_while_a_hover_card_follows_its_word(
+    w3: CaptionWindows, qapp: QApplication
+) -> None:
+    """A hover card up from the window, following its word (polyglotic-hq
+    1111): each new caption applied and drawn, the card's word re-read as
+    it's drawn, within the new caption's budget."""
+    card, shown = w3.card, w3.windows["app"]
+    assert card is not None
+    (request,) = _requests(w3, "电脑")
+    card.hover(request, shown)
+    card._show_pending()
+    updates = arriving(10, start=CAPTIONS)
+
+    def arrive() -> None:
+        shown.view.apply(next(updates))
+        shown.apply_changed(new_caption=True)
+        shown.canvas.repaint()
+
+    within(budgets.NEW_CAPTION, lambda: sampled(qapp, [arrive] * 10))
+    assert card.isVisible()
+
+
+def test_w3_following_the_card_is_a_key_check_with_none_up(
+    w3: CaptionWindows, qapp: QApplication
+) -> None:
+    """What following adds to a new caption's paint (1111): with no card
+    up, a key check; with a hover card up, its word re-read - a small part
+    of the new caption's budget. The medians are printed for the report."""
+    card, shown = w3.card, w3.windows["app"]
+    assert card is not None
+
+    def median_ms() -> float:
+        times = []
+        for _ in range(200):
+            start = time.perf_counter()
+            shown.follow_card()
+            times.append(time.perf_counter() - start)
+        return sorted(times)[len(times) // 2] * 1000
+
+    idle = median_ms()
+    (request,) = _requests(w3, "电脑")
+    card.hover(request, shown)
+    card._show_pending()
+    up = median_ms()
+    print(f"follow_card median: {idle * 1000:.1f} us idle, {up * 1000:.1f} us card up")
+    assert idle < 0.1
+    assert up < budgets.NEW_CAPTION.ms / 4
+
+
 def pins(windows: CaptionWindows) -> list[Callable[[], None]]:
     """Nine lookups pinned open, three words in turn, each after the last
     is closed."""

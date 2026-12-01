@@ -70,6 +70,8 @@
       "entry_id": "fixture:en:tea",
       "headword": "tea",
       "meaning": "a drink",
+      "note": "",
+      "note_edited_at": null,
       "reading": "tee",
       "saved_at": "2026-11-24T13:30:00Z",
       "source_sentence": "I found tea in the fixture.",

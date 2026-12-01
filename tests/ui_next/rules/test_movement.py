@@ -47,11 +47,6 @@ def test_words_never_fall(qapp: QApplication, stream: str, setup: str) -> None:
 
 
 @pins("movement.words-never-fall")
-@pytest.mark.xfail(
-    strict=True,
-    reason="Video breaks a revised two-line subtitle again and its second line"
-    " starts lower (rules.toml: the rule's conflict with Video's line breaks)",
-)
 def test_words_never_fall_in_video_when_a_subtitle_is_revised(
     qapp: QApplication,
 ) -> None:

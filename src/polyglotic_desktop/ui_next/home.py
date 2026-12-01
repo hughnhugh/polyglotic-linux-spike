@@ -460,6 +460,7 @@ class StateCard(Card):
         self._clock_off: str | None = None
         """This PC's clock looks wrong (313): on the banner, captions working."""
         self._email_sign_in = True
+        self._transcripts_kept = True
         self._pause_key = True
         """Ctrl+Alt+P works here (`show_pause_key`)."""
         self._dictionary: str | None = None
@@ -545,6 +546,11 @@ class StateCard(Card):
         self._email_sign_in = available
         self.tick()
 
+    def set_transcripts_kept(self, kept: bool) -> None:
+        """Say whether the current session will remain in History."""
+        self._transcripts_kept = kept
+        self.tick()
+
     def tick(self) -> None:
         """The line as it is now - the countdown a second on."""
         line = state_line(replace(self._state, failing=self._failing), self._clock())
@@ -557,7 +563,12 @@ class StateCard(Card):
         self.title_label.setText(title)
         self.detail.setText(
             " · ".join(
-                _detail(d, arg, self._pause_key, email_sign_in=self._email_sign_in)
+                _detail(
+                    d,
+                    self._transcripts_kept if d is Detail.WORDS_STAY else arg,
+                    self._pause_key,
+                    email_sign_in=self._email_sign_in,
+                )
                 for d, arg in line.details
             )
         )
@@ -856,9 +867,14 @@ def _detail(
     if detail in _UNREACHABLE_DETAILS:
         return _UNREACHABLE_DETAILS[detail]()
     if detail is Detail.WORDS_STAY:  # a transcript is this session's only (235)
+        if bool(arg):
+            return _tr(
+                "captions have stopped. Your words, lookups and transcripts stay - "
+                "get Plus to listen again"
+            )
         return _tr(
-            "captions have stopped. Your words and lookups stay; a transcript is "
-            "gone when you quit, unless you save it - get Plus to listen again"
+            "captions have stopped. Your words and lookups stay - get Plus to "
+            "listen again"
         )
     return _tr("your speech not captioned")
 

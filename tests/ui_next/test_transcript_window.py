@@ -23,10 +23,12 @@ from polyglotic_desktop.core.listening.captions import (
 from polyglotic_desktop.core.listening.recheck import RecheckOutcome, RecheckResult
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.core.listening.timing import CaptionId, CaptionMode
+from polyglotic_desktop.ports.speaker import Voice
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.languages import show_mandarin_in_traditional
+from polyglotic_desktop.ui_next.line_actions import LineSpeaker
 from polyglotic_desktop.ui_next.panels import LanguagesPanel, TimingPanel
 from polyglotic_desktop.ui_next.transcript_window import (
     FOLD_BELOW,
@@ -94,11 +96,77 @@ def click(widget: object, at: QPointF) -> None:
 
 def test_its_title_and_foot(window: TranscriptWindow) -> None:
     assert window.windowTitle() == "Discord - Transcript"
-    assert (
-        window.foot.text()
-        == "10 lines · following · gone when you quit, unless you save it"
-    )
+    assert window.foot.text() == "10 lines · following"
     assert window.list.shown > 0
+
+
+def test_foot_says_when_session_is_not_kept(qapp: QApplication) -> None:
+    shown = TranscriptWindow(
+        "Discord.exe", made_up(), DISCORD, TranscriptChoices(), kept=False
+    )
+    try:
+        assert shown.foot.text() == "10 lines · following · not kept after you quit"
+    finally:
+        shown.close()
+
+
+def test_listen_menu_uses_the_main_wired_speaker_port(
+    both: tuple[CaptionWindows, Transcripts, object],
+) -> None:
+    class SpeakerFake:
+        def __init__(self) -> None:
+            self.said: list[tuple[str, str]] = []
+            self.ended = None
+            self.stops = 0
+
+        def say(self, text, voice, rate, sounding, ended) -> None:
+            self.said.append((text, voice.language))
+            self.ended = ended
+
+        def stop(self) -> None:
+            self.stops += 1
+
+        def voices(self) -> tuple[Voice, ...]:
+            return (Voice("made-up", "Made-up voice", "zh"),)
+
+    speaker = SpeakerFake()
+    _, transcripts, _ = both
+    transcripts.line_speaker = LineSpeaker(
+        speaker, lambda _language: speaker.voices()[0]
+    )
+    transcripts.apply(finished_updates(1)[0])
+    transcripts.show("Discord.exe")
+    window = transcripts.shown["Discord.exe"]
+    line = window.transcript.lines[-1]
+    original = next(row for row in line.rows if row.kind.value == "original")
+    menu = window.list.line_menu(line)
+    next(action for action in menu.actions() if action.text() == "Listen").trigger()
+    assert speaker.said == [(original.text, original.language)]
+    menu = window.list.line_menu(line)
+    next(action for action in menu.actions() if action.text() == "Stop").trigger()
+    assert speaker.stops >= 2
+
+
+def test_show_saved_line_tints_steps_wraps_marks_and_returns(
+    window: TranscriptWindow,
+) -> None:
+    keys = tuple(line.key for line in window.transcript.lines[:3])
+    returned: list[tuple[str, int]] = []
+    window.back_wanted.connect(lambda row, offset: returned.append((row, offset)))
+    assert window.show_saved_line(keys[1], keys, row_id="sentence-7", offset=91)
+    assert window.list.focused_line == keys[1]
+    assert window.line_navigation.isVisible()
+    assert window.list.bar.property("savedMarks") == (0, 1, 2)
+    window.line_next.click()
+    assert window.list.focused_line == keys[2]
+    window.line_next.click()
+    assert window.list.focused_line == keys[0]
+    window.line_previous.click()
+    assert window.list.focused_line == keys[2]
+    window.line_find.click()
+    assert window.search.hasFocus()
+    window.line_back.click()
+    assert returned == [("sentence-7", 91)]
 
 
 def test_the_foot_says_the_transcript_lasts_this_session_only(
@@ -107,11 +175,11 @@ def test_the_foot_says_the_transcript_lasts_this_session_only(
     """polyglotic-hq 228 (224's finding 6): nothing in the app said a
     transcript is gone when Polyglotic quits. The foot says so whenever
     there are lines - not while searching, which is about the matches."""
-    assert window.foot.text().endswith(" · gone when you quit, unless you save it")
+    assert window.foot.text() == "10 lines · following"
     window.search.setText("fruit")
     assert "quit" not in window.foot.text()
     window.search.clear()
-    assert "unless you save it" in window.foot.text()
+    assert window.foot.text() == "10 lines · following"
 
 
 def test_empty_it_says_where_captions_collect(qapp: QApplication) -> None:
@@ -129,10 +197,7 @@ def test_a_new_caption_shows_while_following(
     window.transcript.apply(finished_updates(1, start=10)[0])
     window.refresh()
     window.list.repaint()
-    assert (
-        window.foot.text()
-        == "11 lines · following · gone when you quit, unless you save it"
-    )
+    assert window.foot.text() == "11 lines · following"
     assert window.list.placed[-1][0].key == window.transcript.lines[-1].key
 
 
@@ -145,10 +210,7 @@ def test_scrolled_back_new_lines_are_counted_until_back_to_live(
     window.refresh()
     assert window.pill.isVisible()
     assert window.pill.text() == "Back to live · 2 new"
-    assert (
-        window.foot.text()
-        == "12 lines · scrolled back · gone when you quit, unless you save it"
-    )
+    assert window.foot.text() == "12 lines · scrolled back"
     window.pill.click()
     assert not window.pill.isVisible()
     assert window.transcript.scroll.following
@@ -203,10 +265,7 @@ def test_search_counts_matches_and_says_when_there_are_none(
     window.search.setText("nothing like this")
     assert window.foot.text() == "0 matches"
     window.search.clear()
-    assert (
-        window.foot.text()
-        == "10 lines · following · gone when you quit, unless you save it"
-    )
+    assert window.foot.text() == "10 lines · following"
 
 
 def test_esc_in_the_search_clears_it(window: TranscriptWindow) -> None:
@@ -219,10 +278,7 @@ def test_esc_in_the_search_clears_it(window: TranscriptWindow) -> None:
     assert window.foot.text().startswith("2 matches")
     QTest.keyClick(window.search, Qt.Key.Key_Escape)
     assert window.search.text() == ""
-    assert (
-        window.foot.text()
-        == "10 lines · following · gone when you quit, unless you save it"
-    )
+    assert window.foot.text() == "10 lines · following"
     window.search.setText("fruit")
     window.list.setFocus()
     QTest.keyClick(window.list, Qt.Key.Key_Escape)  # not in the search: kept
@@ -403,7 +459,6 @@ def test_copy_all_and_save_keep_the_whole_session(
     assert len(rows) == 1 + lines
     assert shown.foot.text() == (
         "the newest 1,000 of 1,025 lines · all in Copy all and Save · following"
-        " · gone when you quit, unless you save it"
     )
     shown.search.setText("fruit")  # searching: the list's lines only, said
     assert shown.foot.text().endswith("in the newest 1,000 lines · following")

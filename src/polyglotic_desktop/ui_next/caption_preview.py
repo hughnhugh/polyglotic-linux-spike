@@ -11,6 +11,7 @@ are shown in, Simplified or Traditional (polyglotic-hq 375's "Show Mandarin
 in", 400).
 """
 
+import math
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -63,6 +64,9 @@ UNFINISHED_HEIGHT = 300
 PANEL_WIDTH = 0.82
 """The caption panel's share of the preview's width (at most `PANEL_MAX`)."""
 PANEL_MAX = 640
+FOOT = 14  # constant: the still's room under the caption panel, as at its making (261)
+"""Px at 100 % text size: under the caption panel, and over it when
+compact (`compact_height`)."""
 PREVIEW_TEXT_SIZE = 1.1
 """Preview captions are 110% so every script keeps at least 12 px of ink."""
 SAMPLE = SourceId("preview")
@@ -202,6 +206,9 @@ class CaptionPreview(QWidget):
         self.setAccessibleName(_tr("Preview of the caption windows"))
         self.view = view
         self.unfinished = unfinished
+        self.compact = False
+        """Its newest caption alone, pinned over Settings' Look
+        (`preview_pin`, polyglotic-hq 1110): drawn as ever, only shorter."""
         self.lines = CaptionLines(
             [SAMPLE],
             EN,
@@ -315,18 +322,38 @@ class CaptionPreview(QWidget):
         self._place()
         self.update()
 
-    def panel_rect(self) -> QRectF:
-        """Where the caption panel is: centred near the foot, as tall as
-        its captions."""
-        width = min(self.width() * PANEL_WIDTH, style.px(PANEL_MAX))
-        inner = max(1, int(width) - 2 * PAD)
-        lines = self.lines.lines
+    def set_compact(self, compact: bool) -> None:
+        """Its newest caption alone (`compact`), or all of them."""
+        if compact != self.compact:
+            self.compact = compact
+            self._place()
+            self.update()
+
+    def _panel_width(self, width: float) -> float:
+        return min(width * PANEL_WIDTH, style.px(PANEL_MAX))
+
+    def _captions_tall(self, width: float, newest: bool) -> float:
+        """The caption panel's height for its captions - the newest alone if
+        `newest` - in a preview `width` px wide."""
+        inner = max(1, int(self._panel_width(width)) - 2 * PAD)
+        lines = self.lines.lines[-1:] if newest else self.lines.lines
         size = self.lines.text_size
         tall = sum(self.surface.engine.laid(line, inner, size).height for line in lines)
         gap = self.surface.engine.style.caption_gap
-        tall += gap * size * max(0, len(lines) - 1) + 2 * PAD
+        return tall + gap * size * max(0, len(lines) - 1) + 2 * PAD
+
+    def compact_height(self, width: int) -> int:
+        """Its height `compact` at `width`: its newest caption's panel, with
+        the still's room under it (`FOOT`) and the same over it."""
+        return math.ceil(self._captions_tall(width, newest=True)) + 2 * style.px(FOOT)
+
+    def panel_rect(self) -> QRectF:
+        """Where the caption panel is: centred near the foot, as tall as
+        its captions - its newest alone if `compact`."""
+        width = self._panel_width(self.width())
+        tall = self._captions_tall(self.width(), newest=self.compact)
         tall = min(tall, self.height() - style.px(16))
-        foot = self.height() - style.px(14)
+        foot = self.height() - style.px(FOOT)
         return QRectF((self.width() - width) / 2, foot - tall, width, tall)
 
     def _place(self) -> None:
@@ -341,6 +368,8 @@ class CaptionPreview(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         whole = QRectF(self.rect())
+        if self.compact:  # the still as in its room, its foot showing (1110)
+            whole.setTop(whole.bottom() - self._tall())
         self._still(painter, whole)
         look = self.view.value
         panel = QColor(look.background)

@@ -30,6 +30,7 @@ COPY = REPO / "tests" / "protocol_examples"
 MANIFEST = COPY / "MANIFEST.txt"
 SERVER_PATH = "docs/protocol-examples"
 VERSIONS = ("v1",)  # the protocol versions this app speaks
+SERVER_MAIN = "refs/remotes/origin/main"
 
 
 def digest(content: bytes) -> str:
@@ -44,10 +45,37 @@ def _git(server: Path, *args: str) -> bytes:
     ).stdout
 
 
+def require_server_main(server: Path, commit: str) -> None:
+    """Refuse content which has not landed on the server's main branch.
+
+    Checking ancestry, rather than comparing names, still permits pinning an
+    older main commit while preventing a feature branch (or arbitrary object)
+    from becoming part of the protocol fixture family.
+    """
+    result = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(server),
+            "merge-base",
+            "--is-ancestor",
+            commit,
+            SERVER_MAIN,
+        ],
+        check=False,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise ValueError(
+            f"ref resolves to {commit[:7]}, which is not on server main ({SERVER_MAIN})"
+        )
+
+
 def server_examples(server: Path, ref: str) -> tuple[str, dict[str, bytes]]:
     """The server's commit at `ref` and its example files, by path relative
     to docs/protocol-examples/ (`v1/hello.json`)."""
     commit = _git(server, "rev-parse", f"{ref}^{{commit}}").decode().strip()
+    require_server_main(server, commit)
     files: dict[str, bytes] = {}
     for version in VERSIONS:
         listing = _git(

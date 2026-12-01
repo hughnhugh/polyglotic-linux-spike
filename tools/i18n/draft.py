@@ -38,6 +38,49 @@ from tools.i18n import extract, keep, ts
 
 WORK = extract.REPO / "build" / "i18n"
 FORMS = " | "
+SAME_AS_ENGLISH = extract.REPO / "translations" / "SAME-AS-ENGLISH.tsv"
+
+
+def only_placeholders_numbers_and_symbols(source: str) -> bool:
+    """Whether `source` has no words that a translator could translate."""
+    without_placeholders = re.sub(r"\{[^{}]+\}|%L?n|%\d+", "", source)
+    return not any(character.isalpha() for character in without_placeholders)
+
+
+def same_as_english_allowances(
+    path: Path | None = None,
+) -> set[tuple[str, str, str]]:
+    """Read deliberate same-as-English translations as language/context/source."""
+    path = SAME_AS_ENGLISH if path is None else path
+    if not path.exists():
+        return set()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0] != "language\tcontext\tsource\treason":
+        raise ValueError(
+            f"{path}: expected language, context, source and reason header"
+        )
+    allowed: set[tuple[str, str, str]] = set()
+    for number, line in enumerate(lines[1:], 2):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cells = line.split("\t")
+        if len(cells) != 4 or not all(cells):
+            raise ValueError(f"{path}: line {number}: expected four non-empty cells")
+        language, context, source, _reason = cells
+        allowed.add((language, context, source))
+    return allowed
+
+
+def same_as_english_allowed(
+    language: str,
+    context: str,
+    source: str,
+    allowances: set[tuple[str, str, str]] | None = None,
+) -> bool:
+    if only_placeholders_numbers_and_symbols(source):
+        return True
+    allowed = same_as_english_allowances() if allowances is None else allowances
+    return (language, context, source) in allowed or ("*", context, source) in allowed
 
 
 def message_id(key: tuple[str, str, str]) -> str:
@@ -108,6 +151,13 @@ def read_answers(
         if not message.numerus:  # as written: a list's ", " keeps its space
             forms = (_uncell(text.rstrip("\r\n")),)
         wrong = keep.broken(message.source, forms, language)
+        if (
+            not wrong
+            and any(form.strip() == message.source.strip() for form in forms)
+            and not same_as_english_allowed(language, message.context, message.source)
+        ):
+            found.refused.append(f"same as English: {message.source!r}")
+            continue
         if wrong:
             found.refused.append(f"{message.source!r}: {wrong}")
             continue

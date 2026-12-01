@@ -98,5 +98,7 @@ def test_every_debt_is_named_with_its_figures_milestone_and_a_ceiling() -> None:
             Path(__file__).resolve().parents[1] / debt.test.split("::")[0]
         ).is_file()
         assert debt.budget in vars(budgets).values()  # a real budget, unchanged
-        assert debt.budget.ms < debt.ceiling_ms <= 1.25 * debt.budget.ms
+        # RULES #4 (polyglotic-hq, the user 2026-11-30): a debt's worst median
+        # is at most 1.5x its budget and its ceiling 20 % above that, so 1.8x
+        assert debt.budget.ms < debt.ceiling_ms <= 1.8 * debt.budget.ms
         assert debt.measured and debt.source and debt.milestone.startswith("M")

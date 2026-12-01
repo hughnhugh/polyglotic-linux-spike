@@ -113,6 +113,7 @@ from polyglotic_desktop.ui_next.languages import (
     target_languages,
 )
 from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux, pc_or_mac
+from polyglotic_desktop.ui_next.preview_pin import PreviewSlot
 from polyglotic_desktop.ui_next.spoken_list import SpokenPicker
 from polyglotic_desktop.ui_next.timing_popover import (
     menu_recommendation,
@@ -959,9 +960,12 @@ class LookPanel(_LookGroup):
         value = view.value
 
         self.preview: CaptionPreview | None = None
+        self.preview_slot: PreviewSlot | None = None
         if preview:
             self.preview = CaptionPreview(view, languages=languages)
-            self.add(self.preview)
+            # its room here; pinned by the page as it scrolls (polyglotic-hq 1110)
+            self.preview_slot = PreviewSlot(self.preview, self)
+            self.add(self.preview_slot)
         self.recommended = RecommendedTiles()  # whole looks (polyglotic-hq 532)
         self.recommended.setObjectName("look.recommended")
         self.recommended.chosen.connect(view.set_recommended)

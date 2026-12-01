@@ -25,6 +25,7 @@ a path, so a problem report shows what happened.
 
 import gzip
 import hashlib
+import json
 import logging
 import os
 import queue
@@ -56,6 +57,7 @@ from polyglotic_desktop.core.lexicon.pack_download import (
 )
 from polyglotic_desktop.core.lexicon.packs import (
     RIDER_SUFFIXES,
+    SHA256_HEX,
     BuiltIn,
     FontOffer,
     InstalledPack,
@@ -166,11 +168,51 @@ class PackFolder:
         self.folder = folder
         self.also = tuple(also)
 
+    def _verified_bundled(self, path: Path) -> bool:
+        """Check a published pack carried by the app once per unchanged file.
+
+        The build copies its signed-list digest into the manifest.  The cache
+        is deliberately in the learner's writable pack folder: app updates
+        replace the read-only bundle, changing at least its path metadata.
+        """
+        manifest_path = path.parent / "bundled_packs.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            expected = manifest["packs"][path.name]["sha256"]
+            stat = path.stat()
+        except (FileNotFoundError, KeyError, OSError, TypeError, ValueError):
+            log.warning("bundled dictionary pack left out: no valid manifest")
+            return False
+        if not isinstance(expected, str) or not SHA256_HEX.fullmatch(expected):
+            log.warning("bundled dictionary pack left out: invalid digest")
+            return False
+        key = str(path.resolve())
+        cache_path = self.folder / ".bundled-pack-verifications.json"
+        try:
+            cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, OSError, ValueError):
+            cache = {}
+        fingerprint = {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+        if cache.get(key) == fingerprint:
+            return True
+        if _sha256(path, lambda _done: None) != expected:
+            log.warning("bundled dictionary pack left out: digest mismatch")
+            return False
+        cache[key] = fingerprint
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(json.dumps(cache, sort_keys=True), encoding="utf-8")
+        except OSError:
+            pass  # valid now; a read-only data folder merely means checking again
+        return True
+
     def installed(self) -> dict[tuple[str, str], tuple[InstalledPack, Path]]:
         """The newest pack per language and meanings language."""
         found: dict[tuple[str, str], tuple[InstalledPack, Path]] = {}
         for folder in (self.folder, *self.also):
             for path in sorted(folder.glob("*.sqlite")) if folder.is_dir() else ():
+                if folder != self.folder and not self._verified_bundled(path):
+                    continue
                 pack = _pack_of(path)
                 if pack is None:
                     continue

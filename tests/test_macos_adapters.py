@@ -98,10 +98,13 @@ def test_another_os_still_has_none() -> None:
 
 
 @pytest.mark.windows_only
-def test_windows_record_is_as_it_was() -> None:
+def test_windows_record_is_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     windows = os_adapters("win32")
     assert windows.speaker is not None and windows.start_at_sign_in is not None
-    assert windows.data_folder().name == "Polyglotic"
+    assert windows.data_folder() == tmp_path / "Polyglotic Data"
     assert "platform.windows" in windows.copy_lock.__module__
     assert windows.typing_permission is None  # Windows asks none (438)
     assert windows.mic_permission is None  # nor for the mic (478)

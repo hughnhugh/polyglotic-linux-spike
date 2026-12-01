@@ -20,10 +20,14 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from html import escape
 
-from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QKeyEvent
+import shiboken6
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QFocusEvent, QKeyEvent
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QHBoxLayout,
     QLineEdit,
     QMenu,
@@ -43,6 +47,16 @@ from polyglotic_desktop.core.shared import EntryId
 from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.controls import Card, Combo, Flow, label
+from polyglotic_desktop.ui_next.line_actions import (
+    LineActionKey,
+    LineSpeaker,
+    by_key,
+    edited_mark,
+    tool_button,
+)
+from polyglotic_desktop.ui_next.line_actions import (
+    actions as declared_line_actions,
+)
 from polyglotic_desktop.ui_next.selection_reading import SAID_NOW, SelectionReading
 from polyglotic_desktop.ui_next.views.sentences import SideAloud
 from polyglotic_desktop.ui_next.word_speech import WordSpeech
@@ -102,6 +116,10 @@ class SentenceRow(QWidget):
         self.original = label(sentence.original, wrap=True)
         self.original.setObjectName("words.sentence_original")
         line.addWidget(self.original, 1)
+        self.edited = label(edited_mark(), "Faint")
+        self.edited.setObjectName("words.sentence_edited")
+        self.edited.setVisible(sentence.edited)
+        line.addWidget(self.edited, 0, Qt.AlignmentFlag.AlignTop)
         self.play = QPushButton(_tr("Play"))
         self.play.setObjectName("words.sentence_play")
         self.play.setProperty("kind", "ghost")
@@ -112,14 +130,51 @@ class SentenceRow(QWidget):
         self.remove = QPushButton(_tr("Remove"))
         self.remove.setObjectName("words.sentence_remove")
         self.remove.setProperty("kind", "ghost")
-        for button in (self.play, self.move_to, self.remove):
+        self.edit = QPushButton()
+        self.edit.setObjectName("words.sentence_edit")
+        self.edit.setProperty("kind", "ghost")
+        for button in (self.play, self.edit, self.move_to, self.remove):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             line.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        declared = declared_line_actions(
+            saved=True,
+            has_line=sentence.session_id is not None
+            and sentence.line_number is not None,
+            from_current_session=False,
+        )
+        self.play.setText(by_key(declared, LineActionKey.LISTEN).name)
+        self.play.setToolTip(by_key(declared, LineActionKey.LISTEN).tooltip)
+        self.edit.setText(by_key(declared, LineActionKey.EDIT).name)
+        self.edit.setToolTip(by_key(declared, LineActionKey.EDIT).tooltip)
+        self.remove.setText(by_key(declared, LineActionKey.SAVE).name)
+        self.remove.setToolTip(by_key(declared, LineActionKey.SAVE).tooltip)
+        self.copy = tool_button(
+            by_key(declared, LineActionKey.COPY),
+            self,
+            lambda: QApplication.clipboard().setText(self.sentence.original),
+            object_prefix="words.sentence",
+        )
+        self.show_in_transcript = tool_button(
+            by_key(declared, LineActionKey.SHOW_IN_TRANSCRIPT),
+            self,
+            lambda: None,
+            object_prefix="words.sentence",
+        )
+        for tool in (self.copy, self.show_in_transcript):
+            line.addWidget(tool, 0, Qt.AlignmentFlag.AlignTop)
         column.addLayout(line)
         if sentence.translation:
             self.translation = label(sentence.translation, "Dim", wrap=True)
             self.translation.setObjectName("words.sentence_translation")
             column.addWidget(self.translation)
+        self.heard = label(
+            _tr("As heard: {sentence}").format(sentence=sentence.heard_original),
+            "Faint",
+            wrap=True,
+        )
+        self.heard.setObjectName("words.sentence_heard")
+        self.heard.setVisible(sentence.edited)
+        column.addWidget(self.heard)
         about_line = QHBoxLayout()
         about = " · ".join(p for p in (category, *sentence.speakers, when) if p)
         self.about = label(about, "Faint", wrap=True)
@@ -155,6 +210,26 @@ class _Filter(Combo):
     draws it by its advance, wider in Korean's Malgun Gothic: "모든 저장한
     단어" ran 2 px past the box's text room (polyglotic-hq 472)."""
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.before_use: Callable[[], None] | None = None
+        """Builds an expensive list of choices when the learner first opens
+        the box or moves into it by keyboard, not when it is shown; armed
+        again whenever those choices may have changed (polyglotic-hq 1067)."""
+
+    def _build(self) -> None:
+        before, self.before_use = self.before_use, None
+        if before is not None:
+            before()
+
+    def showPopup(self) -> None:
+        self._build()
+        super().showPopup()
+
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        self._build()  # arrow keys and type-ahead choose without the list
+        super().focusInEvent(event)
+
     def sizeHint(self) -> QSize:
         hint = super().sizeHint()
         metrics = self.fontMetrics()
@@ -169,6 +244,11 @@ class _Filter(Combo):
 class SavedSentences(Card):
     """The Saved sentences card of one language's Words. `vocabulary` gives
     that language's vocabulary."""
+
+    show_in_transcript_wanted = Signal(str, int)
+    listen_wanted = Signal(str, str)
+    """Listen on a sentence with its own recorded clip (its id, what was
+    said): `main` plays the clip, the PC's voice if it's gone (1128)."""
 
     def __init__(
         self,
@@ -185,9 +265,13 @@ class SavedSentences(Card):
         )
         self.setObjectName("words.sentences")
         self.vocabulary = vocabulary
+        self.line_action_factory: Callable[..., object] = declared_line_actions
         self.speech = speech
         self.reading: SelectionReading | None = None
         self.language = language
+        self.has_clip: Callable[[str], bool] = lambda _sentence_id: False
+        self.clip_speaker: LineSpeaker | None = None
+        """Whether a sentence has its own recorded clip (`main`, 1128)."""
         if speech is not None:
             speech.changed.connect(self._speech_changed)
         self.shown = SHOWN
@@ -253,6 +337,32 @@ class SavedSentences(Card):
         self.empty.setObjectName("words.sentences_empty")
         self.add(self.empty)
         self.menu: QMenu | None = None
+        self._opened_word: EntryId | None = None
+
+    def open_word(self, entry_id: EntryId) -> None:
+        """Show the saved sentences containing an opened word, newest first."""
+        self._opened_word = entry_id
+        self._fill_filters(self.vocabulary())
+        # Opening a word is not the filter's lazy first use: its choice must
+        # be present now so the closed box can name what was opened.
+        self._fill_word_filter()
+        at = self.word.findData(entry_id)
+        self.word.blockSignals(True)
+        self.word.setCurrentIndex(at)
+        self.word.blockSignals(False)
+        if self.title is not None:
+            self.title.setText(
+                _tr("Heard in: {word}").format(word=self.word.currentText())
+            )
+        self.refresh()
+
+    def close_word(self) -> None:
+        """Return from a word's Heard in list to all saved sentences."""
+        self._opened_word = None
+        self.word.setCurrentIndex(0)
+        if self.title is not None:
+            self.title.setText(_tr("Saved sentences"))
+        self.refresh()
 
     def use_speech(self, speech: WordSpeech) -> None:
         """Use the app-wide speaker for rows made now and on later refreshes."""
@@ -296,28 +406,46 @@ class SavedSentences(Card):
     # -- the filters -------------------------------------------------------------
 
     def _fill_filters(self, vocabulary: Vocabulary) -> None:
-        """The categories and saved words to filter by, the choices kept."""
-        for combo, first, choices in (
-            (
-                self.category,
-                _tr("All categories"),
-                [(c.name, c.id) for c in vocabulary.categories],
-            ),
-            (
-                self.word,
-                _tr("All saved words"),
-                sorted((w.headword, w.entry_id) for w in vocabulary.saved_words),
-            ),
+        """The categories to filter by, keeping the current choice. The saved
+        words, hundreds of them, are only made ready: a box showing "All
+        saved words" until the learner opens it (`_fill_word_filter`), about
+        8 ms of Words' first show at 30,000 words met (polyglotic-hq 1067).
+        A chosen word no longer saved goes back to all of them, as before."""
+        self._fill_filter(
+            self.category,
+            _tr("All categories"),
+            [(c.name, c.id) for c in vocabulary.categories],
+        )
+        chosen = self.word.currentData()
+        if self.word.count() == 0 or (
+            chosen is not None and vocabulary.saved_word(chosen) is None
         ):
-            chosen = combo.currentData()
-            combo.blockSignals(True)
-            combo.clear()
-            combo.addItem(first, None)
-            for text, value in choices:
-                combo.addItem(text, value)
-            at = combo.findData(chosen) if chosen is not None else 0
-            combo.setCurrentIndex(max(at, 0))
-            combo.blockSignals(False)
+            self._fill_filter(self.word, _tr("All saved words"), [])
+        self.word.before_use = self._fill_word_filter
+
+    def _fill_word_filter(self) -> None:
+        """The saved words to filter by, built when the box is first used
+        after a change, keeping the current choice."""
+        vocabulary = self.vocabulary()
+        self._fill_filter(
+            self.word,
+            _tr("All saved words"),
+            sorted((w.headword, w.entry_id) for w in vocabulary.saved_words),
+        )
+
+    @staticmethod
+    def _fill_filter(
+        combo: _Filter, first: str, choices: Sequence[tuple[str, object]]
+    ) -> None:
+        chosen = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(first, None)
+        for text, value in choices:
+            combo.addItem(text, value)
+        at = combo.findData(chosen) if chosen is not None else 0
+        combo.setCurrentIndex(max(at, 0))
+        combo.blockSignals(False)
 
     # -- the list ----------------------------------------------------------------
 
@@ -329,7 +457,14 @@ class SavedSentences(Card):
             query = self.search.text()
             category: CategoryId | None = self.category.currentData()
             word: EntryId | None = self.word.currentData()
+            missing_open_word = (
+                self._opened_word is not None
+                and self.word.findData(self._opened_word) < 0
+            )
+            if missing_open_word:
+                word = self._opened_word
             found = vocabulary.find_sentences(query, category, word)
+            empty_open_word = self._opened_word is not None and not found
             if self.sort.currentData() == "oldest":
                 found = list(reversed(found))
             total = len(vocabulary.sentences)
@@ -338,7 +473,15 @@ class SavedSentences(Card):
             self.said.setText(found_said(len(found), total, searching))
             self.said.setVisible(total > 0)
             self.more.setVisible(len(found) > self.shown)
-            self.empty.setVisible(total == 0)
+            self.empty.setText(
+                _tr("No saved sentences with this word yet")
+                if empty_open_word
+                else _tr(
+                    "No saved sentences yet. Select several words in the caption "
+                    "window, then choose a category."
+                )
+            )
+            self.empty.setVisible(total == 0 or empty_open_word)
             for each in (
                 self.search,
                 self.category,
@@ -369,14 +512,65 @@ class SavedSentences(Card):
                 self.language,
             )
             row.play.clicked.connect(lambda _=False, r=row: self._play(r))
+            row.edit.clicked.connect(lambda _=False, r=row: self._edit(r))
             row.move_to.clicked.connect(
                 lambda _=False, r=row: self._move_menu(r.sentence_id, r)
             )
             row.remove.clicked.connect(lambda _=False, r=row: self._remove(r))
+            if sentence.session_id is not None and sentence.line_number is not None:
+                row.show_in_transcript.clicked.connect(
+                    lambda _=False, s=sentence: self.show_in_transcript_wanted.emit(
+                        s.session_id or "", s.line_number or 0
+                    )
+                )
             self.list.addWidget(row)
             row.show()
 
+    def _edit(self, row: SentenceRow) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle(by_key(declared_line_actions(), LineActionKey.EDIT).name)
+        form = QFormLayout(dialog)
+        original = QLineEdit(row.sentence.original)
+        translation = QLineEdit(row.sentence.translation)
+        form.addRow(_tr("Sentence"), original)
+        form.addRow(_tr("Translation"), translation)
+        if row.sentence.edited:
+            restore = QPushButton(_tr("Restore as heard"))
+
+            def restore_text() -> None:
+                original.setText(row.sentence.heard_original)
+                translation.setText(row.sentence.heard_translation)
+
+            restore.clicked.connect(restore_text)
+            form.addRow("", restore)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save
+            | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.vocabulary().edit_sentence(
+                row.sentence_id, original.text(), translation.text()
+            )
+            self.refresh()
+
     def _play(self, row: SentenceRow) -> None:
+        """The one Listen: the sentence's own recorded clip if it has one,
+        else Say it in the PC's voice (1124 and 1128)."""
+        if self.has_clip(row.sentence_id):
+            if self.reading is not None:
+                self.reading.stop()
+            if self.speech is not None:
+                self.speech.stop()
+            if self.clip_speaker is not None:
+                self.clip_speaker.listen(
+                    row.sentence.original, self.language, row.sentence_id
+                )
+            else:
+                self.listen_wanted.emit(row.sentence_id, row.sentence.original)
+            return
         if self.reading is not None:
             if self.speech is not None:
                 self.speech.stop()
@@ -397,7 +591,14 @@ class SavedSentences(Card):
 
     def _reading_changed(self) -> None:
         for row in self._rows():
-            playing = self.reading is not None and self.reading.reads(row, row.side)
+            playing = (
+                self.reading is not None and self.reading.reads(row, row.side)
+            ) or (
+                self.clip_speaker is not None
+                and self.clip_speaker.playing(
+                    row.sentence.original, self.language, row.sentence_id
+                )
+            )
             row.play.setText(_tr("Stop") if playing else _tr("Play"))
             row.play.setAccessibleName(
                 _tr("Stop saved sentence")
@@ -429,7 +630,10 @@ class SavedSentences(Card):
         row.deleteLater()
         if bar is not None:
             # Restore after the replacement rows have their final geometry.
-            QTimer.singleShot(0, lambda: bar.setValue(before))
+            QTimer.singleShot(
+                0,
+                lambda: bar.setValue(before) if shiboken6.isValid(bar) else None,
+            )
 
     def _show_more(self) -> None:
         self.shown += SHOWN

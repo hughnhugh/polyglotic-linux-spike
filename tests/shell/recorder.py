@@ -498,6 +498,7 @@ def _make_os_adapters(
         os_name=lambda: os_name,
         os_version=lambda: "1.0",
         data_folder=lambda: data,
+        settings_folder=lambda: data,
         show_error=lambda title, _text: log.record(f"show_error({title})"),
         seconds_since_launch=lambda: 0.1,
         read_fonts=lambda: False,
@@ -1853,8 +1854,14 @@ def block_interface_thread(seconds: float) -> None:
 
 
 def crash_with_fatal_error() -> None:
-    """A fault no Python `except` catches, as one inside Qt would be."""
-    faulthandler._sigsegv()  # type: ignore[attr-defined]
+    """A fault no Python `except` catches, as one inside Qt would be: a real
+    access violation (a NULL read), which Windows ends at once. `_sigsegv`
+    only raises the signal, and on Windows the C runtime then leaves through
+    `_exit`, running every library's detach code in a process whose other
+    threads were cut off mid-way: the app's trace was written, then it hung
+    for the test's 120 s (gpubox, twice at the 0.1.15 train's 4350eaca2, and
+    earlier on 2026-12-01)."""
+    faulthandler._read_null()  # type: ignore[attr-defined]
 
 
 def _run_health_action(

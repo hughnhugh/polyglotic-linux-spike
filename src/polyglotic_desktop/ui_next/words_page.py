@@ -1,7 +1,8 @@
 """Words, in the new main window - today's Vocabulary, renamed, everything
 kept (polyglotic-hq project 109's structure, section 7; 049).
 
-Top to bottom, in a column up to 960 px wide (`main_window.WORDS_COLUMN`):
+Four tabs replace the former long column: saved sentences, saved words,
+repeated words and progress.  A tab applies to every open language.
 - **Your level** - and Change, which asks `main` for the level picker;
 - (under the title) the summary line: words met, coverage, listening;
 - **What you've heard** (`heard_card`) - words met, coverage of the last
@@ -50,6 +51,7 @@ import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from PySide6.QtCore import (
     QT_TRANSLATE_NOOP,
@@ -65,13 +67,17 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QHideEvent, QKeyEvent, QPalette, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
+    QDialogButtonBox,
     QFileDialog,
     QHBoxLayout,
     QLineEdit,
     QMenu,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QTabBar,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -90,7 +96,7 @@ from polyglotic_desktop.core.shared import EntryId, WordStatus
 from polyglotic_desktop.core.shared.papers import HELP_ANKI
 from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ports.settings import SettingsStore
-from polyglotic_desktop.ui_next import style
+from polyglotic_desktop.ui_next import line_actions, style
 from polyglotic_desktop.ui_next.caption_window import to_rect, work_areas
 from polyglotic_desktop.ui_next.colour_controls import pick_colour
 from polyglotic_desktop.ui_next.controls import (
@@ -106,6 +112,7 @@ from polyglotic_desktop.ui_next.controls import (
 from polyglotic_desktop.ui_next.heard_card import HeardCard
 from polyglotic_desktop.ui_next.home import Page
 from polyglotic_desktop.ui_next.languages import in_sentence, learned_name
+from polyglotic_desktop.ui_next.line_actions import LineSpeaker
 from polyglotic_desktop.ui_next.lookup_card import LookupCard
 from polyglotic_desktop.ui_next.main_window import WORDS_COLUMN
 from polyglotic_desktop.ui_next.save_folder import SaveFolder
@@ -153,9 +160,40 @@ PICKED_STATUSES = {
 HEARD_EVERY_MS = 1000
 """While captions come in, Words shows the counts again at most this often."""
 
+BELOW_FOLD_DELAY_MS = 16
+"""Delay before painting a newly opened tab's below-fold cards.
+
+One 60 Hz frame puts their first layout after the tab's first paint without a
+perceptible delay.  Lab captures and a learner scrolling the page see the same
+content.
+"""
+
 
 def _tr(text: str) -> str:
     return QApplication.translate("Words", text)
+
+
+def word_note_editor(parent: QWidget, note: str) -> tuple[QDialog, QPlainTextEdit]:
+    """Build the note editor shared by Words and its UI-lab state."""
+    dialog = QDialog(parent)
+    dialog.setObjectName("words.note_editor")
+    dialog.setWindowTitle(_tr("Your note"))
+    layout = QVBoxLayout(dialog)
+    editor = QPlainTextEdit(note, dialog)
+    editor.setObjectName("words.note_editor.text")
+    editor.setAccessibleName(_tr("Your note"))
+    editor.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+    editor.setMinimumSize(style.px(440), style.px(96))
+    layout.addWidget(editor)
+    buttons = QDialogButtonBox(
+        QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel,
+        parent=dialog,
+    )
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    layout.addWidget(buttons)
+    dialog.setMinimumWidth(style.px(480))
+    return dialog, editor
 
 
 # the level schemes' names (core.lexicon.entries.SCHEMES), translated as
@@ -313,6 +351,73 @@ class LanguageWords(QWidget):
     """An export's file is written - or couldn't be - and said."""
     _written = Signal(object)  # an `_Exported`, from the export's own thread
 
+    _TAB_FOR_ATTRIBUTE: ClassVar[dict[str, int]] = {
+        **dict.fromkeys(("sentences",), 0),
+        **dict.fromkeys(
+            (
+                "saved_card",
+                "categories",
+                "category_rows",
+                "new_category",
+                "add_category",
+                "saved",
+                "saved_bar",
+                "saved_all",
+                "saved_empty",
+                "export_card",
+                "only_new",
+                "export_csv",
+                "export_deck",
+                "anki_help",
+                "export_result",
+                "exporting",
+            ),
+            1,
+        ),
+        **dict.fromkeys(
+            (
+                "hearing_card",
+                "hearing",
+                "hearing_bar",
+                "hearing_empty",
+                "hearing_rows",
+                "hearing_more",
+                "hearing_fewer",
+            ),
+            2,
+        ),
+        **dict.fromkeys(
+            (
+                "level_card",
+                "level",
+                "change_level",
+                "reading",
+                "heard",
+                "summary",
+                "words_card",
+                "status",
+                "search",
+                "_searching",
+                "words",
+                "words_bar",
+                "all_words",
+                "words_all",
+                "words_note",
+            ),
+            3,
+        ),
+    }
+
+    def __getattr__(self, name: str) -> object:
+        """Build a surface before app wiring or lab code reaches into it."""
+        tab = self._TAB_FOR_ATTRIBUTE.get(name)
+        if tab is None or "_built_tabs" not in self.__dict__:
+            raise AttributeError(name)
+        if self.build_tab(tab):
+            self._dirty = True
+            self.refresh()
+        return object.__getattribute__(self, name)
+
     def __init__(
         self,
         learner: WordsLearner,
@@ -325,23 +430,43 @@ class LanguageWords(QWidget):
         super().__init__()
         self.content = QVBoxLayout(self)
         self.content.setContentsMargins(0, 0, 0, 0)
-        self.content.setSpacing(16)  # as the page's own column (`home.Page`)
+        self.content.setSpacing(16)
         self.learner = learner
         self.card = card
         self.speech = speech
         if speech is not None:
             speech.changed.connect(self._speech_changed)
         self.save_folder = save_folder or SaveFolder()
-        self.rows = WordRows(self._text)
-        chinese = learner.is_chinese
+        self.rows = WordRows(self._text, learner.search_lines)
         self._dirty = True
         self._categories_dirty = True
+        self._sentences_dirty = True
         self.count_dirty = True
-        """Its words met not counted since Learning last changed, while it
-        was closed: its heading is counted when the page shows (`count`)."""
+        self._built_tabs: set[int] = set()
+        self._shown_tab = 0
+        self._progress_detail_pending = False
+        self._progress_waiting_for_read_ahead = False
+        self._deferred_paints: list[QTimer] = []
         self._later = QTimer(self, singleShot=True)
         self._later.timeout.connect(self.refresh)
+        self.build_tab(0)
 
+    def build_tab(self, tab: int) -> bool:
+        """Build ``tab`` once; counts never need its widget tree."""
+        if tab in self._built_tabs:
+            return False
+        builders = (
+            self._build_sentences,
+            self._build_saved,
+            self._build_repeated,
+            self._build_progress,
+        )
+        builders[tab]()
+        self._built_tabs.add(tab)
+        return True
+
+    def _build_progress(self) -> None:
+        chinese = self.learner.is_chinese
         level = Card(_tr("Your level"))
         self.level_card = level
         line = QHBoxLayout()
@@ -367,7 +492,73 @@ class LanguageWords(QWidget):
         self.summary = label("", "PageSubtitle", wrap=True)
         self.summary.setObjectName("words.summary")
         self.content.insertWidget(0, self.summary)
+        words = Card(
+            _tr("Your words"),
+            _tr("Every word you have heard, saved or given a status."),
+        )
+        self.words_card = words
+        filters = Flow()
+        self.status = Combo()
+        self.status.setObjectName("words.filter")
+        self.status.setAccessibleName(_tr("Filter by status"))
+        self.status.addItem(_tr("Any status"), None)
+        for status in WordStatus:
+            self.status.addItem(status_name(status), status.value)
+        # Populate before listening: the first add changes the combo's index
+        # and must not synchronously read every word while this lazy tab is
+        # only being constructed during dictionary read-ahead.
+        self.status.currentIndexChanged.connect(lambda _: self._refresh_words())
+        self.search = Field("words.search", _tr("Search words, readings or meanings"))
+        self.search.setAccessibleName(_tr("Search words"))
+        self.search.setClearButtonEnabled(True)
+        clear = self.search.findChild(QToolButton)
+        if clear is not None:  # the field's own x: named, and reached by Tab
+            clear.setAccessibleName(_tr("Clear search"))
+            clear.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self._searching = QTimer(self, singleShot=True, interval=150)
+        self._searching.timeout.connect(self._refresh_words)
+        self.search.textChanged.connect(lambda _: self._searching.start())
+        filters.addWidget(self.status)
+        filters.add_widget(self.search, 1)
+        words.add(filters)
+        self.words = WordTable(
+            "words.your_words",
+            (Column.WORD, Column.MEANING, Column.STATUS),
+            self.rows,
+            chinese,
+        )
+        self.words.setAccessibleName(_tr("Your words"))
+        self.words_bar = SelectionBar("words.your_words_picked")
+        self.words_bar.add(KNOWN, _tr("Mark known"))
+        self.words_bar.add(DECK, _tr("Add to deck"))
+        self.words_bar.add(NEW, _tr("Mark new"), "ghost")
+        self.words_bar.add(IGNORE, _tr("Ignore"), "ghost")
+        words.add(self.words_bar)
+        words.add(self.words)
+        # a few rows, then Show all - or the search (`YOUR_WORDS_ROWS`)
+        self.all_words = False
+        self.words_all = _button("", "words.your_words_all")
+        self.words_all.setProperty("kind", "ghost")
+        self.words_all.clicked.connect(self._show_all_words)
+        line = QHBoxLayout()
+        line.addWidget(self.words_all)
+        line.addStretch(1)
+        words.add(line)
+        self.words_note = label("", "Dim", wrap=True)
+        words.add(self.words_note)
+        self.content.addWidget(words)
+        # Enough tail for Show fewer to keep its button at the same viewport
+        # position when this lazily built surface is the page's last content.
+        self.content.addSpacing(12)
+        self.words.acted.connect(self._acted)
+        self.ask_remove: Callable[[int], bool] = self._ask_remove
+        self.words.picked_changed.connect(self.words_bar.show_count)
+        self.words_bar.chosen.connect(
+            lambda key: self._for_picked(self.words, self.words_bar, key)
+        )
 
+    def _build_repeated(self) -> None:
+        chinese = self.learner.is_chinese
         hearing = Card(
             _tr("Repeated words"),
             _tr(
@@ -410,60 +601,14 @@ class LanguageWords(QWidget):
         hearing.add(line)
         hearing.add(self.hearing_empty)
         self.content.addWidget(hearing)
-
-        words = Card(
-            _tr("Your words"),
-            _tr("Every word you have heard, saved or given a status."),
+        self.hearing.acted.connect(self._acted)
+        self.hearing.picked_changed.connect(self.hearing_bar.show_count)
+        self.hearing_bar.chosen.connect(
+            lambda key: self._for_picked(self.hearing, self.hearing_bar, key)
         )
-        self.words_card = words
-        filters = Flow()
-        self.status = Combo()
-        self.status.setObjectName("words.filter")
-        self.status.setAccessibleName(_tr("Filter by status"))
-        self.status.addItem(_tr("Any status"), None)
-        for status in WordStatus:
-            self.status.addItem(status_name(status), status.value)
-        self.status.currentIndexChanged.connect(lambda _: self._refresh_words())
-        self.search = Field("words.search", _tr("Search words, readings or meanings"))
-        self.search.setAccessibleName(_tr("Search words"))
-        self.search.setClearButtonEnabled(True)
-        clear = self.search.findChild(QToolButton)
-        if clear is not None:  # the field's own x: named, and reached by Tab
-            clear.setAccessibleName(_tr("Clear search"))
-            clear.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self._searching = QTimer(self, singleShot=True, interval=150)
-        self._searching.timeout.connect(self._refresh_words)
-        self.search.textChanged.connect(lambda _: self._searching.start())
-        filters.addWidget(self.status)
-        filters.add_widget(self.search, 1)
-        words.add(filters)
-        self.words = WordTable(
-            "words.your_words",
-            (Column.WORD, Column.MEANING, Column.STATUS),
-            self.rows,
-            chinese,
-        )
-        self.words.setAccessibleName(_tr("Your words"))
-        self.words_bar = SelectionBar("words.your_words_picked")
-        self.words_bar.add(KNOWN, _tr("Mark known"))
-        self.words_bar.add(DECK, _tr("Add to deck"))
-        self.words_bar.add(NEW, _tr("Mark new"), "ghost")
-        self.words_bar.add(IGNORE, _tr("Ignore"), "ghost")
-        words.add(self.words_bar)
-        words.add(self.words)
-        # a few rows, then Show all - or the search (`YOUR_WORDS_ROWS`)
-        self.all_words = False
-        self.words_all = _button("", "words.your_words_all")
-        self.words_all.setProperty("kind", "ghost")
-        self.words_all.clicked.connect(self._show_all_words)
-        line = QHBoxLayout()
-        line.addWidget(self.words_all)
-        line.addStretch(1)
-        words.add(line)
-        self.words_note = label("", "Dim", wrap=True)
-        words.add(self.words_note)
-        self.content.addWidget(words)
 
+    def _build_saved(self) -> None:
+        chinese = self.learner.is_chinese
         saved = Card(
             _tr("Saved words"),
             _tr(
@@ -522,14 +667,6 @@ class LanguageWords(QWidget):
         )
         saved.add(self.saved_empty)
         self.content.addWidget(saved)
-
-        self.sentences = SavedSentences(
-            lambda: self.learner.vocabulary, speech, language_of(learner)
-        )
-        """Saved sentences, searched (polyglotic-hq 459)."""
-        self._sentences_dirty = True
-        self.content.addWidget(self.sentences)
-
         export = Card(
             _tr("Export to Anki"),
             _tr(
@@ -547,7 +684,7 @@ class LanguageWords(QWidget):
         self.export_csv.clicked.connect(self._export_csv)
         choice.addWidget(self.export_csv)
         self.export_deck = _button(_tr("Anki deck (.apkg)"), "words.export_deck")
-        self.export_deck.setEnabled(learner.deck_writer is not None)
+        self.export_deck.setEnabled(self.learner.deck_writer is not None)
         self.export_deck.clicked.connect(self._export_deck)
         choice.addWidget(self.export_deck)
         export.add(choice)
@@ -567,43 +704,23 @@ class LanguageWords(QWidget):
         self.exporting: threading.Thread | None = None
         """The export writing its file, on a thread of its own (273)."""
         self._written.connect(self._export_written)  # queued: from that thread
-        self.section_links = QWidget()
-        self.section_links.setObjectName("words.section_links")
-        section_flow = Flow(self.section_links)
-        self._section_buttons: list[tuple[QPushButton, Card, str]] = []
-        for name, title, target in (
-            ("level", _tr("Your level"), self.level_card),
-            ("heard", _tr("What you've heard"), self.heard),
-            ("repeated", _tr("Repeated words"), self.hearing_card),
-            ("words", _tr("Your words"), self.words_card),
-            ("saved", _tr("Saved words"), self.saved_card),
-            ("sentences", _tr("Saved sentences"), self.sentences),
-            ("export", _tr("Export to Anki"), self.export_card),
-        ):
-            button = _button(title, f"words.section_link.{name}")
-            button.setProperty("kind", "ghost")
-            button.clicked.connect(lambda _=False, widget=target: self._go_to(widget))
-            section_flow.addWidget(button)
-            self._section_buttons.append((button, target, title))
-        # Directly below the language summary, before the first card.
-        self.content.insertWidget(1, self.section_links)
         self.content.addWidget(export)
-        self._read_parts: tuple[QWidget, ...] = (
-            self.heard, self.summary, hearing, words, saved, self.sentences, export
-        )  # fmt: skip
-
-        for table in (self.hearing, self.words, self.saved):
+        for table in (self.saved,):
             table.acted.connect(self._acted)
-        # several words picked at once (342): the bar above each list
-        self.ask_remove: Callable[[int], bool] = self._ask_remove
-        """Whether to remove `n` saved words picked together - asked first."""
-        for table, bar in (
-            (self.hearing, self.hearing_bar),
-            (self.words, self.words_bar),
-            (self.saved, self.saved_bar),
-        ):
+        for table, bar in ((self.saved, self.saved_bar),):
             table.picked_changed.connect(bar.show_count)
             bar.chosen.connect(lambda key, t=table, b=bar: self._for_picked(t, b, key))
+
+    def _build_sentences(self) -> None:
+        self.sentences = SavedSentences(
+            lambda: self.learner.vocabulary, self.speech, language_of(self.learner)
+        )
+        # Words owns the sentence surface; its controls use the same declaration
+        # as captions and transcripts rather than a second set of labels/state.
+        self.sentences.line_action_factory = line_actions.actions
+        """Saved sentences, searched (polyglotic-hq 459)."""
+        self._sentences_dirty = True
+        self.content.addWidget(self.sentences)
 
     # -- refreshing --------------------------------------------------------------------
 
@@ -635,54 +752,118 @@ class LanguageWords(QWidget):
 
     def refresh(self) -> None:
         with spans.span("words.refresh"):
-            self._refresh_level()
             reading = self.learner.reading_ahead
-            self.reading.setVisible(reading)
-            for part in self._read_parts:
-                part.setVisible(not reading)
             if reading:  # shown when it's back (`learning_changed`)
+                if 3 in self._built_tabs:
+                    self._progress_waiting_for_read_ahead = True
+                    self._sync_progress_visibility()
                 return
             self._dirty = False
-            self.heard.refresh(self.learner)
-            self.count_dirty = False
-            self.counted.emit(self.heard.words_met)
-            self.summary.setText(self.heard.summary)
-            self.summary.setHidden(not self.heard.summary)
-            self._refresh_hearing()
-            self._refresh_words()
-            if self._categories_dirty:
-                self._refresh_categories()
-            self._refresh_saved()
-            if self._sentences_dirty:  # read the first time it shows (459)
+            if 3 in self._built_tabs:
+                self.reading.hide()
+                self._refresh_level()
+                read_ahead_finished = self._progress_waiting_for_read_ahead
+                if read_ahead_finished:
+                    self._progress_waiting_for_read_ahead = False
+                if not self._progress_detail_pending:
+                    self._refresh_progress_detail()
+                self._sync_progress_visibility()
+            if 2 in self._built_tabs:
+                self._refresh_hearing()
+            if 1 in self._built_tabs:
+                if self._categories_dirty:
+                    self._refresh_categories()
+                self._refresh_saved()
+            if 0 in self._built_tabs and self._sentences_dirty:
                 self._sentences_dirty = False
                 self.sentences.refresh()
-            self._refresh_section_links()
+            page = self._words_page()
+            if page is not None:
+                page._refresh_tabs()
 
-    def _go_to(self, widget: QWidget) -> None:
-        """Bring a Words section named by the overview links into view."""
-        page = self.parentWidget()
-        while page is not None and not isinstance(page, QScrollArea):
-            page = page.parentWidget()
-        if page is not None:
-            page.ensureWidgetVisible(widget, 0, style.px(12))
+    def _refresh_progress_detail(self) -> None:
+        """Refresh Progress's below-fold heard card and word table."""
+        self.heard.refresh(self.learner)
+        self.count_dirty = False
+        self.counted.emit(self.heard.words_met)
+        self.summary.setText(self.heard.summary)
+        self._refresh_words()
 
-    def _refresh_section_links(self) -> None:
-        """Keep the at-a-glance section counts with the current vocabulary.
-        Your level's link is its name alone: a level isn't a count (1098)."""
-        vocabulary = self.learner.vocabulary
-        counts: dict[Card, int] = {
-            self.heard: self.heard.words_met,
-            self.hearing_card: len(vocabulary.keep_hearing(MAX_ROWS)),
-            self.words_card: len(vocabulary.met_words()),
-            self.saved_card: len(vocabulary.saved_words),
-            self.sentences: len(vocabulary.sentences),
-            self.export_card: len(vocabulary.saved_words),
+    def _sync_progress_visibility(self) -> None:
+        """Apply Progress visibility without leaking it onto another tab."""
+        progress = self._shown_tab == 3
+        reading = progress and self.learner.reading_ahead
+        self.reading.setVisible(reading)
+        self.summary.setVisible(progress and not reading and bool(self.summary.text()))
+        self.level_card.setVisible(progress and not reading)
+        details = progress and not reading and not self._progress_detail_pending
+        self.heard.setVisible(details)
+        self.words_card.setVisible(details)
+
+    def _progress_delay_finished(self) -> None:
+        """Populate cold Progress detail once its first-paint delay has elapsed."""
+        self._progress_detail_pending = False
+        if not self.learner.reading_ahead:
+            self._refresh_progress_detail()
+        self._sync_progress_visibility()
+
+    def _words_page(self) -> "WordsPage | None":
+        parent = self.parentWidget()
+        while parent is not None and not isinstance(parent, WordsPage):
+            parent = parent.parentWidget()
+        return parent
+
+    def show_tab(self, tab: int) -> None:
+        """Show one of the page's four surfaces for this language."""
+        built = self.build_tab(tab)
+        self._shown_tab = tab
+        if built and tab == 3:
+            self._progress_detail_pending = True
+        roots = {
+            0: ("sentences",),
+            1: ("saved_card", "export_card"),
+            2: ("hearing_card",),
+            3: ("summary", "level_card", "reading", "heard", "words_card"),
         }
-        for button, target, title in self._section_buttons:
-            count = counts.get(target)
-            button.setText(
-                title if count is None else f"{title} ({QLocale().toString(count)})"
-            )
+        for kept in self._built_tabs:
+            for name in roots[kept]:
+                widget = getattr(self, name)
+                if kept != tab or kept == 3:
+                    widget.hide()
+                else:
+                    widget.show()
+        if 3 in self._built_tabs:
+            self._sync_progress_visibility()
+        if built and tab in (1, 3):
+            # Export and the detailed heard/word cards begin below the first
+            # viewport.  Let the tab's heading and first card paint before Qt
+            # lays those trees out; the next event-loop turn restores them.
+            below_fold = ("export_card",) if tab == 1 else ("heard", "words_card")
+            for name in below_fold:
+                getattr(self, name).hide()
+
+            def reveal() -> None:
+                if tab == 3:
+                    # Progress sets its own parts: the heard card and word
+                    # table stay hidden under the loading line while the
+                    # read ahead runs, and show when it's back.
+                    self._progress_delay_finished()
+                elif self._shown_tab == tab:
+                    self.export_card.show()
+
+            timer = QTimer(self, singleShot=True)
+            self._deferred_paints.append(timer)
+
+            def finish() -> None:
+                reveal()
+                self._deferred_paints.remove(timer)
+                timer.deleteLater()
+
+            timer.timeout.connect(finish)
+            timer.start(BELOW_FOLD_DELAY_MS)
+        if built or self._dirty:
+            self._dirty = True
+            self.refresh()
 
     def count(self) -> None:
         """Its words met counted for its heading alone, while it's closed
@@ -785,10 +966,21 @@ class LanguageWords(QWidget):
         button staying where it was on the screen - not the page's end,
         where a list a few hundred rows shorter would leave the view."""
         tall = self.words.height()
+        before = self.words_all.mapToGlobal(self.words_all.rect().topLeft()).y()
         self.all_words = not self.all_words
         self._refresh_words()
         if not self.all_words:
             self._list_shrank(self.words, tall)
+            QTimer.singleShot(0, lambda: self._restore_anchor(self.words_all, before))
+
+    def _restore_anchor(self, anchor: QWidget, before: int) -> None:
+        """Correct the scroll after Qt has laid out a shortened list."""
+        page = self._words_page()
+        if page is not None:
+            now = anchor.mapToGlobal(anchor.rect().topLeft()).y()
+            page.verticalScrollBar().setValue(
+                page.verticalScrollBar().value() + now - before
+            )
 
     def _list_shrank(self, table: WordTable, tall: int) -> None:
         """`table` was `tall` and is shorter now (Show fewer): the view
@@ -818,7 +1010,8 @@ class LanguageWords(QWidget):
             for word in vocabulary.saved_words:
                 counts[word.category_id] = counts.get(word.category_id, 0) + 1
             deletable = len(vocabulary.categories) > 1
-            before: QWidget = self.words_all
+            page = self._words_page()
+            before: QWidget = page.tabs if page is not None else self.categories
             for category in vocabulary.categories:
                 row = CategoryRow(category, counts.get(category.id, 0), deletable)
                 row.colour.clicked.connect(
@@ -855,6 +1048,7 @@ class LanguageWords(QWidget):
                     details,
                     category=vocabulary.category(word.category_id),
                     sentence=sentence,
+                    note=word.note,
                 )
             )
         self.saved.set_items(items)
@@ -888,6 +1082,8 @@ class LanguageWords(QWidget):
         elif column == Column.STATUS:
             self.menu = self._status_menu(entry_id)
             self.menu.popup(cell.bottomLeft())
+        elif column == Column.MEANING:
+            self._edit_note(entry_id)
         elif column == Column.CATEGORY:
             self.menu = self._category_menu(entry_id)
             self.menu.popup(cell.bottomLeft())
@@ -899,6 +1095,15 @@ class LanguageWords(QWidget):
                 if self.sentences.reading is not None:
                     self.sentences.reading.stop()
                 self.speech.toggle(text.headword, language_of(self.learner))
+
+    def _edit_note(self, entry_id: EntryId) -> None:
+        word = self.learner.vocabulary.saved_word(entry_id)
+        if word is None:
+            self.look_up(entry_id, QRect())
+            return
+        dialog, editor = word_note_editor(self, word.note)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.learner.vocabulary.edit_saved_word_note(entry_id, editor.toPlainText())
 
     def use_speech(self, speech: WordSpeech) -> None:
         """Use the shared word speaker without connecting its signal twice."""
@@ -913,6 +1118,8 @@ class LanguageWords(QWidget):
 
     def _speech_changed(self) -> None:
         """Keep saved-word Play/Stop text and accessibility state current."""
+        if 1 not in self._built_tabs:
+            return
         playing: EntryId | None = None
         if self.speech is not None:
             language = language_of(self.learner)
@@ -986,6 +1193,10 @@ class LanguageWords(QWidget):
         card), in this section's language: its own dictionary and learning
         data, with several open (306)."""
         text = self.rows.text(entry_id)
+        self.sentences.open_word(entry_id)
+        page = self._words_page()
+        if page is not None:
+            page.tabs.setCurrentIndex(0)
         if self.card is None or text is None:
             return
         saved = self.learner.vocabulary.saved_word(entry_id)
@@ -1276,6 +1487,9 @@ class WordsPage(Page):
     open (306), and one opened during the run (`add_learner`), the lookup
     card and where save dialogs open."""
 
+    listen_wanted = Signal(str, str, str)
+    """A saved sentence's Listen with its own clip (language, sentence id,
+    what was said): `main` plays the clip (1128)."""
     change_level_wanted = Signal(str)
     """A language's Change your level (its code): `main` opens the level
     picker."""
@@ -1294,23 +1508,81 @@ class WordsPage(Page):
         self.in_use.setObjectName("words.in_use")
         self.in_use.hide()
         self.content.addWidget(self.in_use)
+        self.tabs = QTabBar()
+        self.tabs.setObjectName("words.tabs")
+        self.tabs.setDrawBase(False)
+        self.tabs.setExpanding(False)
+        self.tabs.setUsesScrollButtons(False)
+        self.tabs.setAccessibleName(_tr("Words sections"))
+        for title in (
+            _tr("Sentences"),
+            _tr("Saved words"),
+            _tr("Repeated"),
+            _tr("Progress"),
+        ):
+            self.tabs.addTab(title)
+        self.tabs.currentChanged.connect(self._tab_changed)
+        self.content.addWidget(self.tabs)
         each = list(learners) if isinstance(learners, Sequence) else [learners]
         self.opened = opened or OpenLanguages()
         self._card = card
         self._folder = save_folder or SaveFolder()
         self._speech = speech
         self._say_it: SelectionReading | None = None
+        self._has_clip: Callable[[str], bool] | None = None
+        self._clip_speaker: LineSpeaker | None = None
+        self._initializing = True
         groups = language_groups([language_of(e) for e in each], self.opened.opened)
         self.languages: list[LanguageWords] = []
         self.sections: list[LanguageSection] = []
         for learner, group in zip(each, groups, strict=True):
             self._add(learner, group)
+        self._initializing = False
+        # Do not queue the initial badge count.  At startup a zero-delay call
+        # runs in the same processEvents() as the window's first paint, before
+        # main has begun vocabulary read-ahead.  Showing Words (or
+        # read_ahead_done) fills the badges without racing that read-ahead.
+        self._apply_tab()
         self.content.addStretch(1)
+
+    def _tab_changed(self, _tab: int) -> None:
+        self._apply_tab()
+        self.verticalScrollBar().setValue(0)
+
+    def _apply_tab(self) -> None:
+        for words in self.languages:
+            words.show_tab(self.tabs.currentIndex())
+
+    def _refresh_tabs(self) -> None:
+        """Counts are cheap read-model/map reads and add across languages."""
+        # At startup the dictionary thread is already reading this same
+        # material.  Do not race it with synchronous interface-thread reads;
+        # read_ahead_done calls refresh and fills the badges afterwards.
+        if self._initializing or any(w.learner.reading_ahead for w in self.languages):
+            return
+        sentences = sum(len(w.learner.vocabulary.sentences) for w in self.languages)
+        saved = sum(len(w.learner.vocabulary.saved_words) for w in self.languages)
+        repeated = sum(
+            len(w.learner.vocabulary.keep_hearing(MAX_ROWS)) for w in self.languages
+        )
+        for index, (title, count) in enumerate(
+            (
+                (_tr("Sentences"), sentences),
+                (_tr("Saved words"), saved),
+                (_tr("Repeated"), repeated),
+            )
+        ):
+            text = f"{title} ({QLocale().toString(count)})"
+            self.tabs.setTabText(index, text)
+            self.tabs.setTabToolTip(index, text)
 
     def _add(self, learner: WordsLearner, group: LanguageGroup) -> None:
         words = LanguageWords(learner, self._card, self._folder, self._speech)
         words.change_level_wanted.connect(
             lambda c=group.language: self.change_level_wanted.emit(c)
+        )
+        words.sentences.listen_wanted.connect(
+            lambda key, text: self.listen_wanted.emit(group.language, key, text)
         )
         section = LanguageSection(group, words)
         section.toggled.connect(self.opened.set)
@@ -1323,8 +1595,26 @@ class WordsPage(Page):
         )
         self.languages.append(words)
         self.sections.append(section)
+        words.show_tab(self.tabs.currentIndex())
         if self._say_it is not None:
             words.sentences.use_say_it(self._say_it)
+        if self._has_clip is not None:
+            words.sentences.has_clip = self._has_clip
+        if self._clip_speaker is not None:
+            words.sentences.clip_speaker = self._clip_speaker
+            self._clip_speaker.changed.connect(words.sentences._reading_changed)
+
+    def use_clips(
+        self, has_clip: Callable[[str], bool], speaker: LineSpeaker | None = None
+    ) -> None:
+        """Saved sentences' Listen plays a sentence's own clip first (1128)."""
+        self._has_clip = has_clip
+        self._clip_speaker = speaker
+        for words in self.languages:
+            words.sentences.has_clip = has_clip
+            words.sentences.clip_speaker = speaker
+            if speaker is not None:
+                speaker.changed.connect(words.sentences._reading_changed)
 
     def use_speech(self, speech: WordSpeech) -> None:
         """Give every language section the shared Say it speaker."""
@@ -1339,6 +1629,16 @@ class WordsPage(Page):
             words.sentences.use_say_it(reading)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        if (
+            event.key() == Qt.Key.Key_Tab
+            and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        ):
+            step = -1 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
+            self.tabs.setCurrentIndex(
+                (self.tabs.currentIndex() + step) % self.tabs.count()
+            )
+            event.accept()
+            return
         if event.key() == Qt.Key.Key_Escape:
             self._stop_speech()
             event.accept()
@@ -1350,7 +1650,11 @@ class WordsPage(Page):
         # or the word card's speaker, keeps going when the page goes
         for words in self.languages:
             words.sentences.stop_own()
-            if self._speech is not None and words.saved.words.playing is not None:
+            if (
+                self._speech is not None
+                and 1 in words._built_tabs
+                and words.saved.words.playing is not None
+            ):
                 self._speech.stop()
         super().hideEvent(event)
 
@@ -1405,19 +1709,21 @@ class WordsPage(Page):
         for words in self.languages:
             words.learning_changed(what)
         if what != "exposures" and self.isVisible():
-            self._count_closed()
+            self._count_sections()
 
     def showEvent(self, event: QShowEvent) -> None:
-        self._count_closed()
+        # Words is not the start page. Count when the learner first visits it,
+        # including when no dictionary read-ahead runs; _refresh_tabs returns
+        # without reading while read-ahead is in progress.
+        self._refresh_tabs()
+        self._count_sections()
         super().showEvent(event)
 
-    def _count_closed(self) -> None:
-        """Each closed section's heading counted, if Learning changed since
-        (`LanguageWords.count`): with several languages, the ones folded
-        away still say how many words they hold (306)."""
+    def _count_sections(self) -> None:
+        """Each heading counted after read-ahead, whether open or closed."""
         for section in self.sections:
             words = section.words
-            if not section.heading.isChecked() and words.count_dirty:
+            if words.count_dirty:
                 words.count()
 
     def refresh(self) -> None:

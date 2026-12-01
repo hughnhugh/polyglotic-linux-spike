@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from polyglotic_desktop.core.listening.unreachable import Side, Unreachable, side
-from polyglotic_desktop.ui.first_run import add_back
+from polyglotic_desktop.ui.first_run import add_back, add_step
 from polyglotic_desktop.ui.os_words import pc_mac_or_linux, pc_or_mac
 from polyglotic_desktop.ui.widgets import TextDialog
 
@@ -81,7 +81,12 @@ class SignInDialog(TextDialog):
     _finished = Signal(object)  # SignInFailed | None, from the redeem thread
 
     def __init__(
-        self, redeem: Redeem, parent: QWidget | None = None, again: bool = False
+        self,
+        redeem: Redeem,
+        parent: QWidget | None = None,
+        again: bool = False,
+        *,
+        first_run: bool = False,
     ) -> None:
         """`again`: this PC has signed in before (its install id is kept),
         so the code it used then works again."""
@@ -93,6 +98,8 @@ class SignInDialog(TextDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(10)
+        self.step = add_step(layout, 3)
+        self.step.setVisible(first_run)
         title = QLabel(self.tr("Enter your code"))
         title.setObjectName("PageTitle")
         layout.addWidget(title)

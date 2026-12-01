@@ -64,6 +64,7 @@ class Selected:
     translation: str
     language: str | None
     translation_language: str
+    captions: tuple[tuple[str, str], ...] = ()
 
 
 def _shown(line: Line, row: CaptionRow) -> str:
@@ -140,7 +141,8 @@ def selected_sentence(
     language: str | None = None
     translation_language = ""
     first = True
-    for held in _clauses(pieces):
+    clauses = _clauses(pieces)
+    for held in clauses:
         line, clause, rows = held.line, held.clause, held.rows
         texts, clips = held.texts, held.clips
         original_row = rows.get(RowKind.ORIGINAL)
@@ -173,6 +175,9 @@ def selected_sentence(
         join_text(p.translation for p in parts),
         language,
         translation_language,
+        tuple(
+            dict.fromkeys((held.line.source, held.line.caption_id) for held in clauses)
+        ),
     )
 
 

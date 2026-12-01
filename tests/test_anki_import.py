@@ -34,7 +34,7 @@ import csv
 import html
 import io
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -86,6 +86,8 @@ class Learner:
     is_chinese: bool = True
     reading_ahead: bool = False
     language: str = "zh"
+    search_lines: Mapping[EntryId, str] = field(default_factory=dict)
+    """None read ahead: the exports never search (`WordsLearner`, 1044)."""
 
     def entry(self, entry_id: EntryId) -> DictionaryEntry | None:
         return None

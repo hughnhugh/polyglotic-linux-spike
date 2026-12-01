@@ -2,13 +2,15 @@
 the interaction specs 10.1-10.4): its parts and states, and the windows
 kept one per app."""
 
+import itertools
+import json
 import logging
 import sys
 import time
 from collections.abc import Iterator
 from dataclasses import replace
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from PySide6.QtCore import (
@@ -27,6 +29,7 @@ from PySide6.QtGui import (
     QColor,
     QCursor,
     QEnterEvent,
+    QFocusEvent,
     QImage,
     QKeyEvent,
     QMouseEvent,
@@ -35,12 +38,16 @@ from PySide6.QtGui import (
     QTextOption,
     QWheelEvent,
 )
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QMenu, QPushButton, QWidget
 from tests import fake_server
+from tests.budget_judge import sampled, within
 from tests.fake_server import FakeServer, wait_until
+from tests.lexicon.sample import chinese_sample
 from tests.test_connection import App
 from tests.test_session import SETTINGS
 from tests.test_session import finished as finished_speech
+from tests.ui.fakes import tools_for
 from tests.ui_next.made_up import (
     EN,
     SEPARATE,
@@ -51,6 +58,8 @@ from tests.ui_next.made_up import (
 )
 
 from polyglotic_desktop.connection import session as session_module
+from polyglotic_desktop.core.learning.vocabulary import Vocabulary
+from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.listening.caption_model import Words
 from polyglotic_desktop.core.listening.captions import (
     CaptionKind,
@@ -72,7 +81,10 @@ from polyglotic_desktop.core.listening.timing import (
     SpeechKind,
     TranscriptionRequest,
 )
+from polyglotic_desktop.core.shared import Level
+from polyglotic_desktop.perf import budgets, trace
 from polyglotic_desktop.ports.capture import CaptureIssue, SourceCategory
+from polyglotic_desktop.ports.speaker import Voice
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next import caption_window as caption_window_module
 from polyglotic_desktop.ui_next import capture_status, style
@@ -93,8 +105,11 @@ from polyglotic_desktop.ui_next.caption_window import (
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.glyphs import Glyph
 from polyglotic_desktop.ui_next.languages import not_offered_note
+from polyglotic_desktop.ui_next.line_actions import LineActionKey, LineSpeaker
 from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux
+from polyglotic_desktop.ui_next.panel.side_panel import SavedLineRow
 from polyglotic_desktop.ui_next.settings_popover import ROWS, beside
+from polyglotic_desktop.ui_next.toast import current_toast
 from polyglotic_desktop.ui_next.views.caption_window import (
     STORED_KEY,
     CaptionLook,
@@ -236,6 +251,345 @@ def window_of(
     return window
 
 
+class _LineSpeakerFake:
+    def __init__(self) -> None:
+        self.said: list[tuple[str, str]] = []
+        self.ended = None
+        self.stops = 0
+
+    def voices(self) -> tuple[Voice, ...]:
+        return (Voice("made-up", "Made-up voice", "zh"),)
+
+    def say(self, text, voice, rate, sounding, ended) -> None:
+        self.said.append((text, voice.language))
+        self.ended = ended
+
+    def stop(self) -> None:
+        self.stops += 1
+
+
+def test_listen_button_uses_the_main_wired_speaker_port(
+    qapp: QApplication,
+) -> None:
+    speaker = _LineSpeakerFake()
+    windows = CaptionWindows(None, MIC, areas)
+    windows.line_speaker = LineSpeaker(speaker, lambda _language: speaker.voices()[0])
+    windows.set_captioned([("Discord.exe", APP)])
+    shown = windows.windows["Discord.exe"]
+    shown.view.apply(finished_updates(1)[0])
+    shown.apply_changed(new_caption=True)
+    shown.show()
+    qapp.processEvents()
+    line = shown.view.lines[-1]
+    original = next(row for row in line.rows if row.kind is RowKind.ORIGINAL)
+    shown._set_hovered_line(line.key)
+    shown.line_listen_button.click()
+    assert speaker.said == [(original.text, original.language)]
+    assert shown.line_listen_button.accessibleName() == "Stop"
+    shown.line_listen_button.click()
+    assert speaker.stops >= 2
+    assert shown.line_listen_button.accessibleName() == "Listen"
+    windows.close()
+
+
+def test_saved_panel_listen_uses_the_line_text_and_language(
+    qapp: QApplication,
+) -> None:
+    """The panel dispatches Listen through the same injected Speaker port."""
+    speaker = _LineSpeakerFake()
+    shown = window_of(qapp, captions=1)
+    shown.line_speaker = LineSpeaker(speaker, lambda _language: speaker.voices()[0])
+    line = shown.view.lines[-1]
+    original = next(row for row in line.rows if row.kind is RowKind.ORIGINAL)
+    shown._saved_occurrences[line.key] = cast(
+        tuple[Vocabulary, str], ("made-up-vocabulary", "made-up-id")
+    )
+    shown._build_side_panel()
+    assert shown.side_panel is not None
+    shown._refresh_side_panel()
+    row = cast(
+        SavedLineRow,
+        shown.side_panel.saved.itemWidget(shown.side_panel.saved.item(0)),
+    )
+    assert row is not None
+    row.buttons[LineActionKey.LISTEN].click()
+    assert speaker.said == [(original.text, original.language)]
+    shown.close()
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_side_panel_is_built_only_when_opened(qapp: QApplication) -> None:
+    """A hidden panel does no work before the first window's first paint."""
+    shown = window_of(qapp, captions=1)
+
+    qapp.processEvents()
+
+    assert shown.side_panel is None
+    shown.toggle_side_panel()
+    assert shown.side_panel is not None and shown.side_panel.isVisible()
+    shown.close()
+
+
+@pytest.mark.parametrize("side", ["left", "right", "below"])
+def test_the_bar_never_covers_the_side_panel(qapp: QApplication, side: str) -> None:
+    shown = window_of(qapp, captions=1)
+    caption = QRect(0, 0, shown.width(), shown.height())
+    shown._build_side_panel()
+    assert shown.side_panel is not None
+    panel = shown.side_panel
+    shown._panel_caption_geometry = caption
+    shown._panel_side = side
+    if side == "below":
+        shown.resize(caption.width(), caption.height() * 2)
+    else:
+        shown.resize(caption.width() + panel.width(), caption.height())
+    shown._attach_side_panel()
+    panel.show()
+    shown._show_band(True)
+    qapp.processEvents()
+
+    assert shown.canvas.geometry().contains(shown.band.geometry())
+    assert not shown.band.geometry().intersects(panel.geometry())
+    close_centre = panel.close_button.mapTo(shown, panel.close_button.rect().center())
+    assert shown.childAt(close_centre) is panel.close_button
+    shown.close()
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_closing_panel_keeps_caption_move_and_resize(qapp: QApplication) -> None:
+    shown = window_of(qapp, captions=1)
+    before = QRect(shown.frameGeometry())
+    shown.toggle_side_panel()
+    assert shown.side_panel is not None
+    shown.resize(shown.width() + 40, shown.height() + 30)
+    shown.move(shown.x() + 12, shown.y() + 8)
+    qapp.processEvents()
+    expected = before.adjusted(12, 8, 12 + 40, 8 + 30)
+
+    shown._close_side_panel()
+
+    assert shown.frameGeometry() == expected
+    assert shown.canvas.geometry() == shown.rect()
+    shown.close()
+
+
+@pytest.mark.parametrize("panel_open", [False, True], ids=["closed", "open"])
+def test_live_update_at_300_lines_stays_within_the_panel_budget(
+    qapp: QApplication, panel_open: bool
+) -> None:
+    shown = window_of(qapp, captions=300)
+    if panel_open:
+        shown.toggle_side_panel()
+    updates = itertools.cycle(
+        [
+            replace(live_update("panel-live"), clauses=update.clauses)
+            for update in finished_updates(12, start=400)
+        ]
+    )
+
+    def arrive() -> None:
+        assert shown.receive(next(updates))
+        shown.canvas.repaint()
+
+    budget = budgets.NEW_CAPTION_WITH_TRANSCRIPT if panel_open else budgets.NEW_CAPTION
+    within(budget, lambda: sampled(qapp, [arrive] * 12))
+    shown.close()
+
+
+@pytest.mark.parametrize("text_size", [1.0, 2.0])
+@pytest.mark.usefixtures("side_panel_offered")
+def test_video_drawer_never_changes_the_subtitle_rectangle(
+    qapp: QApplication, text_size: float
+) -> None:
+    shown = window_of(qapp, captions=2, text_size=text_size)
+    shown.set_video(True)
+    before = QRect(shown.geometry())
+    canvas_before = QRect(shown.canvas.geometry())
+    canvas_screen_before = shown.canvas.mapToGlobal(canvas_before.topLeft())
+    shown.toggle_side_panel()
+    qapp.processEvents()
+    assert shown.geometry().width() > before.width()
+    assert shown.canvas.size() == canvas_before.size()
+    assert (
+        shown.canvas.mapToGlobal(shown.canvas.rect().topLeft()) == canvas_screen_before
+    )
+    shown.toggle_side_panel()
+    qapp.processEvents()
+    assert shown.geometry() == before
+    assert shown.canvas.geometry() == canvas_before
+    shown.close()
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_video_drawer_never_changes_the_saved_subtitle_width(
+    windows: CaptionWindows, qapp: QApplication
+) -> None:
+    windows.set_captioned([("video", APP)])
+    shown = windows.windows["video"]
+    shown.set_video(True)
+    width = round(shown.width() / shown.area_now().width, 2)
+    windows.subtitles = (0.05, width)
+    windows._own[shown.key] = shown.choices
+
+    shown.toggle_side_panel()
+    shown.move(shown.x() + 12, shown.y() + 8)
+    qapp.processEvents()
+    windows._kept_own(shown)
+
+    assert windows.subtitles is not None
+    assert windows.subtitles[1] == width
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_short_caption_resize_minimum_keeps_room_for_a_side_panel(
+    qapp: QApplication,
+) -> None:
+    shown = window_of(qapp, captions=1)
+    shown.resize(shown.width(), shown._minimum().height)
+    shown.toggle_side_panel()
+    qapp.processEvents()
+
+    extra_panel_height = shown.height() - shown.canvas.height()
+    assert extra_panel_height > 0
+    assert shown._resize_minimum().height == (
+        shown._minimum().height + extra_panel_height
+    )
+    shown.close()
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_live_zone_follows_the_caption_canvas_after_panel_resize(
+    qapp: QApplication,
+) -> None:
+    shown = window_of(qapp, captions=1)
+    shown.toggle_side_panel()
+    assert shown.side_panel is not None
+    shown._panel_side = "left"
+    shown.set_cards(False)
+    shown.set_timing(CaptionMode.STEADY)
+    assert shown.receive(live_update("panel-live"))
+    shown.resize(shown.width() + 40, shown.height() + 30)
+    qapp.processEvents()
+
+    assert shown.canvas.geometry().contains(shown.zone.geometry())
+    assert shown.zone.x() == shown.canvas.x()
+    assert shown.zone.width() == shown.canvas.width()
+    shown.close()
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_save_and_copy_follow_a_caption_beside_a_left_panel(
+    qapp: QApplication,
+) -> None:
+    shown = window_of(qapp, captions=2)
+    shown.toggle_side_panel()
+    assert shown.side_panel is not None
+    shown._panel_side = "left"
+    shown._attach_side_panel()
+    shown.canvas.repaint()
+    line, _, rect = min(shown.canvas.placed, key=lambda placed: placed[2].right())
+    shown._set_hovered_line(line.key)
+    qapp.processEvents()
+
+    assert shown.line_actions.isVisible()
+    assert shown.canvas.geometry().contains(shown.line_actions.geometry())
+    assert shown.line_actions.geometry().right() > shown.canvas.x() + rect.right()
+    shown.close()
+
+
+def test_video_line_bar_uses_the_three_shared_actions_and_listens(
+    qapp: QApplication,
+) -> None:
+    from polyglotic_desktop.ui_next.line_actions import actions
+
+    speaker = _LineSpeakerFake()
+    shown = window_of(qapp, captions=1)
+    shown.line_speaker = LineSpeaker(speaker, lambda _language: speaker.voices()[0])
+    shown.set_video(True)
+    line = shown.view.lines[-1]
+    original = next(row for row in line.rows if row.kind is RowKind.ORIGINAL)
+    shown._set_hovered_line(line.key)
+    expected = {action.key: action.name for action in actions(saved=False)}
+    buttons = {
+        LineActionKey.LISTEN: shown.line_listen_button,
+        LineActionKey.COPY: shown.line_copy_button,
+        LineActionKey.SAVE: shown.line_save_button,
+    }
+    assert {key: button.accessibleName() for key, button in buttons.items()} == {
+        key: expected[key] for key in buttons
+    }
+    assert shown.line_transcript_button.isHidden()
+    shown.line_listen_button.click()
+    assert speaker.said == [(original.text, original.language)]
+    shown.close()
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_video_drawer_mouse_open_is_passive_but_key_open_focuses_find(
+    qapp: QApplication,
+) -> None:
+    shown = window_of(qapp, captions=1)
+    shown.set_video(True)
+    front = QWidget()
+    front.setWindowState(Qt.WindowState.WindowFullScreen)
+    front.show()
+    front.activateWindow()
+    qapp.processEvents()
+    assert shown.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+    shown.toggle_side_panel()  # the Saved button's mouse path
+    qapp.processEvents()
+    assert qapp.activeWindow() is front
+    assert not shown.isActiveWindow()
+    shown.toggle_side_panel()
+    shown.activateWindow()
+    shown.setFocus()
+    QTest.keyClick(shown, Qt.Key.Key_P)
+    qapp.processEvents()
+    assert shown.side_panel is not None
+    assert shown.side_panel.find_field.hasFocus()
+    shown.close()
+    front.close()
+
+
+def test_unsave_toast_undo_restores_the_same_caption_occurrence_and_id(
+    qapp: QApplication,
+) -> None:
+    tools = tools_for(ChineseDictionary(chinese_sample()), "hsk-2025")
+    tools.vocabulary.set_level(Level("hsk-2025", 6))
+    shown = CaptionWindow(
+        "Discord.exe",
+        APP,
+        WindowChoices(),
+        SourceLabel("Discord", "#4dd0e1"),
+        mic=MIC,
+        areas=areas,
+        learner=tools,
+    )
+    shown.view.apply(finished_updates(1)[0])
+    shown.apply_changed(new_caption=True)
+    shown.show()
+    qapp.processEvents()
+    key = shown.view.lines[-1].key
+
+    assert shown.save_line(key)
+    vocabulary, sentence_id = shown._saved_occurrences[key]
+    assert shown.save_line(key)
+    assert vocabulary.sentence(sentence_id) is None
+    toast = current_toast()
+    assert toast is not None and "Undo" in toast.text()
+    QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
+    assert shown._saved_occurrences[key] == (vocabulary, sentence_id)
+    assert vocabulary.sentence(sentence_id) is not None
+
+    assert shown.save_line(key)
+    toast = current_toast()
+    assert toast is not None
+    toast.dismiss()
+    assert vocabulary.sentence(sentence_id) is None
+    assert not shown.undo_unsave()
+    shown.close()
+
+
 @pytest.fixture
 def window(qapp: QApplication) -> Iterator[CaptionWindow]:
     shown = window_of(qapp)
@@ -252,6 +606,94 @@ def place(window: CaptionWindow) -> Rect:
 def test_it_opens_at_its_default_slot(window: CaptionWindow) -> None:
     assert place(window) == Rect(480, 650, 960, 300)
     assert window.windowTitle() == "Discord captions"
+
+
+def test_detail_trace_records_real_single_window_actions_without_words(
+    qapp: QApplication, caplog: pytest.LogCaptureFixture
+) -> None:
+    tracer = trace.Tracer()
+    tracer.detail = True
+    before = trace.use(tracer)
+    try:
+        update = finished_updates(1, start=900)[0]
+        update = replace(update, clauses=(Clause("zebra-quartz"),))
+        shown = window_of(qapp, captions=40)
+        with caplog.at_level(logging.INFO, logger=trace.TRACE_LOG):
+            shown.view.apply(update)
+            shown.apply_changed(new_caption=True)
+            shown.go_live()
+            shown.scroll_cards(1)
+            shown.go_live()
+            shown.resize(900, 280)
+            qapp.sendEvent(
+                shown, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.OtherFocusReason)
+            )
+            qapp.sendEvent(
+                shown,
+                QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.OtherFocusReason),
+            )
+            shown.set_show_mic(True)
+            qapp.processEvents()
+        payloads = [
+            json.loads(record.message)
+            for record in caplog.records
+            if record.name == trace.TRACE_LOG
+        ]
+        actions = {payload["action"] for payload in payloads}
+        assert {
+            "scrolled_back",
+            "back_to_live",
+            "pill_shown",
+            "pill_hidden",
+            "resized",
+            "focus_gained",
+            "focus_lost",
+            "source_filter_changed",
+        } <= actions
+        assert all(
+            {
+                "following",
+                "pill",
+                "view_height",
+                "scroll_range",
+                "scroll_offset",
+                "newest_bottom",
+                "line_height",
+            }
+            <= payload.keys()
+            for payload in payloads
+        )
+        assert "zebra-quartz" not in caplog.text
+        shown.close()
+    finally:
+        trace.use(before)
+
+
+def test_detail_trace_identifies_a_real_joined_window(
+    qapp: QApplication, caplog: pytest.LogCaptureFixture
+) -> None:
+    tracer = trace.Tracer()
+    tracer.detail = True
+    before = trace.use(tracer)
+    windows = CaptionWindows(None, MIC, areas)
+    try:
+        windows.set_captioned([("first", APP), ("second", SECOND_APP)])
+        windows.join()
+        joined = windows.windows["first"]
+        with caplog.at_level(logging.INFO, logger=trace.TRACE_LOG):
+            joined.resize(900, 280)
+            qapp.processEvents()
+        payloads = [
+            json.loads(record.message)
+            for record in caplog.records
+            if record.name == trace.TRACE_LOG
+        ]
+        resized = [item for item in payloads if item["action"] == "resized"]
+        assert resized and resized[-1]["joined"] is True
+        assert resized[-1]["source_count"] >= 1
+    finally:
+        windows.close()
+        trace.use(before)
 
 
 REAL_LENGTH = (
@@ -1194,12 +1636,17 @@ def test_a_locked_window_never_holds_its_captions(window: CaptionWindow) -> None
     window.set_locked(False)
 
 
+@pytest.mark.parametrize("text_scale", [1.0, 2.0], ids=["100-percent", "200-percent"])
 def test_the_strip_keeps_open_saved_and_has_no_main_window_button(
-    window: CaptionWindow, qapp: QApplication
+    window: CaptionWindow, qapp: QApplication, text_scale: float
 ) -> None:
     """The user, 2026-11-07: a minimal strip, no fold; when it's narrow the
     label shortens first. Saved sentences follows Word links (polyglotic-hq
     1010), is never folded, and Open Polyglotic is gone; close stays last."""
+    font = window.font()
+    font.setPointSizeF(font.pointSizeF() * text_scale)
+    window.setFont(font)
+    window.controls["saved_sentences"].setText("12 saved sentences")
     assert list(window.buttons) == ["links", *DESTINATIONS, *STRIP[1:]]
     assert DESTINATIONS == ("saved_sentences",)
     assert "main_window" not in window.buttons
@@ -1652,6 +2099,135 @@ def test_notices_paused_first_then_brief_ones(window: CaptionWindow) -> None:
     assert window.notice.text() == "Paused"
     window.show_notice("Polyglotic's server is restarting")
     assert window.notice.text() == "Polyglotic's server is restarting"
+
+
+@pytest.mark.parametrize("answer", ["ok", "change"])
+@pytest.mark.parametrize(
+    "band_was_shown", [False, True], ids=["bar-hidden", "bar-shown"]
+)
+def test_kept_session_notice_answers_once_without_focus_or_caption_motion(
+    window: CaptionWindow, answer: str, band_was_shown: bool
+) -> None:
+    window._show_band(band_was_shown)
+    before = tuple(item[2] for item in window.canvas.placed)
+    focus = QApplication.focusWidget()
+    all_settings_requested: list[bool] = []
+    window.all_settings_wanted.connect(lambda: all_settings_requested.append(True))
+    window.show_kept_notice()
+
+    assert window.kept_notice.isVisible()
+    kept_text = window.kept_notice.findChild(QLabel)
+    assert kept_text is not None and kept_text.text() == (
+        "Sessions are kept on this PC until you delete them."
+    )
+    assert window.kept_change.text() == "Change"
+    assert window.kept_ok.text() == "OK"
+    assert not window.band.isVisible()
+    assert all(
+        not control.isVisibleTo(window)
+        or not control.geometry().intersects(window.kept_notice.geometry())
+        for control in window.band.findChildren(QWidget)
+    )
+    assert tuple(item[2] for item in window.canvas.placed) == before
+    assert QApplication.focusWidget() is focus
+    button = window.kept_ok if answer == "ok" else window.kept_change
+    button.click()
+    assert not window.kept_notice.isVisible()
+    assert window.band.isVisible() is band_was_shown
+    assert tuple(item[2] for item in window.canvas.placed) == before
+    assert all_settings_requested == ([True] if answer == "change" else [])
+
+
+def test_project_1190_surfaces_pass_the_lab_contrast_check_in_all_six_themes(
+    qapp: QApplication, window: CaptionWindow
+) -> None:
+    from dataclasses import asdict
+
+    from tools.ui_lab import checks
+
+    from polyglotic_desktop.ui import theme as window_themes
+    from polyglotic_desktop.ui_next import style
+    from polyglotic_desktop.ui_next.end_session import EndSessionCard
+    from polyglotic_desktop.ui_next.panel import (
+        SavedPanelLine,
+        SidePanel,
+        TranscriptPanelLine,
+    )
+
+    def contrast_findings(name: str, shown: QWidget) -> list[str]:
+        qapp.processEvents()
+        inspected = checks.inspect(
+            name, shown, lambda widget: widget.grab().toImage(), windows=[shown]
+        )
+        return [
+            f"{finding.where}: {finding.detail}"
+            for finding in inspected.findings
+            if finding.check == "contrast" and not finding.waived
+        ]
+
+    previous = style.current()
+    counts: dict[str, int] = {}
+    try:
+        for family_name, family in sorted(window_themes.THEMES.items()):
+            for mode in ("light", "dark"):
+                palette = getattr(family, mode)
+                chosen = style.Theme(
+                    asdict(palette), family.heading_family, dark=mode == "dark"
+                )
+                style.use(chosen)
+                key = f"{family_name}-{mode}"
+                failures: list[str] = []
+
+                panel_host = QWidget()
+                panel_host.resize(380, 420)
+                panel = SidePanel(panel_host)
+                panel.resize(panel_host.size())
+                panel.set_sources((("Browser", "#4dd0e1"), ("You", "#7c9cff")))
+                panel.set_saved([SavedPanelLine(1, "A saved sentence", "Browser")])
+                panel.set_transcript(
+                    [TranscriptPanelLine(1, "A transcript sentence", "You")]
+                )
+                panel.find_field.setPlaceholderText("Find in transcript")
+                panel_host.show()
+                for tab_name, tab in (("saved", 0), ("transcript", 1)):
+                    panel.tabs.setCurrentIndex(tab)
+                    failures += contrast_findings(f"{key}.panel.{tab_name}", panel)
+                panel_host.close()
+                panel_host.deleteLater()
+
+                for kept in (True, False):
+                    card_host = QWidget()
+                    card_host.resize(520, 240)
+                    card_host.setStyleSheet(style.stylesheet(chosen))
+                    card = EndSessionCard(card_host, 12, kept=True, delete=lambda: None)
+                    if not kept:
+                        card.dont_keep()
+                    card_host.show()
+                    card.show()
+                    failures += contrast_findings(
+                        f"{key}.end.{'kept' if kept else 'not-kept'}", card
+                    )
+                    card._timer.stop()
+                    card_host.close()
+                    card_host.deleteLater()
+
+                window.show_kept_notice()
+                failures += contrast_findings(f"{key}.notice", window.kept_notice)
+                window.kept_ok.click()
+                counts[key] = len(failures)
+                assert failures == [], (key, failures)
+                qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    finally:
+        style.use(previous)
+
+    assert counts == {
+        "glaze-dark": 0,
+        "glaze-light": 0,
+        "margin-dark": 0,
+        "margin-light": 0,
+        "signal-dark": 0,
+        "signal-light": 0,
+    }
 
 
 class Clock:

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
 )
+from tests.budget_judge import sampled, within
 
 from polyglotic_desktop.core.shared.papers import (
     PRIVACY_NOTICE,
@@ -30,6 +31,7 @@ from polyglotic_desktop.main import (
     usage_statistics_country,
     window_theme,
 )
+from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ports.consent import Agreement, ConsentChoice
 from polyglotic_desktop.ui.consent import (
     ConsentDialog,
@@ -296,6 +298,66 @@ def test_on_a_tall_screen_nothing_scrolls(
     assert dialog.scroll_area.height() >= dialog.body.heightForWidth(
         dialog.body.width()
     )
+    dialog.close()
+
+
+def test_first_run_data_has_three_blocks_while_history_is_off(
+    qapp: QApplication,
+) -> None:
+    dialog = ConsentDialog(country="US")
+    assert dialog.step.text() == "Step 2 of 3"
+    headings = [
+        label.text()
+        for label in dialog.findChildren(QLabel)
+        if label.objectName() == "BlockTitle"
+    ]
+    assert headings == [
+        "Sent to caption",
+        "Kept by Polyglotic",
+        "You choose what to share",
+    ]
+    assert not any(
+        label.accessibleName() == "kept_here"
+        for label in dialog.body.findChildren(QLabel)
+    )
+    assert dialog.usage.isChecked()  # RULES #29's existing regional default
+    dialog.close()
+
+
+def test_first_run_data_has_the_kept_block_while_history_is_on(
+    qapp: QApplication,
+) -> None:
+    dialog = ConsentDialog(country="US", history_enabled=True)
+    headings = [
+        label.text()
+        for label in dialog.findChildren(QLabel)
+        if label.objectName() == "BlockTitle"
+    ]
+    assert headings == [
+        "Sent to caption",
+        "Kept by Polyglotic",
+        "Kept on this PC",
+        "You choose what to share",
+    ]
+    kept = next(
+        label
+        for label in dialog.body.findChildren(QLabel)
+        if label.accessibleName() == "kept_here"
+    )
+    assert kept.text() == (
+        "Your sessions' captions and translations, until you delete them. "
+        "Audio only from clips you record. You can change this in Settings."
+    )
+    dialog.close()
+
+
+def test_first_run_data_next_answers_within_one_interface_slot(
+    qapp: QApplication,
+) -> None:
+    dialog = ConsentDialog(country="US")
+    assert dialog.agree is not None
+    dialog.agree.setChecked(True)
+    within(budgets.SLOT, lambda: sampled(qapp, [dialog.ok.click] * 3))
     dialog.close()
 
 

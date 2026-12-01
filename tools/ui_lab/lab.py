@@ -51,7 +51,7 @@ from PySide6.QtGui import (
     QRegion,
     QTextLayout,
 )
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QWidget
 
 from polyglotic_desktop.core.listening.spoken import SteadyLanguage
 from polyglotic_desktop.perf import budgets, spans
@@ -96,6 +96,39 @@ SCENE = QColor("#4a5a6a")
 FRESH_TIMES = 5
 """The fresh widgets `Lab.time_fresh` times an action on: as many as the
 start's gate takes starts (decision 0046)."""
+
+LAYOUT_SETTLE_LIMIT_MS = 1_000
+"""Maximum layout settling wait: long enough for deferred Words cards, bounded
+so a broken layout cannot hang the lab."""
+
+LAYOUT_STABLE_PUMPS = 3
+"""Unchanged event-loop pumps required: three distinguishes a settled layout
+from one quiet turn between queued layout passes."""
+
+
+def layout_settled(
+    lab: "Lab", window: QWidget, limit_ms: int = LAYOUT_SETTLE_LIMIT_MS
+) -> None:
+    """Pump until visible scroll ranges and the window size hint are stable."""
+    deadline = time.monotonic() + limit_ms / 1_000
+    previous: tuple[object, ...] | None = None
+    stable_pumps = 0
+    while time.monotonic() < deadline and stable_pumps < LAYOUT_STABLE_PUMPS:
+        lab.pump()
+        areas = window.findChildren(QAbstractScrollArea)
+        state: tuple[object, ...] = (
+            window.sizeHint(),
+            *(
+                (
+                    area.verticalScrollBar().maximum(),
+                    area.horizontalScrollBar().maximum(),
+                )
+                for area in areas
+                if area.isVisible()
+            ),
+        )
+        stable_pumps = stable_pumps + 1 if state == previous else 1
+        previous = state
 
 
 @dataclass
@@ -522,16 +555,24 @@ def _run_states(
         photo.save(str(out / f"{state.name}.png"))
         lab.result.photo = photo
         before = diff = None
+        if state.visual_checks and golden_store is not None and state.gated:
+            lab.result.golden, before, diff = goldens.compare(
+                state.name, photo, golden_store
+            )
+        as_seen = partial(_as_seen, widget if state.scene else None)
+        inspected = checks.inspect(state.name, widget, as_seen)
+        lab.result.findings = (
+            inspected.findings
+            if state.visual_checks
+            else [
+                finding
+                for finding in inspected.findings
+                if finding.check == "empty_content"
+            ]
+        )
+        lab.result.notes = inspected.notes
+        lab.result.words = inspected.words
         if state.visual_checks:
-            if golden_store is not None and state.gated:
-                lab.result.golden, before, diff = goldens.compare(
-                    state.name, photo, golden_store
-                )
-            as_seen = partial(_as_seen, widget if state.scene else None)
-            inspected = checks.inspect(state.name, widget, as_seen)
-            lab.result.findings = inspected.findings
-            lab.result.notes = inspected.notes
-            lab.result.words = inspected.words
             lab.result.design = design.inspect(widget, as_seen)
         if shown is not None:
             shown(state.name, widget)

@@ -107,9 +107,9 @@ def test_hover_tints_only_that_caption_and_shows_save_and_copy_without_layout_sh
     assert shown.line_save_button.isVisible()
     assert shown.line_copy_button.isVisible()
     assert shown.line_save_button.toolTip() == "Save caption"
-    assert shown.line_copy_button.toolTip() == "Copy caption"
+    assert shown.line_copy_button.toolTip() == "Copy"
     assert shown.line_save_button.accessibleName() == "Save caption"
-    assert shown.line_copy_button.accessibleName() == "Copy caption"
+    assert shown.line_copy_button.accessibleName() == "Copy"
     # Zero layout shift: canvas width and placed caption geometry stay identical.
     assert shown.canvas._width() == before_width
     assert [(ln.key, rect) for ln, _, rect in shown.canvas.placed] == before_placed
@@ -434,7 +434,7 @@ def test_the_same_words_twice_in_a_transcript_are_two_bookmarks(
     hide_toast()
 
 
-def test_bar_has_the_saved_sentences_destination(
+def test_saved_bar_button_requests_saved_sentences_on_the_words_page(
     windows: CaptionWindows,
 ) -> None:
     shown = window(windows)
@@ -444,7 +444,7 @@ def test_bar_has_the_saved_sentences_destination(
     shown.buttons["saved_sentences"].click()
 
     assert saved == [True]
-    assert shown.minimumWidth() <= shown.width()
+    assert shown.side_panel is None
 
 
 # -- Ctrl+C (selection and hovered caption, including over another app) ---------------

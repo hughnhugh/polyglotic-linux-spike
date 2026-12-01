@@ -3,13 +3,27 @@
 import json
 import subprocess
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tools.proof.model import Difference, Evidence
 from tools.proof.plugins import PLUGINS, Plugin
+
+
+def compare_generated(
+    cases: Sequence[tuple[str, int, dict[str, object]]],
+    left: Callable[[str, dict[str, object]], bytes],
+    right: Callable[[str, dict[str, object]], bytes],
+) -> None:
+    """Send each generated input independently through the judge's two sides."""
+    for kind, seed, value in cases:
+        before = left(kind, value)
+        after = right(kind, value)
+        if before != after:
+            raise AssertionError(f"generated sides differ: {kind} seed {seed}")
+
 
 # One deterministic fixture catches ambient renderer/replay noise without making
 # the control repeat all 1,400+ fixtures. Range: exactly one fixture per proof

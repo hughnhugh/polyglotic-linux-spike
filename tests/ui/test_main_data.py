@@ -122,13 +122,17 @@ def test_deleting_here_only_when_asked(qapp: QApplication) -> None:
     computer = zh.lookup("电脑")[0].entry_id
     tools.vocabulary.set_status(computer, WordStatus.KNOWN)
     exchanged = QtExchange(tools)
+    removed: list[bool] = []
+    exchanged.delete_local_clips = lambda: removed.append(True)
     exchanged.learning_deleted()
     qapp.processEvents()
     assert tools.vocabulary.vocabulary_list() != []  # the server's copy only
+    assert not removed
     exchanged.delete_here = True
     exchanged.learning_deleted()
     process_until(qapp, lambda: tools.vocabulary.vocabulary_list() == [])
     assert tools.vocabulary.vocabulary_list() == [] and not exchanged.delete_here
+    assert removed == [True]
 
 
 class Heard:

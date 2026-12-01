@@ -126,6 +126,11 @@ def audit_ui(qapp: QApplication, tmp_path: Path) -> Iterator[dict[str, QWidget]]
         for section in SECTIONS:
             built.settings.show_section(section)
             lab.pump()
+        # Audit the live Hotkeys section as a learner sees it.  Its scope
+        # controls are deliberately absent until this first visible show.
+        built.settings.show_section("hotkeys")
+        built.settings.show()
+        lab.pump()
         sound = built.home.sound
         assert sound is not None
         yield {

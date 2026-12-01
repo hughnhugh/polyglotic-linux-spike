@@ -85,6 +85,51 @@ DEBTS: tuple[Debt, ...] = (
             " 933 ADR-015 (the display's debts: the hot paint path, display-4)"
         ),
     ),
+    Debt(
+        test=(
+            "tests/ui_next/test_reading_lines_shown.py::"
+            "test_a_live_update_with_pinyin_is_within_a_new_captions_budget[run-on-pinyin]"
+        ),
+        budget=budgets.NEW_CAPTION,
+        # 4.9 ms: 20 % over gpubox's worst median (4.1), so a regression of
+        # a fifth or more fails; within the ledger's 1.8x (RULES #4)
+        ceiling_ms=4.9,
+        measured=(
+            "median 4.1 and 4.0 ms (longest 5.1 and 5.3) on gpubox's Windows"
+            " runner on main's 0.1.14 release commit 2026-11-30 (run"
+            " 46306164064, attempt 2, the PC 0% busy); over in both tries of"
+            " that attempt, so not noise"
+        ),
+        milestone="M1",
+        source=(
+            "polyglotic-hq DECISIONS #280 (0.1.14's release, Claude"
+            " 2026-11-30); 933 ADR-015 (the display's debts: the hot paint"
+            " path, display-4, which 0.1.15 carries)"
+        ),
+    ),
+    Debt(
+        test=(
+            "tests/ui_next/test_reading_lines_shown.py::"
+            "test_a_live_update_with_pinyin_is_within_a_new_captions_budget[lined-up-pinyin]"
+        ),
+        budget=budgets.NEW_CAPTION,
+        # 6.4 ms: 20 % over gpubox's worst median (5.3, 1.33x the budget), so
+        # a regression of a fifth or more fails; within the ledger's 1.8x
+        ceiling_ms=6.4,
+        measured=(
+            "median 4.8 and 4.9 ms (attempt 1), 5.3 and 5.1 ms (attempt 2;"
+            " longest 6.7-7.7) on gpubox's Windows runner on main's 0.1.14"
+            " release commit 2026-11-30 (run 46306164064, the PC 0% busy);"
+            " over in all four tries, so not noise. Display-4 (polyglotic-hq"
+            " 1159) measured 4.43-4.53 on its branch"
+        ),
+        milestone="M1",
+        source=(
+            "polyglotic-hq RULES #4 (speed debts are Claude's, the user"
+            " 2026-11-30) and DECISIONS #280 (0.1.14's release); 933 ADR-015"
+            " (the display's debts: the hot paint path, display-4)"
+        ),
+    ),
 )
 """Every debt. Adding one is a reviewed change; each names its source."""
 

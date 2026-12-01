@@ -35,6 +35,7 @@ POINT_REST	polyglotic_desktop.ui_next.caption_window	POINT_REST
 QUIET_HOVERED	polyglotic_desktop.ui_next.caption_window	QUIET_HOVERED
 READING_HINT_SEC	polyglotic_desktop.ui_next.caption_window	READING_HINT_SEC
 RUN_ON_MOST	polyglotic_desktop.ui_next.caption_window	RUN_ON_MOST
+SIDE_PANEL_OFFERED	polyglotic_desktop.ui_next.caption_window	SIDE_PANEL_OFFERED
 STILL_OVER_MS	polyglotic_desktop.ui_next.caption_window	STILL_OVER_MS
 STRIP	polyglotic_desktop.ui_next.caption_window	STRIP
 StripLabels	polyglotic_desktop.ui_next.caption_window	StripLabels

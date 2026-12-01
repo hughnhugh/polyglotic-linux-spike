@@ -13,7 +13,9 @@ from dataclasses import replace
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPaintEvent
 from PySide6.QtWidgets import QWidget
+from tests.learning.fakes import Clock, MemoryLearningStore
 
+from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.listening.display import WordLinks
 from polyglotic_desktop.core.listening.timing import CaptionMode
 from polyglotic_desktop.perf import budgets
@@ -34,7 +36,15 @@ from polyglotic_desktop.ui_next.views.preset_menu import (
     Undo,
 )
 from tools.ui_lab import pages
-from tools.ui_lab.caption_window import AREA, LABELS, _areas, _Together, hovered, window
+from tools.ui_lab.caption_window import (
+    AREA,
+    LABELS,
+    _areas,
+    _Together,
+    hovered,
+    side_panel_offered,
+    window,
+)
 from tools.ui_lab.lab import Lab, State
 from tools.ui_lab.new_parts import finished
 
@@ -177,7 +187,9 @@ def subtitles(
     return run
 
 
-def _subtitles(lab: Lab, area: Rect, mode: CaptionMode) -> QWidget:
+def _subtitles(
+    lab: Lab, area: Rect, mode: CaptionMode, state: str | None = None
+) -> QWidget:
     value = on(use_presets.VIDEO)
     windows = CaptionWindows(None, MIC, lambda: [area])
     windows.set_labels(LABELS, "You")
@@ -214,8 +226,32 @@ def _subtitles(lab: Lab, area: Rect, mode: CaptionMode) -> QWidget:
             shown.canvas.grab()
     lab.pump()
     shown.canvas.repaint()
+    if state is not None:
+        line = shown.view.lines[-1]
+        if state == "saved":
+            vocabulary = Vocabulary(
+                MemoryLearningStore(), lambda _entry, _scheme: None, "hsk-2025", Clock()
+            )
+            shown._saved_occurrences[line.key] = (vocabulary, "made-up-id")
+        shown._set_hovered_line(line.key)
+        if state == "drawer":
+            with side_panel_offered():
+                shown.toggle_side_panel()
+        lab.pump()
     lab.closing.append(windows.close)
     return _Screen([shown], area)
+
+
+def subtitles_hover(lab: Lab) -> QWidget:
+    return _subtitles(lab, AREA, CaptionMode.INSTANT, "hover")
+
+
+def subtitles_saved(lab: Lab) -> QWidget:
+    return _subtitles(lab, AREA, CaptionMode.INSTANT, "saved")
+
+
+def subtitles_drawer(lab: Lab) -> QWidget:
+    return _subtitles(lab, AREA, CaptionMode.INSTANT, "drawer")
 
 
 def subtitles_back(lab: Lab) -> QWidget:
@@ -298,6 +334,9 @@ STATES = [
         ("w1_subtitles", subtitles(), False),
         ("w1_subtitles_1440p", subtitles(QHD, CaptionMode.SCROLLING), False),
         ("w1_subtitles_back", subtitles_back, False),
+        ("w1_subtitles_hover", subtitles_hover, False),
+        ("w1_subtitles_saved", subtitles_saved, False),
+        ("w1_subtitles_drawer", subtitles_drawer, False),
         ("w4_settings_presets", settings_presets, False),
         ("w4_settings_timing_video", settings_timing_video, False),
         ("w1_presets_edited", dropdown(use_presets.LEARNING, changed=True), True),

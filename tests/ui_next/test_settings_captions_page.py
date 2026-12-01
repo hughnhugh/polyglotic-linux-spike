@@ -7,6 +7,7 @@ caption window's "All caption settings..." opens Settings > Look
 (polyglotic-hq 248's sections 2.1-2.4, the user's F11 and F18; 261)."""
 
 from collections.abc import Iterator
+from unittest.mock import Mock
 
 import pytest
 import shiboken6
@@ -18,7 +19,7 @@ from tools.ui_lab import checks, lab
 
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.listening.timing import CaptionMode
-from polyglotic_desktop.ui_next import panels, settings_page, style
+from polyglotic_desktop.ui_next import glyphs, panels, settings_page, style
 from polyglotic_desktop.ui_next.controls import Card
 from polyglotic_desktop.ui_next.face_rows import FacesPanel
 from polyglotic_desktop.ui_next.lab_panel import LabPanel
@@ -155,6 +156,80 @@ def test_a_caption_section_is_made_when_its_first_shown(qapp: QApplication) -> N
     assert isinstance(page.lab, LabPanel)  # asked for: made, though not shown
     assert not page.lab.isVisible()
     page.close()
+
+
+def test_first_sheet_reuses_the_section_icons(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first show must not repaint the icons made with the same ink."""
+    page = page_with()
+    painted = Mock(wraps=glyphs.icon)
+    monkeypatch.setattr(glyphs, "icon", painted)
+    page.use_sheet("QWidget { color: black; }")
+
+    painted.assert_not_called()
+
+
+def test_first_section_build_suppresses_intermediate_updates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cold section is revealed only after its complete layout exists."""
+    page = page_with()
+    look_box = page.section["look"]
+    original = QWidget.setUpdatesEnabled
+    changes: list[bool] = []
+
+    def record(widget: QWidget, enabled: bool) -> None:
+        if widget is look_box:
+            changes.append(enabled)
+        original(widget, enabled)
+
+    monkeypatch.setattr(QWidget, "setUpdatesEnabled", record)
+    page.show_section("look")
+
+    assert changes == [False, True]
+
+
+def test_opening_section_can_be_prepared_hidden_and_first_show_builds_nothing(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = page_with()
+    calls: list[str] = []
+    original = page._make
+
+    def counted(key: str) -> None:
+        calls.append(key)
+        original(key)
+
+    monkeypatch.setattr(page, "_make", counted)
+    page.use_sheet("QWidget { color: rgb(12, 34, 56); }")
+
+    page.prepare_ahead()
+
+    assert calls == ["look"]
+    assert made(page) == {"LookPanel", "FacesPanel", "ResetCard"}
+    assert page.isHidden() and page.section["look"].isHidden()
+    assert page.section["look"].styleSheet() == page._sheet
+    page.show()
+    qapp.processEvents()
+    assert calls == ["look"]
+    # shown on the page's first show, not left hidden by its preparation (the
+    # train's Linux checks, run 46430990441: Settings opened on a blank section)
+    assert page.section["look"].isVisible()
+    assert all(card.isVisible() for card in page.cards("look"))
+
+
+def test_prepared_section_takes_a_new_theme_before_its_first_show(
+    qapp: QApplication,
+) -> None:
+    page = page_with()
+    page.use_sheet("QWidget { color: black; }")
+    page.prepare_ahead()
+
+    changed = "QWidget { color: white; background: rgb(20, 30, 40); }"
+    page.use_sheet(changed)
+    page.show()
+    qapp.processEvents()
+
+    assert page.section["look"].styleSheet() == changed
 
 
 def test_lab_changes_word_introductions(qapp: QApplication) -> None:

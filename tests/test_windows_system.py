@@ -15,6 +15,7 @@ from polyglotic_desktop.adapters.windows_credentials import (
     TARGET,
     WindowsCredentialStore,
 )
+from polyglotic_desktop.core.releases.identity import FLAVOURS, BuildFlavour
 from polyglotic_desktop.main import os_adapters
 from polyglotic_desktop.platform.windows import (
     apps,
@@ -41,23 +42,47 @@ def test_windows_names() -> None:
 def test_the_users_data_is_outside_the_install_folder(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    r"""The installer replaces or removes all of `%LOCALAPPDATA%\Polyglotic`
-    (its app ID's folder) on install and uninstall, so the learner's data
-    lives in roaming app data (decision 0014)."""
+    r"""Velopack owns `%LOCALAPPDATA%\Polyglotic`; content stays outside it."""
     local, roaming = tmp_path / "Local", tmp_path / "Roaming"
     monkeypatch.setenv("LOCALAPPDATA", str(local))
     monkeypatch.setenv("APPDATA", str(roaming))
     install_folder = local / "Polyglotic"
-
     folder = system.data_folder()
 
-    assert folder == roaming / "Polyglotic"
+    assert folder == local / "Polyglotic Data"
+    assert folder != install_folder
     assert not folder.is_relative_to(install_folder)
+    assert not install_folder.is_relative_to(folder)
+    assert system.settings_folder() == roaming / "Polyglotic"
+
+
+@pytest.mark.parametrize("identity", FLAVOURS.values(), ids=FLAVOURS)
+def test_every_identity_keeps_content_apart_from_velopacks_tree(
+    identity: BuildFlavour,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A future identity-name change cannot put content in an install tree."""
+    local = tmp_path / "Local"
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.setattr(system, "current", lambda: identity)
+
+    content = system.data_folder()
+    install = local / identity.pack_id
+
+    assert content == local / f"{identity.data_folder} Data"
+    assert content != install
+    assert not content.is_relative_to(install)
+    assert not install.is_relative_to(content)
 
 
 def test_the_data_folder_without_appdata(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("APPDATA", raising=False)
-    assert system.data_folder() == Path.home() / "AppData" / "Roaming" / "Polyglotic"
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    assert system.data_folder() == Path.home() / "AppData" / "Local" / "Polyglotic Data"
+    assert (
+        system.settings_folder() == Path.home() / "AppData" / "Roaming" / "Polyglotic"
+    )
 
 
 def test_on_windows_main_gets_the_windows_adapters() -> None:
@@ -81,6 +106,7 @@ def test_on_windows_main_gets_the_windows_adapters() -> None:
     assert found.os_name is system.os_name
     assert found.os_version is system.os_version
     assert found.data_folder is system.data_folder
+    assert found.settings_folder is system.settings_folder
     assert found.show_error is error_box.show_error
     assert found.seconds_since_launch is process.seconds_since_launch
 

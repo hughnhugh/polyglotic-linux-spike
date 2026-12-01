@@ -4,7 +4,7 @@ one shows in every other within the click budget, and reaches the
 caption windows."""
 
 from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtWidgets import QAbstractButton, QApplication, QLabel, QWidget
 from tests.budget_judge import sampled, within
 from tests.ui_next.made_up import finished_updates
 
@@ -502,3 +502,14 @@ def test_how_long_text_may_still_change_is_chosen_beside_the_timing(
     assert panel.settle.currentData() == 0.5 and len(handed) == 1
     panel.close()
     _gone(panel)
+
+
+def test_settings_look_has_no_frosted_row(qapp: QApplication) -> None:
+    panel = LookPanel(LookView(CaptionLook()), notes=True)
+    try:
+        words = [button.text() for button in panel.findChildren(QAbstractButton)]
+        words += [label.text() for label in panel.findChildren(QLabel)]
+        assert not any("frosted" in word.casefold() for word in words)
+        assert not hasattr(panel, "frosted")
+    finally:
+        panel.deleteLater()

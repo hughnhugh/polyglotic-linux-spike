@@ -270,3 +270,11 @@ def test_a_long_answer_is_shown_whole(qapp: QApplication) -> None:
     assert dialog.height() > before  # grown for it
     dialog.close()
     dialog.deleteLater()
+
+
+def test_code_sign_in_step_is_only_part_of_first_run(qapp) -> None:
+    standalone = SignInDialog(lambda _: None)
+    first_run = SignInDialog(lambda _: None, first_run=True)
+
+    assert standalone.step.isHidden()
+    assert not first_run.step.isHidden()

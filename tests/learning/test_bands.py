@@ -4,10 +4,18 @@ the dictionary's size; the rarer words apart; and the words met - heard in
 a finished caption from what the PC played, names never (polyglotic-hq
 project 163, 155's L1)."""
 
+import random
+
 from tests.learning.fakes import facts, words_of
 from tests.learning.test_vocabulary import ENTRIES, Setup, eid
 
-from polyglotic_desktop.core.learning.bands import Band, by_frequency, by_level
+from polyglotic_desktop.core.learning.bands import (
+    FREQUENCY_BANDS,
+    Band,
+    Tally,
+    by_frequency,
+    by_level,
+)
 from polyglotic_desktop.core.shared import EntryFacts, EntryId, Level, WordStatus
 
 K, D, N, I = WordStatus.KNOWN, WordStatus.LEARNING, WordStatus.NEW, WordStatus.IGNORED
@@ -89,3 +97,94 @@ def test_a_words_facts_are_read_from_the_dictionary_once() -> None:
         s.vocab.met_words()
         s.vocab.vocabulary_list()
     assert read == []  # the counting looked it up already: kept since
+
+
+def pass_per_band(
+    met: list[tuple[EntryFacts, WordStatus]], sizes: list[int]
+) -> tuple[list[Band], Band]:
+    """`by_frequency` as it was before polyglotic-hq 1044 (main, 1c868cf54):
+    the best status per rank, then a pass over every rank for each band."""
+    best_of = {K: 3, I: 3, D: 2, N: 1}
+    best: dict[int, WordStatus] = {}
+    rarer: list[WordStatus] = []
+    last = FREQUENCY_BANDS[-1][1]
+    for found, status in met:
+        rank = found.frequency_rank
+        if rank is None or rank > last:
+            rarer.append(status)
+        elif rank not in best or best_of[status] > best_of[best[rank]]:
+            best[rank] = status
+
+    def band(statuses: list[WordStatus], size: int | None) -> Band:
+        return Band(
+            sum(s in (K, I) for s in statuses),
+            statuses.count(D),
+            statuses.count(N),
+            size,
+        )
+
+    bands = [
+        band([s for r, s in best.items() if first <= r <= end], size)
+        for (first, end), size in zip(FREQUENCY_BANDS, sizes, strict=True)
+    ]
+    return bands, band(rarer, None)
+
+
+def test_frequency_bands_counted_in_one_pass_equal_a_pass_per_band() -> None:
+    """300 seeded sets of words met - ranks in each band, at its edges,
+    past the last, none, below the first; written forms shared by several
+    entries with different statuses - give the bands they gave before."""
+    rng = random.Random(1044)
+    edges = [r for first, end in FREQUENCY_BANDS for r in (first, end)]
+    for _ in range(300):
+        met: list[tuple[EntryFacts, WordStatus]] = []
+        for n in range(rng.randrange(60)):
+            pick = rng.random()
+            if pick < 0.1:
+                rank: int | None = None
+            elif pick < 0.3:
+                rank = rng.choice(edges) + rng.choice((-1, 0, 1))
+            elif pick < 0.35:
+                rank = rng.choice((0, -3))
+            else:
+                rank = rng.randrange(1, 12_000)
+            if met and rng.random() < 0.2:  # a written form another shares
+                rank = met[-1][0].frequency_rank
+            met.append((word(rank, name=f"w{n}"), rng.choice((K, D, N, I))))
+        sizes = [rng.randrange(1, 5000) for _ in FREQUENCY_BANDS]
+        assert by_frequency(met, sizes) == pass_per_band(met, sizes)
+
+
+def test_band_counts_kept_as_words_come_and_go_equal_counting_at_once() -> None:
+    """200 seeded runs of words met added and removed - shared ranks with
+    different statuses, ranks at the bands' edges, past the last, none,
+    below the first; levels in the sizes and not - kept in a `Tally` give
+    what counting the words met at once gives, after each change."""
+    rng = random.Random(1044)
+    edges = [r for first, end in FREQUENCY_BANDS for r in (first, end)]
+    levels = {1: 5, 2: 6, 3: 0, 4: 1}
+    for _ in range(200):
+        tally, met = Tally(), list[tuple[EntryFacts, WordStatus]]()
+        for step in range(40):
+            if met and rng.random() < 0.35:
+                tally.remove(met.pop(rng.randrange(len(met))))
+            else:
+                pick = rng.random()
+                rank: int | None = (
+                    None
+                    if pick < 0.1
+                    else rng.choice(edges) + rng.choice((-1, 0, 1))
+                    if pick < 0.4
+                    else 0
+                    if pick < 0.45
+                    else rng.randrange(1, 12_000)
+                )
+                if met and rng.random() < 0.3:  # a written form another shares
+                    rank = met[-1][0].frequency_rank
+                level = rng.choice((None, 1, 2, 3, 9))
+                status = rng.choice((K, D, N, I))
+                met.append((word(rank, level=level, name=f"w{step}"), status))
+                tally.add(met[-1])
+            sizes = [rng.randrange(1, 5000) for _ in FREQUENCY_BANDS]
+            assert tally.by_frequency(sizes) == by_frequency(met, sizes)
+            assert tally.by_level(levels) == by_level(met, levels)

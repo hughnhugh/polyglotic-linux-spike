@@ -5,9 +5,42 @@ tests/tools`), and the lab sets them up first, as it starts.
 
 Main's timing records are each test's own (polyglotic-hq 367)."""
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+_WINDOW_MAKING_UI_LAB_FILES = {
+    "test_ui_lab_open_beta.py",
+    "test_ui_lab_sidebar.py",
+}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def close_the_files_windows(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Make each window-making UI-lab file clean up the windows it adds."""
+    if request.path.name not in _WINDOW_MAKING_UI_LAB_FILES:
+        yield
+        return
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    before = (
+        {id(widget) for widget in app.topLevelWidgets()}
+        if isinstance(app, QApplication)
+        else set()
+    )
+    yield
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        return
+    for widget in app.topLevelWidgets():
+        if id(widget) not in before:
+            widget.close()
+            widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 @pytest.fixture(autouse=True)

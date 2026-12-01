@@ -273,6 +273,31 @@ def test_the_store_package_is_the_same_build_recorded_beside_the_installer() -> 
     assert 'files+=("$store")' in release
 
 
+HOUR_MEMORY = (
+    "tests/ui/test_memory_over_an_evening.py"
+    "::test_an_hour_of_captions_once_full_keeps_little"
+)
+"""The evening's memory budget, measured in a process of its own."""
+
+
+def test_an_evenings_memory_is_measured_in_a_process_of_its_own() -> None:
+    """2026-12-01: inside the whole Windows suite, what earlier tests left
+    behind grew the hour's memory 3.15 and 3.33 MB (budget 3.0); alone on
+    the same PC it grew 2.31-2.65 MB. The suite's step leaves it out, and a
+    step of its own after it measures it, so it judges the app."""
+    runs = [
+        str(step.get("run", ""))
+        for step in workflow("windows.yml")["jobs"]["checks"]["steps"]
+    ]
+    suite = [r for r in runs if r.endswith(f" pytest --deselect {HOUR_MEMORY}")]
+    alone = [
+        r for r in runs if r.endswith(f" pytest {HOUR_MEMORY} -p no:cacheprovider")
+    ]
+    assert len(suite) == 1 and len(alone) == 1
+    assert runs.index(alone[0]) > runs.index(suite[0])
+    assert not [r for r in runs if r.endswith(" pytest")]
+
+
 def test_the_start_is_timed_alone_and_the_heavy_steps_share_the_pc() -> None:
     """polyglotic-hq 312: the two Windows runners share one PC, and the
     start went over its budget while the other ran its tests or the UI
@@ -290,7 +315,10 @@ def test_the_start_is_timed_alone_and_the_heavy_steps_share_the_pc() -> None:
         for r in start
     )
     shared = [
-        run for run in every if "ui_lab languages " in run or run.endswith(" pytest")
+        run
+        for run in every
+        if "ui_lab languages " in run
+        or run.endswith((" pytest", f" pytest --deselect {HOUR_MEMORY}"))
     ]
     assert len(shared) == 2
     assert all(

@@ -36,7 +36,7 @@ def test_a_sheet_goes_out_and_its_corrections_come_back(tmp_path: Path) -> None:
     )  # no formula
 
     row["CaptionWindow", "Original only"]["correction"] = "只看原文"
-    row["TranscriptWindow", "Copy"]["ok"] = "x"
+    row["LineActions", "Copy"]["ok"] = "x"
     row["CaptionWindow", "{app}'s captions appear here"]["correction"] = (
         "字幕会显示在这里"  # lost {app}
     )
@@ -47,7 +47,7 @@ def test_a_sheet_goes_out_and_its_corrections_come_back(tmp_path: Path) -> None:
     reviewed, refused = review.read_sheet(sheet, file)
     original_only = ("CaptionWindow", "Original only", "")
     assert reviewed[original_only] == ts.Translation(("只看原文",), done=True)
-    assert reviewed[("TranscriptWindow", "Copy", "")].done
+    assert reviewed[("LineActions", "Copy", "")].done
     assert reviewed[("LookupCard", "+%Ln more reading(s)", "")].forms == (
         "+%Ln 个读音",
     )

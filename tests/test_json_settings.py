@@ -13,6 +13,7 @@ from tests.stopped_clock import AFTER_MIDNIGHT_IN_MELBOURNE, stopped_at
 
 from polyglotic_desktop.adapters import json_settings
 from polyglotic_desktop.adapters.json_settings import JsonSettingsStore
+from polyglotic_desktop.ui.settings import AppSettings, Settings
 
 
 def test_settings_are_kept_and_read_back(tmp_path: Path) -> None:
@@ -192,3 +193,33 @@ def test_load_reads_the_file_only_when_another_program_changed_it(
     assert store.load() == {"theme": "glaze", "n": 1} and reads == ["read"]
     assert store.load() == {"theme": "glaze", "n": 1} and reads == ["read"]
     store.close()
+
+
+def test_a_preview_settings_file_with_caption_frosted_loads_and_keeps_the_rest(
+    tmp_path: Path,
+) -> None:
+    """Retiring the preview switch must not rewrite any neighbouring choice."""
+    path = tmp_path / "settings.json"
+    original = {
+        "caption_frosted": True,
+        "targets": ["en", "zh"],
+        "opacity": 0.73,
+        "theme": "glaze",
+        "future_experiment": {"revision": 3},
+    }
+    store = JsonSettingsStore(path)
+    store.save(original)
+    store.flush()
+
+    settings = Settings(store)
+    assert not hasattr(settings.value, "caption_frosted")
+    settings.update(transcript_ask_at_quit=False)
+    store.close()
+
+    saved = JsonSettingsStore(path).load()
+    assert saved["caption_frosted"] is True
+    assert saved["targets"] == original["targets"]
+    assert saved["opacity"] == original["opacity"]
+    assert saved["theme"] == original["theme"]
+    assert saved["future_experiment"] == original["future_experiment"]
+    assert AppSettings.from_stored(saved).transcript_ask_at_quit is False

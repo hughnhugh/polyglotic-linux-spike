@@ -246,6 +246,8 @@ class HeardCard(Card):
             *listening_lines(seconds, vocabulary.listening(RECENT_DAYS))
         )
         scheme = SCHEMES.get(vocabulary.scheme)
-        self.bands.set_words(met, learner.band_sizes(), scheme.levels if scheme else ())
+        self.bands.set_words(
+            met, learner.band_sizes(), scheme.levels if scheme else (), vocabulary.bands
+        )
         self.summary = summary_line(len(met), coverage, seconds)
         self.words_met = len(met)

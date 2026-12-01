@@ -15,6 +15,9 @@ from polyglotic_desktop.core.releases.identity import current
 WINDOWS_11_BUILD = 22000
 """Windows 11 still reports itself as version 10.0; its builds start here."""
 
+CONTENT_FOLDER_SUFFIX = " Data"
+"""Keep learner content outside Velopack's ``<pack_id>`` install tree."""
+
 
 def os_name(build: int | None = None) -> Literal["windows-10", "windows-11"]:
     """`windows-10` or `windows-11` (protocol.md's `os`), from Windows' build
@@ -48,10 +51,14 @@ def windows_build() -> str:
     return f"{build}.{update}" if isinstance(update, int) else str(build)
 
 
-def data_folder() -> Path:
-    """The user's own files - settings, learning data, the outbox - in their
-    roaming app data: the installer replaces or removes the whole install
-    folder, `%LOCALAPPDATA%\\Polyglotic`, on install and uninstall (decision
-    0014)."""
+def settings_folder() -> Path:
+    """Settings which may follow the learner between Windows PCs."""
     base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
     return Path(base) / current().data_folder  # a preview's is its own (1045)
+
+
+def data_folder() -> Path:
+    """Content which must stay on this PC, under local application data."""
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    # Each build flavour remains separate (1045), without sharing Velopack's root.
+    return Path(base) / f"{current().data_folder}{CONTENT_FOLDER_SUFFIX}"

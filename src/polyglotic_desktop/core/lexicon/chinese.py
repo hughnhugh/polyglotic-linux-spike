@@ -20,6 +20,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
+from typing import cast
 
 from polyglotic_desktop.core.lexicon import spoken
 from polyglotic_desktop.core.lexicon.entries import (
@@ -470,6 +471,8 @@ class ChineseDictionary:
 
     def __init__(self, file: DictionaryFile) -> None:
         self._file = file
+        self.language = "zh"
+        self._generation = 0
         self._left_to_words: dict[str, bool] = {}
         """Unranked forms of two common words met by the split, and whether
         each is a phrase the split leaves for its words (`_is_phrase`)."""
@@ -497,8 +500,16 @@ class ChineseDictionary:
         (polyglotic-hq 375). {} forgets them: Traditional no longer shown,
         lookups, splits and readings are a Simplified reader's again (442).
         Safe from any thread: set in one step."""
-        self._simplified_of = dict(simplified_of)
+        forms = dict(simplified_of)
+        if forms != self._simplified_of:
+            self._generation += 1
+        self._simplified_of = forms
         self._read = {}  # readings found, or not, by the forms before
+
+    @property
+    def generation(self) -> int:
+        """The word results' revision, changed when Traditional forms change."""
+        return self._generation
 
     def simplified(self, text: str) -> str:
         """`text` with each converted Traditional character back as its
@@ -737,8 +748,15 @@ class ChineseDictionary:
         for hái). Characters the dictionary hasn't got are left out. The
         pieces of a foreign name it hasn't got count as a name
         (`names_spelt_by_sound`: 杜|瓦|尔)."""
+        return self.words_for_split(text, scheme_id, self.split(text))
+
+    def words_for_split(
+        self, text: str, scheme_id: str, split: Sequence[object]
+    ) -> list[WordInLine]:
+        """Entry facts for an already worked-out split of ``text``."""
         found = []
-        for start, end in self.split(text):
+        for part in split:
+            start, end = cast(tuple[int, int], part)
             word = text[start:end]
             if not has_han(word):
                 continue

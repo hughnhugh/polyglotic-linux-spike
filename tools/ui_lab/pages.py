@@ -13,18 +13,28 @@ Made-up words (pairs of common characters, their meanings the two
 characters' put together) and made-up apps only; learning kept in memory.
 """
 
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
+from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QPoint, QRect
+from PySide6.QtCore import QByteArray, QCoreApplication, QPoint, QRect, Qt, QTimeZone
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QAbstractScrollArea, QScrollArea, QWidget
+from PySide6.QtWidgets import (
+    QAbstractScrollArea,
+    QLineEdit,
+    QScrollArea,
+    QToolButton,
+    QWidget,
+)
 from tests.learning.fakes import Clock, MemoryLearningStore
 from tests.lexicon.sample import chinese_sample, english_sample
 
+from polyglotic_desktop.adapters.sqlite_history import SqliteHistory
+from polyglotic_desktop.core.history import KeepFor, Retention
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.languages import LearningLanguages
 from polyglotic_desktop.core.learning.levels import (
@@ -46,6 +56,7 @@ from polyglotic_desktop.core.listening.timing import default_caption_mode
 from polyglotic_desktop.core.shared import EntryFacts, EntryId, Level, WordStatus
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.perf.budgets import Budget
+from polyglotic_desktop.ports.history import SessionHeader, SessionLine, SessionMark
 from polyglotic_desktop.ui import interface_language
 from polyglotic_desktop.ui import theme as todays_theme
 from polyglotic_desktop.ui.learning import LearningTools
@@ -53,6 +64,7 @@ from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.account_page import AccountPage
 from polyglotic_desktop.ui_next.help_page import HelpPage
+from polyglotic_desktop.ui_next.history_page import HistoryPage
 from polyglotic_desktop.ui_next.learning_page import LearningPage
 from polyglotic_desktop.ui_next.lookup_card import LookupCard
 from polyglotic_desktop.ui_next.main_window import (
@@ -82,7 +94,11 @@ from polyglotic_desktop.ui_next.views.panels import (
 from polyglotic_desktop.ui_next.views.preset_menu import PresetsView
 from polyglotic_desktop.ui_next.views.presets import PRESETS
 from polyglotic_desktop.ui_next.word_bands import BY_FREQUENCY, BY_LEVEL
-from polyglotic_desktop.ui_next.words_page import WordsPage
+from polyglotic_desktop.ui_next.words_page import (
+    BELOW_FOLD_DELAY_MS,
+    WordsPage,
+    word_note_editor,
+)
 from tools.ui_lab.heard import (
     HEAVY,
     MONTH_IN,
@@ -94,7 +110,7 @@ from tools.ui_lab.heard import (
 )
 from tools.ui_lab.heard import dictionary as heard_dictionary
 from tools.ui_lab.home import SET_ASIDE, hub, scaled
-from tools.ui_lab.lab import Lab, State
+from tools.ui_lab.lab import Lab, State, layout_settled
 
 NORMAL = (1000, 740)
 CHARACTERS = {
@@ -220,7 +236,7 @@ def window_with(
     home = QWidget()
     home.setObjectName("Page")
     window.add_page("home", _window("Home"), home)
-    place = "top" if key in ("words", "learning", "account") else "foot"
+    place = "top" if key in ("words", "learning", "history", "account") else "foot"
     window.add_page(key, _window(key.title()), page, place)
     window.resize(*(size or scaled(NORMAL)))
     window.show()
@@ -230,16 +246,6 @@ def window_with(
     lab.pump()
     lab.closing.append(window.close)
     return window
-
-
-def scroll_holding(widget: QWidget) -> QScrollArea | None:
-    """The scroll area `widget` is in: its nearest ancestor that is one. Not
-    the window's first: since polyglotic-hq 524 that is the sidebar's, and
-    w4_words_sentences scrolled it instead of the page (541)."""
-    parent = widget.parentWidget()
-    while parent is not None and not isinstance(parent, QScrollArea):
-        parent = parent.parentWidget()
-    return parent
 
 
 def no_horizontal_scrollbar(window: MainWindow) -> None:
@@ -286,6 +292,9 @@ def _full_words(lab: Lab, size: tuple[int, int]) -> tuple[MainWindow, WordsPage]
 
 def words_full(lab: Lab) -> QWidget:
     window, page = _full_words(lab, scaled(NORMAL))
+    page.tabs.setCurrentIndex(3)
+    time.sleep(BELOW_FOLD_DELAY_MS / 1000)
+    lab.pump()
     table = page.first.words
     first = table.words.items[0].entry_id
     statuses = [WordStatus.KNOWN, WordStatus.NEW]
@@ -327,7 +336,40 @@ def words_full(lab: Lab) -> QWidget:
             budget=budgets.LOOKUP_PINNED,
         )
         page.first.card.close_card()
-    lab.pump()
+        # The timed lookup deliberately follows the real word-row action, which
+        # opens that word's Sentences filter.  It is only an interaction probe:
+        # do not let it change the state that this fixture is named for (or the
+        # text-size variants that wrap this same fixture).
+        page.first.sentences.close_word()
+        page.tabs.setCurrentIndex(3)
+    layout_settled(lab, window)
+    return window
+
+
+def word_note(lab: Lab, *, note: bool, editing: bool = False) -> QWidget:
+    """A saved word with its note, its editor, or no note (1141)."""
+    window, page = _full_words(lab, scaled(NORMAL))
+    word = page.first.learner.vocabulary.saved_words[0]
+    if note:
+        page.first.learner.vocabulary.edit_saved_word_note(
+            word.entry_id, "Use this for things that hold water."
+        )
+    page.tabs.setCurrentIndex(1)
+    page.first.saved.scrollToTop()
+    layout_settled(lab, window)
+    if editing:
+        dialog, editor = word_note_editor(
+            window, "Use this for things that hold water."
+        )
+        editor.setPlainText(
+            "Use this for things that hold water.\n"
+            "It wraps onto a second line in the note editor."
+        )
+        dialog.show()
+        lab.pump()
+        editor.moveCursor(editor.textCursor().MoveOperation.Start)
+        lab.closing.append(dialog.close)
+        return dialog
     return window
 
 
@@ -340,8 +382,27 @@ SENTENCES = (
 """Made-up saved sentences for Words' Saved sentences (polyglotic-hq 459)."""
 
 
-def words_sentences(lab: Lab) -> QWidget:
-    """Words' Saved sentences, scrolled into view, searched in either
+SEARCH_CLEAR_FADE_S = 0.4
+"""Seconds a search field's clear button takes to fade in or out, with
+room to spare (Qt's own fade is 160 ms): a state that set or cleared a
+search waits up to this long before its picture."""
+
+
+def clear_button_settled(lab: Lab, field: QLineEdit) -> None:
+    """Pump until `field`'s clear button has finished fading: shown while
+    there's text, gone when there's none (up to `SEARCH_CLEAR_FADE_S`)."""
+    target = 1.0 if field.text() else 0.0
+    buttons = field.findChildren(QToolButton)
+    deadline = time.monotonic() + SEARCH_CLEAR_FADE_S
+    while time.monotonic() < deadline and any(
+        float(button.property("opacity")) != target for button in buttons
+    ):
+        lab.pump()
+        time.sleep(0.005)
+
+
+def words_sentences(lab: Lab, *, word_open: bool = False) -> QWidget:
+    """Words' default Sentences tab, scrolled into view, searched in either
     language (polyglotic-hq 459): "天 game" finds two, the one with both
     first."""
     window, page = _full_words(lab, scaled(NORMAL))
@@ -349,6 +410,14 @@ def words_sentences(lab: Lab) -> QWidget:
     for original, translation, category in SENTENCES:
         part = SentencePart(original, translation, (), "Discord")
         vocabulary.save_sentence((part,), original, translation, category, "en")
+    if word_open and vocabulary.saved_words:
+        opened = vocabulary.saved_words[0]
+        original = f"{opened.headword}如梭,时间过得真快。"
+        translation = "Time flies; it passes so quickly."
+        part = SentencePart(original, translation, (), "Discord")
+        vocabulary.save_sentence(
+            (part,), original, translation, opened.category_id, "en"
+        )
     lab.pump()
     card = page.first.sentences
     terms = ["天 game", "", "fruit", ""]
@@ -363,14 +432,29 @@ def words_sentences(lab: Lab) -> QWidget:
     card.search.setText("天 game")
     card._searching.stop()
     card.refresh()
-    settled = time.monotonic() + 0.4  # the field's clear button fades in
+    if word_open and vocabulary.saved_words:
+        card.search.clear()
+        card._searching.stop()
+        # This state demonstrates the word filter's real use: open a kept
+        # word that occurs in the sample sentences rather than an empty list.
+        card.open_word(vocabulary.saved_words[0].entry_id)
+    settled = time.monotonic() + SEARCH_CLEAR_FADE_S  # its clear button fades in
     while time.monotonic() < settled:
         lab.pump()
-    scroll = scroll_holding(card)
-    assert scroll is not None, "Saved sentences isn't in a scroll area"
-    scroll.ensureWidgetVisible(card, 0, 0)
-    assert scroll.verticalScrollBar().value() > 0, "Saved sentences wasn't scrolled to"
     lab.pump()
+    return window
+
+
+def words_tab_saved(lab: Lab) -> QWidget:
+    """Words with the saved-word categories, rows and export surface open."""
+    window, page = _full_words(lab, scaled(NORMAL))
+    page.tabs.setCurrentIndex(1)
+    # Export is shown a turn after the tab (`BELOW_FOLD_DELAY_MS`): wait it
+    # out, as `words_minimum` does, or the picture depends on how long one
+    # pump took (the train's lab at 53356cdca: the scroll bar's length).
+    time.sleep(BELOW_FOLD_DELAY_MS / 1000)
+    layout_settled(lab, window)
+    assert page.first.export_card.isVisible()
     return window
 
 
@@ -392,7 +476,7 @@ def words_two_languages(lab: Lab) -> QWidget:
         repeat=4,
         budget=budgets.CLICK,
     )
-    lab.pump()
+    layout_settled(lab, window)
     return window
 
 
@@ -478,7 +562,11 @@ def at_floor(lab: Lab) -> QWidget:
 
 
 def words_minimum(lab: Lab) -> QWidget:
-    window, _page = _full_words(lab, roomy_size())
+    window, page = _full_words(lab, roomy_size())
+    page.tabs.setCurrentIndex(3)
+    time.sleep(BELOW_FOLD_DELAY_MS / 1000)
+    lab.pump()
+    assert page.first.heard.isVisible() and page.first.words_card.isVisible()
     assert (window.width(), window.height()) == roomy_size()
     return window
 
@@ -574,12 +662,15 @@ def settings(
     japanese_readings: JapaneseReadings | None = None,
     *,
     hotkeys_conflict: bool = False,
+    pinned_preview: bool = False,
 ) -> Callable[[Lab], QWidget]:
     """Settings on `section` (one of `SECTIONS`: 304's six, and 470's Word
     links and Readings) - at `size` if given (the window's minimum) - the views made
     up as a learner might have them; on the Lab, some of its values moved
     (284). `scrolled_into`: scrolled into the section's card of that index,
-    its own title under the pinned sections, which name it (470)."""
+    its own title under the pinned sections, which name it (470).
+    `pinned_preview`: scrolled into Look's settings, its preview pinned
+    over them (polyglotic-hq 1110)."""
 
     def run(lab: Lab) -> QWidget:
         tell_us = QAction(_app("Tell us"))
@@ -668,6 +759,13 @@ def settings(
             top = card.mapTo(inner, QPoint(0, 0)).y()
             page.verticalScrollBar().setValue(top + 60)
             lab.pump()
+        if pinned_preview:
+            slot = page.look.preview_slot
+            inner = page.widget()
+            assert slot is not None and inner is not None
+            foot = slot.mapTo(inner, QPoint(0, slot.height())).y()
+            page.verticalScrollBar().setValue(foot + 120)
+            lab.pump()
         no_horizontal_scrollbar(window)
         return window
 
@@ -738,6 +836,7 @@ def words_heard(learner: Learner, by_level: bool = False) -> Callable[[Lab], QWi
     def run(lab: Lab) -> QWidget:
         tools = learner_tools(learner, heard_dictionary())
         page = WordsPage(tools, None)
+        page.tabs.setCurrentIndex(3)
         tools.changed.connect(page.learning_changed)
         window = window_with(lab, "words", page)
         lab.time("page_switch_cold", partial(window.go_to, "words"))
@@ -763,9 +862,9 @@ def words_heard(learner: Learner, by_level: bool = False) -> Callable[[Lab], QWi
     return run
 
 
-WORDS_MET_GATED = 10_000
-"""Words' first show is held to its budget up to this many words met
-(polyglotic-hq 212); beyond, recorded."""
+WORDS_MET_GATED = 30_000
+"""Words' first show is held to its budget through 30,000 words met: the
+learning-3 M1 criterion 1.6 (polyglotic-hq 933)."""
 
 
 def words_met(met: int) -> Callable[[Lab], QWidget]:
@@ -799,6 +898,7 @@ def words_met(met: int) -> Callable[[Lab], QWidget]:
                 tools.changed.disconnect(last.learning_changed)
                 window.close()
             page = WordsPage(tools, None)
+            page.tabs.setCurrentIndex(3)
             tools.changed.connect(page.learning_changed)
             shown.append((page, window_with(lab, "words", page)))
             return partial(shown[-1][1].go_to, "words")
@@ -833,6 +933,9 @@ def words_met(met: int) -> Callable[[Lab], QWidget]:
         lab.time(
             "show_all", page.first.words_all.click, repeat=4, budget=held(budgets.CLICK)
         )
+        # The search cleared above: its clear button fades out, and the
+        # picture caught it part-way (the train's lab at 6bce61fac: 36 pixels).
+        clear_button_settled(lab, page.first.search)
         lab.pump()
         return window
 
@@ -861,6 +964,7 @@ def words_reading(lab: Lab) -> QWidget:
     page = WordsPage(tools, None)
     tools.read_ahead_done.connect(page.learning_changed)  # as main wires it
     tools.prepare()
+    page.tabs.setCurrentIndex(3)
     window = window_with(lab, "words", page)
     lab.time(
         "page_switch_cold",
@@ -901,12 +1005,203 @@ def help_learning_set_aside(lab: Lab) -> QWidget:
     return window
 
 
+def _history_archive(
+    lab: Lab, sessions: int, lines: int = 0, *, overlap: bool = False
+) -> tuple[SqliteHistory, SessionHeader]:
+    """Made-up History data owned for one lab state."""
+    temporary = tempfile.TemporaryDirectory(prefix="polyglotic-1140-")
+    archive = SqliteHistory(
+        Path(temporary.name) / "history.db",
+        rules=Retention(KeepFor.FOREVER),
+        now=datetime(2026, 11, 29, tzinfo=UTC),
+    )
+    start = datetime(2026, 11, 29, 12, tzinfo=UTC)
+    latest: SessionHeader | None = None
+    for number in range(sessions):
+        at = start - timedelta(minutes=number * (2 if overlap else 7))
+        latest = SessionHeader(
+            f"session-{number}",
+            at.isoformat(),
+            (at + timedelta(minutes=4)).isoformat(),
+            "video",
+            "Video Player",
+            "es, en",
+            f"Spanish lesson {number + 1}",
+            "A note about greetings" if number == 0 else "",
+            True,
+            "hola",
+        )
+        archive.add_session(latest)
+        if number == 0 and lines:
+            archive.add_lines(
+                latest,
+                [
+                    SessionLine(
+                        latest.id,
+                        n,
+                        (at + timedelta(seconds=n * 3)).isoformat(),
+                        f"Invented transcript line {n + 1}",
+                        f"Translation {n + 1}",
+                    )
+                    for n in range(lines)
+                ],
+            )
+            archive.add_mark(SessionMark(latest.id, 0, "word", "hola", 0, 4))
+    assert latest is not None
+    first = archive.list_sessions(limit=1)[0]
+    lab.closing.extend((archive.close, temporary.cleanup))
+    return archive, first
+
+
+def history_state(lab: Lab, state: str) -> QWidget:
+    sessions = 0 if state == "empty" else 1_000 if state == "1000" else 8
+    archive, _ = _history_archive(lab, max(1, sessions), overlap=state == "together")
+    if sessions == 0:
+        archive.delete_all()
+    page = HistoryPage(archive, now=LAB_NOW, zone=LAB_ZONE)
+    window = window_with(lab, "history", page)
+    _complete_history_sidebar(window)
+    lab.time(
+        "page_switch_cold",
+        partial(window.go_to, "history"),
+        budget=budgets.PAGE_SWITCH_COLD,
+    )
+    if state == "search":
+        lab.time(
+            "filter", partial(page.search.setText, "greetings"), budget=budgets.CLICK
+        )
+    elif state == "rename":
+        page.list.setCurrentRow(1)
+        page.rename_current()
+    elif state == "session_menu":
+        page.list.setCurrentRow(1)
+    return window
+
+
+def session_state(lab: Lab, state: str) -> QWidget:
+    lines = 4_000 if state == "4000" else 24
+    archive, header = _history_archive(lab, 1, lines)
+    if state in {"saved_marks", "at_line"}:
+        for line in (2, 8, 16):
+            archive.add_mark(
+                SessionMark(header.id, line, "sentence", f"saved-{line}", 0, 4)
+            )
+    if state in {
+        "line_fixed",
+        "line_as_heard",
+        "line_edited_copy",
+        "find_as_heard",
+        "edit_line",
+    }:
+        archive.edit_line(
+            header.id,
+            0,
+            "Fixed invented transcript line",
+            "Fixed translation",
+            datetime(2026, 11, 29, 12, 1, tzinfo=UTC).isoformat(),
+        )
+    history = HistoryPage(archive, now=LAB_NOW, zone=LAB_ZONE)
+    window = window_with(lab, "history", history)
+    _complete_history_sidebar(window)
+    lab.time(
+        "page_switch_cold",
+        partial(window.go_to, "history"),
+        budget=budgets.PAGE_SWITCH_COLD,
+    )
+
+    def open_from_history() -> None:
+        item = next(
+            history.list.item(row)
+            for row in range(history.list.count())
+            if history.list.item(row).data(Qt.ItemDataRole.UserRole) == header.id
+        )
+        if state == "at_line":
+            # The second production route: a durable line request arriving from
+            # Words or a saved sentence while the shown History window is live.
+            window.go_to("history")
+            history.open_session(header.id, 8)
+        else:
+            history.list.itemActivated.emit(item)
+
+    lab.time(
+        "open_session",
+        open_from_history,
+        budget=budgets.HISTORY_SESSION_FIRST_PAINT,
+    )
+    lab.pump()
+    page = history.session
+    assert page is not None
+    assert window.current == "history"
+    assert window.nav_buttons["history"].isChecked()
+    wanted = 8 if state == "at_line" else 0
+    wanted_item = page.transcript.item(wanted)
+    assert wanted_item.text()
+    assert page.transcript.visualItemRect(wanted_item).intersects(
+        page.transcript.viewport().rect()
+    )
+    if state in {"default", "at_line"}:
+        assert (
+            f"Invented transcript line {wanted + 1}"
+            in page.transcript.item(wanted).text()
+        )
+    if state == "notes":
+        page.notes.setPlainText("Remember the greeting near the end.")
+    elif state == "find":
+        page._show_find()
+        page.find_box.setText("line 2")
+    elif state == "line_as_heard":
+        page.transcript.setCurrentRow(0)
+        page.show_as_heard.click()
+    elif state == "line_edited_copy":
+        page.transcript.setCurrentRow(0)
+        page._open_editor()
+        page.fix_transcript.setChecked(False)
+        page._save_edit()
+    elif state == "find_as_heard":
+        page._show_find()
+        page.find_box.setText("Invented transcript")
+    elif state == "edit_line":
+        page.transcript.setCurrentRow(0)
+        page._open_editor()
+    return window
+
+
+def sidebar_history(lab: Lab) -> QWidget:
+    archive, _ = _history_archive(lab, 2)
+    page = HistoryPage(archive, now=LAB_NOW, zone=LAB_ZONE)
+    window = window_with(lab, "history", page)
+    _complete_history_sidebar(window)
+    window.go_to("history")
+    lab.pump()
+    return window
+
+
+LAB_NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
+"""The lab's fixed clock: History's sample day is always Yesterday."""
+LAB_ZONE = QTimeZone(QByteArray(b"America/New_York"))
+"""The lab's named display zone, independent of its runner's zone."""
+
+
+def _complete_history_sidebar(window: MainWindow) -> None:
+    """Give History lab states the same destinations as the wired app."""
+    for key, title, place in (
+        ("words", "Words", "top"),
+        ("learning", "Languages", "top"),
+        ("account", "Account", "top"),
+        ("settings", "Settings", "foot"),
+        ("help", "Help", "foot"),
+    ):
+        window.add_page(key, _window(title), QWidget(), place)
+
+
 STATES = [
     State(f"ui_next.w4_{name}", run, gated=True)
     for name, run in (
         ("words_empty", words_empty),
         ("words_full", words_full),
         ("words_sentences", words_sentences),
+        ("words_word_open", partial(words_sentences, word_open=True)),
+        ("words_tab_saved", words_tab_saved),
         ("words_minimum", words_minimum),
         ("pages_at_floor", at_floor),
         ("words_two_languages", words_two_languages),
@@ -1110,6 +1405,7 @@ STATES = [
         ("account_signed_out", account(False)),
         ("account_signed_in", account(True)),
         ("settings", settings("look")),
+        ("settings_look_pinned", settings("look", pinned_preview=True)),
         ("settings_links", settings("links")),
         ("settings_readings", settings("readings")),
         (
@@ -1158,3 +1454,48 @@ STATES = [
         ("help_learning_set_aside", help_learning_set_aside),
     )
 ]
+
+STATES += [
+    State(
+        f"ui_next.w4_history{suffix}", partial(history_state, state=state), gated=True
+    )
+    for suffix, state in (
+        ("", "default"),
+        ("_search", "search"),
+        ("_rename", "rename"),
+        ("_session_menu", "session_menu"),
+        ("_empty", "empty"),
+        ("_1000", "1000"),
+        ("_together", "together"),
+    )
+]
+STATES += [
+    State(
+        f"ui_next.w4_session{suffix}", partial(session_state, state=state), gated=True
+    )
+    for suffix, state in (
+        ("", "default"),
+        ("_saved_marks", "saved_marks"),
+        ("_at_line", "at_line"),
+        ("_notes", "notes"),
+        ("_find", "find"),
+        ("_4000", "4000"),
+        ("_line_fixed", "line_fixed"),
+        ("_line_as_heard", "line_as_heard"),
+        ("_line_edited_copy", "line_edited_copy"),
+        ("_find_as_heard", "find_as_heard"),
+        ("_edit_line", "edit_line"),
+    )
+]
+STATES.append(State("ui_next.sidebar_selected_history", sidebar_history, gated=True))
+STATES.extend(
+    [
+        State("ui_next.w2_word_note", partial(word_note, note=True), gated=True),
+        State(
+            "ui_next.w2_word_note_editing",
+            partial(word_note, note=True, editing=True),
+            gated=True,
+        ),
+        State("ui_next.w2_word_no_note", partial(word_note, note=False), gated=True),
+    ]
+)

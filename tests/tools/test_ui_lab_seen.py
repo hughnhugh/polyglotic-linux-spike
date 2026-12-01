@@ -83,7 +83,7 @@ def test_the_most_seen_sheet_is_in_their_order(tmp_path: Path) -> None:
             {
                 ("CaptionWindow", "Original only", ""): ["a", "b", "c"],
                 ("Panels", "Original only", ""): ["a", "b"],
-                ("TranscriptWindow", "Copy", ""): ["a"],
+                ("LineActions", "Copy", ""): ["a"],
             }
         ),
         ranking,
@@ -95,6 +95,6 @@ def test_the_most_seen_sheet_is_in_their_order(tmp_path: Path) -> None:
     assert rows == 2
     assert [(r["context"], r["english"]) for r in read] == [
         ("CaptionWindow", "Original only"),
-        ("TranscriptWindow", "Copy"),
+        ("LineActions", "Copy"),
     ]
     assert read[0]["where"] == "a caption window (on 3 of the UI lab's screens)"

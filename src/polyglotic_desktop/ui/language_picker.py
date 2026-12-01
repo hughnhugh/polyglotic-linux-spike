@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from polyglotic_desktop.ui.consent import WINDOW_FRAME
-from polyglotic_desktop.ui.first_run import add_back
+from polyglotic_desktop.ui.first_run import add_back, add_step
 from polyglotic_desktop.ui.widgets import TextDialog
 
 # Named layout tunables (unit, range, reason).
@@ -75,6 +75,7 @@ class LanguagePicker(TextDialog):
             DIALOG_MARGIN_Y_PX,
         )
         layout.setSpacing(DIALOG_SPACING_PX)
+        self.step = add_step(layout, 1)
 
         title = QLabel(self.tr("Your language"))
         title.setObjectName("PageTitle")

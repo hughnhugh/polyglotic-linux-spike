@@ -134,6 +134,7 @@ pythonpath = ["."]
 # the same name in two folders both run (polyglotic-hq 209, 213)
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
 markers = [
+    "slow_budget: large reference-machine performance budget (set POLYGLOTIC_SLOW_BUDGETS=1)",
     "windows_only: needs Windows itself - its APIs, paths or file rules, or the app's OS adapters (decision 0038); skipped on macOS and Linux",
     "macos_only: needs macOS itself - its frameworks (the Keychain, Core Foundation) or file rules (polyglotic-hq 409); skipped on Windows and Linux",
     "linux_desktop: needs a Linux desktop session - a sound server, a session bus with a keyring (polyglotic-hq 550); run by linux.yml on GitHub's Ubuntu runner (POLYGLOTIC_LINUX_DESKTOP=1), skipped everywhere else",
@@ -155,10 +156,32 @@ type = "layers"
 layers = [
     "polyglotic_desktop.main | polyglotic_desktop.harness",
     "polyglotic_desktop.ui | polyglotic_desktop.ui_next | polyglotic_desktop.connection | polyglotic_desktop.platform | polyglotic_desktop.adapters",
+    "polyglotic_desktop.app",
     "polyglotic_desktop.perf",
     "polyglotic_desktop.core",
     "polyglotic_desktop.ports",
 ]
+
+[[tool.importlinter.contracts]]
+id = "application-is-plain"
+name = "Application services are plain Python and import no Qt"
+type = "forbidden"
+source_modules = ["polyglotic_desktop.app"]
+forbidden_modules = ["PySide6", "shiboken6"]
+
+[[tool.importlinter.contracts]]
+id = "adapters-below-application"
+name = "Application services do not depend on adapters"
+type = "forbidden"
+source_modules = ["polyglotic_desktop.app"]
+forbidden_modules = ["polyglotic_desktop.adapters"]
+
+[[tool.importlinter.contracts]]
+id = "storage-in-adapters"
+name = "Application services do not use storage directly"
+type = "forbidden"
+source_modules = ["polyglotic_desktop.app"]
+forbidden_modules = ["sqlite3"]
 
 [[tool.importlinter.contracts]]
 id = "os-in-one-place"
@@ -236,6 +259,7 @@ id = "contexts-independent"
 name = "Contexts inside core are independent; they meet through core.shared (decision 0002)"
 type = "independence"
 modules = [
+    "polyglotic_desktop.core.history",
     "polyglotic_desktop.core.listening",
     "polyglotic_desktop.core.learning",
     "polyglotic_desktop.core.lexicon",
@@ -243,16 +267,38 @@ modules = [
 ]
 
 [[tool.importlinter.contracts]]
+id = "learning-store-through-its-thread"
+name = "The learning interface reaches its SQLite store only through the background learning thread"
+type = "forbidden"
+source_modules = ["polyglotic_desktop.core.learning"]
+forbidden_modules = ["polyglotic_desktop.adapters.sqlite_learning"]
+
+[[tool.importlinter.contracts]]
 id = "shared-imports-no-context"
 name = "core.shared (events and IDs) depends on no context (decision 0002)"
 type = "forbidden"
 source_modules = ["polyglotic_desktop.core.shared"]
 forbidden_modules = [
+    "polyglotic_desktop.core.history",
     "polyglotic_desktop.core.listening",
     "polyglotic_desktop.core.learning",
     "polyglotic_desktop.core.lexicon",
     "polyglotic_desktop.core.releases",
 ]
+
+[[tool.importlinter.contracts]]
+id = "history-store-through-its-thread"
+name = "History storage is reached through the session application service"
+type = "forbidden"
+source_modules = ["polyglotic_desktop.ui", "polyglotic_desktop.ui_next"]
+forbidden_modules = ["polyglotic_desktop.adapters.sqlite_history"]
+
+[[tool.importlinter.contracts]]
+id = "history-stays-local"
+name = "History never imports network code"
+type = "forbidden"
+source_modules = ["polyglotic_desktop.core.history", "polyglotic_desktop.ports.history", "polyglotic_desktop.adapters.sqlite_history", "polyglotic_desktop.app.sessions"]
+forbidden_modules = ["polyglotic_desktop.connection", "aiohttp", "http", "httpx", "requests", "socket", "websockets"]
 
 # The display's net (polyglotic-hq 933, ADR-009; unit display-0): three
 # ratchets that hold today, so the refactor cannot quietly break them.
@@ -322,5 +368,11 @@ forbidden_modules = [
 # -- 859 lane: settings --
 
 # -- 859 lane: learning --
+[[tool.importlinter.contracts]]
+id = "learning-read-side-below-the-facade"
+name = "Words' read model sits below Learning's facade: the index never imports vocabulary, which keeps it up to date (polyglotic-hq 933 learning-3, 1044)"
+type = "forbidden"
+source_modules = ["polyglotic_desktop.core.learning.words_index"]
+forbidden_modules = ["polyglotic_desktop.core.learning.vocabulary"]
 
 # -- 859 lane: session --

@@ -181,7 +181,7 @@ through them (the user's rehearsal feedback F14, 249)."""
 LINK_MARK = QTextFormat.Property.UserProperty + 1
 """A format range that is a word link: the property is its link's number
 in the clause, its colour the format's underline colour; the layout draws
-its underline (`_underlines`) and, with Arrows, its curve (`_arrows`)."""
+its Colours underline (`_underlines`) or its Arrows curve (`_arrows`)."""
 ARROW_ROW_GAP, ARROW_CLAUSE_GAP = 14.0, 8.0
 """With Arrows, more room - pixels at text size 1.0 - between a clause and
 its translation, for the curves to cross, and between clauses (today's
@@ -1120,7 +1120,7 @@ class CaptionLayout:
                 _trails(painter, row, top_left, color)
             if dotted:
                 _dots(painter, row.layout, top_left, dotted, alpha)
-            if links:
+            if links and not self.style.arrows:
                 _underlines(
                     painter,
                     row,
@@ -1767,7 +1767,7 @@ def split_marks(
     """A row's marks as the format ranges Qt draws with its text, and apart:
     the dotted and dashed ones - drawn as dots or dashes below where an
     underline goes, so an underline on the same word doesn't replace them -
-    and the word links, underlined below the descenders (`_underlines`)."""
+    and Colours' word links, underlined below the descenders (`_underlines`)."""
     selections = []
     dotted = []
     links = []
@@ -2409,8 +2409,8 @@ def _ends(
     band: float = 0.0,
 ) -> dict[int, list[QPointF]]:
     """Where Arrows' curves end on a row (drawn at `at`), by link: under the
-    middle of each linked word on its last line (`upper`, just below its
-    underline) - or over it on its first line. Only the lines facing each
+    middle of each linked word on its last line (`upper`, at the gap where
+    a Colours underline sits) - or over it on its first line. Only the lines facing each
     other: a curve from an upper line would cut through the text."""
     found: dict[int, list[QPointF]] = {}
     if not layout.lineCount():
@@ -2425,7 +2425,9 @@ def _ends(
         middle = at.x() + (cursor_x(text_line, a) + cursor_x(text_line, b)) / 2
         if upper:
             bottom = text_line.y() + text_line.ascent() + text_line.descent()
-            y = bottom + (style.link_gap + style.link_px) * scale  # from the bar
+            # Keep the curve where it met the former Arrows underline, without
+            # moving the text or changing the space reserved for the curve.
+            y = bottom + (style.link_gap + style.link_px) * scale
         else:  # over its reading line, if it has one (`band`, 369)
             y = text_line.y() - band + 1.0 * scale
         found.setdefault(link, []).append(QPointF(middle, at.y() + y))

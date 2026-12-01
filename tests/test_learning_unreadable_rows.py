@@ -95,11 +95,19 @@ GARBLED: dict[str, tuple[str, tuple[object, ...]]] = {
         ("cedict:bad", "known", "learner", b"\x00\x01"),
     ),
     "a saved word's bad time": (
-        "INSERT INTO saved_words VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            "INSERT INTO saved_words (entry_id, headword, traditional, reading, "
+            "meaning, category_id, source_sentence, source_translation, saved_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ),
         ("cedict:bad", "a", "a", "a", "a", "saved", SENTENCE, "t", "2026-13-45"),
     ),
     "a saved word's text as a number": (
-        "INSERT INTO saved_words VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            "INSERT INTO saved_words (entry_id, headword, traditional, reading, "
+            "meaning, category_id, source_sentence, source_translation, saved_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ),
         ("cedict:bad", "a", "a", "a", "a", "saved", b"\xff", "t", GOOD),
     ),
     "a deck word's bad time": (

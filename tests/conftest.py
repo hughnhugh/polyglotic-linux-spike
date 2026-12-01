@@ -29,6 +29,7 @@ pytest_plugins = (
     "tests.known_flaky_plugin",
     "tests.facades.patch_guard",
     "tests.faulthandler_kept",
+    "tests.windows_left",
     "tests.windows_exit",
 )
 
@@ -343,3 +344,17 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
                 out.write(budget_judge.summary_markdown())
             for note in budget_judge.NOTES:
                 out.write(f"\n```\n{note}\n```\n")
+
+
+@pytest.fixture
+def side_panel_offered(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise the retained side-panel implementation behind its release switch."""
+    from polyglotic_desktop.ui_next import (
+        caption_window,
+        caption_windows,
+        joined_window,
+    )
+
+    monkeypatch.setattr(caption_window, "SIDE_PANEL_OFFERED", True)
+    monkeypatch.setattr(caption_windows, "SIDE_PANEL_OFFERED", True)
+    monkeypatch.setattr(joined_window, "SIDE_PANEL_OFFERED", True)

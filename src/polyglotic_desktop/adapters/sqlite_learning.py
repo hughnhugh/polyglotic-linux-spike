@@ -106,6 +106,10 @@ Tables:
   learner's own day), for how well each word is known. Filled in from
   the daily counts still kept (the last 8 weeks, UTC days), and at least
   1 for a word heard.
+- version 12: a learner's note on a saved word (1141).
+- version 13: `saved_sentence_lines`, the durable History line behind a saved
+  sentence (1160). It is a side table so the version-9 sentence table remains
+  readable by an older app which uses positional inserts.
 """
 
 from __future__ import annotations
@@ -113,6 +117,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import glob
+import hashlib
 import json
 import logging
 import os
@@ -248,7 +253,10 @@ _MIGRATIONS: tuple[tuple[str, ...], ...] = (
             entry_id TEXT PRIMARY KEY,
             exported_at TEXT NOT NULL
         ) WITHOUT ROWID""",
-        "INSERT INTO anki_csv_exports SELECT entry_id, exported_at FROM anki_exports",
+        (
+            "INSERT INTO anki_csv_exports (entry_id, exported_at) "
+            "SELECT entry_id, exported_at FROM anki_exports"
+        ),
     ),
     (  # version 8: lookups kept, with counts and the last time (373)
         """CREATE TABLE lookups (
@@ -259,7 +267,9 @@ _MIGRATIONS: tuple[tuple[str, ...], ...] = (
             pinned_since_known INTEGER NOT NULL
         ) WITHOUT ROWID""",
         (
-            "INSERT INTO lookups SELECT entry_id, 1, 0, at, 0 FROM statuses"
+            "INSERT INTO lookups "
+            "(entry_id, pinned, hovered, last_at, pinned_since_known) "
+            "SELECT entry_id, 1, 0, at, 0 FROM statuses"
             " WHERE source = 'estimated' AND status = 'new'"
         ),
     ),
@@ -320,6 +330,16 @@ _MIGRATIONS: tuple[tuple[str, ...], ...] = (
         ),
         "UPDATE exposures SET last_heard = first_heard WHERE last_heard IS NULL",
     ),
+    (  # version 12: the learner's own note on a saved word (1141)
+        "ALTER TABLE saved_words ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE saved_words ADD COLUMN note_edited_at TEXT",
+    ),
+    (  # version 13: a saved sentence's durable History line (1160)
+        (
+            "CREATE TABLE saved_sentence_lines (sentence_id TEXT PRIMARY KEY, "
+            "session_id TEXT NOT NULL, line_number INTEGER NOT NULL)"
+        ),
+    ),
 )
 VERSION = len(_MIGRATIONS)
 _TABLES = tuple(
@@ -333,6 +353,31 @@ _COLUMNS = tuple(
 )
 """The columns each version adds to a table it didn't create, as (table,
 column): version 5's `exposures.first_heard` (polyglotic-hq 163, 209)."""
+_MIGRATION_DIGEST_COLUMNS: tuple[Mapping[str, Sequence[str]], ...] = (
+    {},  # versions 1-6 only create tables or add an unfilled column
+    {},
+    {},
+    {},
+    {},
+    {},
+    {"anki_exports": ("entry_id", "exported_at")},
+    {"statuses": ("entry_id", "status", "source", "at")},
+    {},
+    {},
+    {
+        "daily_exposures": ("day", "entry_id", "count"),
+        "exposures": ("entry_id", "heard", "first_heard"),
+    },
+    {},
+    {},
+)
+"""Old columns each migration reads or rewrites, declared beside the ladder.
+
+The before/after SQL digest protects those inputs once per rung. Columns a
+rung neither reads nor writes cannot be changed by its checked-in SQL; keeping
+them out makes the check proportional to that rung's work rather than to the
+learner's whole store. Newly created columns are proved by the recorded rung.
+"""
 _DAMAGED = frozenset({"SQLITE_NOTADB", "SQLITE_CORRUPT"})
 """SQLite's answers for a file that isn't a database, or is damaged."""
 KEEP_SET_ASIDE = 3
@@ -353,6 +398,10 @@ log = logging.getLogger(__name__)
 class LearningStoreFormatError(Exception):
     """The file was written by a newer version of the app: refused, and
     left as it is (RELEASING.md)."""
+
+
+class LearningStoreMigrationError(Exception):
+    """A migration changed data it was not meant to change: refused whole."""
 
 
 class LearningStoreDamagedError(Exception):
@@ -392,6 +441,54 @@ class _Transaction:
         trace: TracebackType | None,
     ) -> None:
         self._db.execute("ROLLBACK" if kind else "COMMIT")
+
+
+def _stored_columns(db: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
+    """The data columns present before one migration.
+
+    Names come only from SQLite's schema, not from learner data. SQLite has no
+    parameter form for identifiers, so quote them here before the digest SQL.
+    """
+    tables = db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+    ).fetchall()
+    return {
+        table: tuple(row[1] for row in db.execute(f'PRAGMA table_info("{table}")'))
+        for (table,) in tables
+    }
+
+
+def _migration_digest(
+    db: sqlite3.Connection, columns_by_table: Mapping[str, Sequence[str]]
+) -> str:
+    """SHA-256 of old columns, with all row serialization done by SQL.
+
+    Each table returns one aggregate rather than rows to Python. `quote`
+    preserves SQLite storage classes (including NULL and blobs); primary-key
+    ordering avoids a query-plan sort.
+    """
+    digest = hashlib.sha256()
+    for table, columns in sorted(columns_by_table.items()):
+        quoted = [f'quote("{column}")' for column in columns]
+        row = " || char(30) || ".join(quoted)
+        table_info = db.execute(f'PRAGMA table_info("{table}")').fetchall()
+        primary_key = [
+            f'"{item[1]}"'
+            for item in sorted(table_info, key=lambda item: item[5])
+            if item[5]
+        ]
+        # Every learning table has an explicit primary key. Keeping the
+        # fallback makes the helper safe for a malformed/planted migration.
+        order = ", ".join(primary_key or quoted)
+        (serialized,) = db.execute(
+            f"SELECT group_concat(row_value, char(31)) FROM "
+            f'(SELECT {row} AS row_value FROM "{table}" ORDER BY {order})'
+        ).fetchone()
+        digest.update(table.encode())
+        digest.update(b"\0")
+        digest.update((serialized or "").encode())
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def _then_scrub[**Args, Result](
@@ -503,11 +600,36 @@ class SqliteLearningStore:
         45 ms beside other work; in one transaction, 13 (polyglotic-hq 509)."""
         if version == VERSION:
             return
-        with _Transaction(self._db):
-            for number in range(version, VERSION):
-                for statement in _MIGRATIONS[number]:
-                    self._db.execute(statement)
-            self._db.execute(f"PRAGMA user_version = {VERSION}")
+        try:
+            with _Transaction(self._db):
+                for number in range(version, VERSION):
+                    columns = _MIGRATION_DIGEST_COLUMNS[number]
+                    before = _migration_digest(self._db, columns)
+                    for statement in _MIGRATIONS[number]:
+                        # 1160's stacked pre-release briefly made this side
+                        # table outside the ladder while leaving user_version
+                        # at 12. Adopt that exact schema as v13 without trying
+                        # to create it twice.
+                        if (
+                            number == 12
+                            and self._db.execute(
+                                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                                "AND name='saved_sentence_lines'"
+                            ).fetchone()
+                        ):
+                            continue
+                        self._db.execute(statement)
+                    if _migration_digest(self._db, columns) != before:
+                        raise LearningStoreMigrationError(
+                            "The learning data upgrade was refused because it "
+                            "changed existing data. Nothing was written."
+                        )
+                self._db.execute(f"PRAGMA user_version = {VERSION}")
+        except LearningStoreMigrationError as error:
+            # The type is enough to diagnose the refusal; never put learner
+            # content or its digest in the log.
+            log.error("the learning data upgrade was refused: %s", type(error).__name__)
+            raise
 
     def _follow_level_file(self) -> None:
         """The level and its copy beside the store agree (decision 0048):
@@ -676,7 +798,10 @@ class SqliteLearningStore:
         unreadable = 0
         for row in self._db.execute(
             "SELECT id, original, translation, parts, translation_language, "
-            "category_id, saved_at FROM saved_sentences"
+            "category_id, saved_at, saved_sentence_lines.session_id, "
+            "saved_sentence_lines.line_number FROM saved_sentences LEFT JOIN "
+            "saved_sentence_lines ON saved_sentence_lines.sentence_id="
+            "saved_sentences.id"
         ):
             try:
                 kept.append(_sentence(row))
@@ -690,6 +815,17 @@ class SqliteLearningStore:
                 unreadable + len(kept),
             )
         return kept
+
+    def saved_sentence_lines(self, session_id: str) -> Sequence[int]:
+        """Archived lines saved from one session, read once by its page."""
+        return tuple(
+            row[0]
+            for row in self._db.execute(
+                "SELECT DISTINCT line_number FROM saved_sentence_lines "
+                "WHERE session_id=? ORDER BY line_number",
+                (session_id,),
+            )
+        )
 
     # -- writing ----------------------------------------------------------------------
 
@@ -714,14 +850,15 @@ class SqliteLearningStore:
 
     def _insert_level(self, level: StoredLevel) -> None:
         self._db.execute(
-            "INSERT OR REPLACE INTO level VALUES (1, ?, ?)",
+            "INSERT OR REPLACE INTO level (id, scheme, midpoint) VALUES (1, ?, ?)",
             (level.scheme, level.midpoint),
         )
 
     @_then_scrub
     def save_status(self, status: StoredStatus) -> None:
         self._db.execute(
-            "INSERT OR REPLACE INTO statuses VALUES (?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO statuses (entry_id, status, source, at) "
+            "VALUES (?, ?, ?, ?)",
             (status.entry_id, status.status, status.source, status.at.isoformat()),
         )
 
@@ -733,7 +870,8 @@ class SqliteLearningStore:
         # not INSERT OR REPLACE: replacing a row deletes it first, and its
         # saved words with it
         self._db.execute(
-            "INSERT INTO categories VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE "
+            "INSERT INTO categories (id, name, color, position) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (id) DO UPDATE "
             "SET name = excluded.name, color = excluded.color, "
             "position = excluded.position",
             (category.id, category.name, category.color, category.position),
@@ -744,16 +882,25 @@ class SqliteLearningStore:
     @_then_scrub
     def delete_category(self, category_id: str) -> None:
         # its saved words go with it (ON DELETE CASCADE)
-        if self._db.execute(
-            "DELETE FROM categories WHERE id = ?", (category_id,)
-        ).rowcount:
+        with _Transaction(self._db):
+            deleted = self._db.execute(
+                "DELETE FROM categories WHERE id = ?", (category_id,)
+            ).rowcount
+            self._db.execute(
+                "DELETE FROM saved_sentence_lines WHERE sentence_id NOT IN "
+                "(SELECT id FROM saved_sentences)"
+            )
+        if deleted:
             self._scrub()
 
     @_then_scrub
     def save_word(self, word: StoredSavedWord) -> None:
         replacing = self._has("saved_words", word.entry_id)
         self._db.execute(
-            "INSERT OR REPLACE INTO saved_words VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO saved_words "
+            "(entry_id, headword, traditional, reading, meaning, category_id, "
+            "source_sentence, source_translation, saved_at, note, note_edited_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 word.entry_id,
                 word.headword,
@@ -764,6 +911,8 @@ class SqliteLearningStore:
                 word.source_sentence,
                 word.source_translation,
                 word.saved_at.isoformat(),
+                word.note,
+                word.note_edited_at.isoformat() if word.note_edited_at else None,
             ),
         )
         if replacing:
@@ -784,33 +933,55 @@ class SqliteLearningStore:
             ).fetchone()
             is not None
         )
-        self._db.execute(
-            "INSERT OR REPLACE INTO saved_sentences VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                sentence.id,
-                sentence.original,
-                sentence.translation,
-                _parts_json(sentence.parts),
-                sentence.translation_language,
-                sentence.category_id,
-                sentence.saved_at.isoformat(),
-            ),
-        )
+        with _Transaction(self._db):
+            self._db.execute(
+                "INSERT OR REPLACE INTO saved_sentences "
+                "(id, original, translation, parts, translation_language, "
+                "category_id, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    sentence.id,
+                    sentence.original,
+                    sentence.translation,
+                    _parts_json(sentence.parts),
+                    sentence.translation_language,
+                    sentence.category_id,
+                    sentence.saved_at.isoformat(),
+                ),
+            )
+            if sentence.session_id is None or sentence.line_number is None:
+                self._db.execute(
+                    "DELETE FROM saved_sentence_lines WHERE sentence_id=?",
+                    (sentence.id,),
+                )
+            else:
+                self._db.execute(
+                    "INSERT INTO saved_sentence_lines VALUES (?, ?, ?) "
+                    "ON CONFLICT(sentence_id) DO UPDATE SET "
+                    "session_id=excluded.session_id, line_number=excluded.line_number",
+                    (sentence.id, sentence.session_id, sentence.line_number),
+                )
         if replacing:
             self._scrub()  # its old text goes
 
     @_then_scrub
     def delete_sentence(self, sentence_id: str) -> None:
-        if self._db.execute(
-            "DELETE FROM saved_sentences WHERE id = ?", (sentence_id,)
-        ).rowcount:
+        with _Transaction(self._db):
+            self._db.execute(
+                "DELETE FROM saved_sentence_lines WHERE sentence_id = ?", (sentence_id,)
+            )
+            deleted = self._db.execute(
+                "DELETE FROM saved_sentences WHERE id = ?", (sentence_id,)
+            ).rowcount
+        if deleted:
             self._scrub()
 
     @_then_scrub
     def save_deck_word(self, word: StoredDeckWord) -> None:
         replacing = self._has("deck_words", word.entry_id)
         self._db.execute(
-            "INSERT OR REPLACE INTO deck_words VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO deck_words "
+            "(entry_id, headword, traditional, reading, meaning, sentence, translation, "
+            "learned_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 word.entry_id,
                 word.headword,
@@ -839,7 +1010,7 @@ class SqliteLearningStore:
         with _Transaction(self._db):
             for table in _ANKI_TABLES.values():
                 self._db.executemany(
-                    f"INSERT OR REPLACE INTO {table} VALUES (?, ?)",
+                    f"INSERT OR REPLACE INTO {table} (entry_id, exported_at) VALUES (?, ?)",
                     [
                         (e.entry_id, e.exported_at.isoformat())
                         for t, e in rows
@@ -851,7 +1022,9 @@ class SqliteLearningStore:
     def save_load_words(self, words: Sequence[StoredLoadWord]) -> None:
         with _Transaction(self._db):
             self._db.executemany(
-                "INSERT OR REPLACE INTO load_words VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO load_words "
+                "(entry_id, standing, stage, meetings, by_hand, place, entered_at, "
+                "last_met, graduated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         w.entry_id,
@@ -872,7 +1045,9 @@ class SqliteLearningStore:
     def save_curriculum_words(self, words: Sequence[StoredCurriculumWord]) -> None:
         with _Transaction(self._db):
             self._db.executemany(
-                "INSERT OR REPLACE INTO curriculum_words VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO curriculum_words "
+                "(entry_id, standing, came, entered_at, days_met, last_day, sittings, "
+                "retired_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         w.entry_id,
@@ -954,7 +1129,8 @@ class SqliteLearningStore:
     def save_set_words(self, words: Sequence[StoredSetWord]) -> None:
         with _Transaction(self._db):
             self._db.executemany(
-                "INSERT OR REPLACE INTO set_words VALUES (?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO set_words (name, entry_id, sources, added_at) "
+                "VALUES (?, ?, ?, ?)",
                 [
                     (w.name, w.entry_id, ",".join(w.sources), w.added_at.isoformat())
                     for w in words
@@ -972,7 +1148,9 @@ class SqliteLearningStore:
     @_then_scrub
     def save_lookups(self, lookups: StoredLookups) -> None:
         self._db.execute(
-            "INSERT OR REPLACE INTO lookups VALUES (?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO lookups "
+            "(entry_id, pinned, hovered, last_at, pinned_since_known) "
+            "VALUES (?, ?, ?, ?, ?)",
             (
                 lookups.entry_id,
                 lookups.pinned,
@@ -1018,7 +1196,9 @@ class SqliteLearningStore:
     ) -> None:
         with _Transaction(self._db):
             self._db.executemany(
-                "INSERT OR REPLACE INTO exposures VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO exposures "
+                "(entry_id, heard, heard_by_you, heard_in_deck, first_heard, days_heard, "
+                "last_heard) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         c.entry_id,
@@ -1033,7 +1213,7 @@ class SqliteLearningStore:
                 ],
             )
             self._db.executemany(
-                "INSERT INTO daily_exposures VALUES (?, ?, ?) "
+                "INSERT INTO daily_exposures (day, entry_id, count) VALUES (?, ?, ?) "
                 "ON CONFLICT (day, entry_id) DO UPDATE SET count = count + excluded.count",
                 [
                     (day.isoformat(), entry_id, delta)
@@ -1046,7 +1226,7 @@ class SqliteLearningStore:
     def mark_handed_over(self, days: Iterable[date]) -> None:
         with _Transaction(self._db):
             self._db.executemany(
-                "INSERT OR IGNORE INTO handed_over_days VALUES (?)",
+                "INSERT OR IGNORE INTO handed_over_days (day) VALUES (?)",
                 [(day.isoformat(),) for day in days],
             )
 
@@ -1061,7 +1241,7 @@ class SqliteLearningStore:
     def add_coverage(self, changes: Iterable[StoredCoverage]) -> None:
         with _Transaction(self._db):
             self._db.executemany(
-                "INSERT INTO daily_coverage VALUES (?, ?, ?, ?) "
+                "INSERT INTO daily_coverage (day, known, deck, new) VALUES (?, ?, ?, ?) "
                 "ON CONFLICT (day) DO UPDATE SET known = known + excluded.known, "
                 "deck = deck + excluded.deck, new = new + excluded.new",
                 [(c.day.isoformat(), c.known, c.deck, c.new) for c in changes],
@@ -1071,7 +1251,7 @@ class SqliteLearningStore:
     def add_listening(self, listened: Iterable[StoredListening]) -> None:
         with _Transaction(self._db):
             self._db.executemany(
-                "INSERT INTO daily_listening VALUES (?, ?, ?) "
+                "INSERT INTO daily_listening (day, category, seconds) VALUES (?, ?, ?) "
                 "ON CONFLICT (day, category) DO UPDATE "
                 "SET seconds = seconds + excluded.seconds",
                 [(e.day.isoformat(), e.category, e.seconds) for e in listened],
@@ -1082,6 +1262,7 @@ class SqliteLearningStore:
             for table in (
                 "statuses",
                 "saved_words",
+                "saved_sentence_lines",
                 "saved_sentences",
                 "deck_words",
                 "anki_exports",
@@ -1441,7 +1622,7 @@ def _read(db: sqlite3.Connection) -> tuple[LearningSnapshot, _Tally]:
         saved_words=rows(
             "saved_words",
             "entry_id, headword, traditional, reading, meaning, category_id, "
-            "source_sentence, source_translation, saved_at",
+            "source_sentence, source_translation, saved_at, note, note_edited_at",
             _saved_word,
         ),
         exposures=_read_exposures(db, tally),
@@ -1553,7 +1734,6 @@ def _category(row: tuple[object, ...]) -> StoredCategory:
 
 
 def _saved_word(row: tuple[object, ...]) -> StoredSavedWord:
-    *text, saved_at = row
     (
         entry_id,
         headword,
@@ -1563,17 +1743,22 @@ def _saved_word(row: tuple[object, ...]) -> StoredSavedWord:
         category,
         sentence,
         translation,
-    ) = (_text(value) for value in text)
+        saved_at,
+        note,
+        note_edited_at,
+    ) = row
     return StoredSavedWord(
-        entry_id,
-        headword,
-        traditional,
-        reading,
-        meaning,
-        category,
-        sentence,
-        translation,
+        _text(entry_id),
+        _text(headword),
+        _text(traditional),
+        _text(reading),
+        _text(meaning),
+        _text(category),
+        _text(sentence),
+        _text(translation),
         _time(saved_at),
+        _text(note),
+        _time(note_edited_at) if note_edited_at is not None else None,
     )
 
 
@@ -1621,7 +1806,17 @@ def _link(value: object) -> tuple[int, int, int, int, bool]:
 
 
 def _sentence(row: tuple[object, ...]) -> StoredSentence:
-    sentence_id, original, translation, parts, language, category, saved_at = row
+    (
+        sentence_id,
+        original,
+        translation,
+        parts,
+        language,
+        category,
+        saved_at,
+        session_id,
+        line_number,
+    ) = row
     return StoredSentence(
         _text(sentence_id),
         _text(original),
@@ -1630,6 +1825,8 @@ def _sentence(row: tuple[object, ...]) -> StoredSentence:
         _text(language),
         _text(category),
         _time(saved_at),
+        None if session_id is None else _text(session_id),
+        None if line_number is None else _whole(line_number),
     )
 
 

@@ -46,14 +46,18 @@ class FakeOs:
 
     qt_platform = None  # Qt's own choice, as on Windows
 
-    def __init__(self, data: Path, held: bool) -> None:
+    def __init__(self, data: Path, settings: Path, held: bool) -> None:
         self.data = data
+        self.settings = settings
         self.lock = FakeLock(held)
         self.names: list[str] = []
         self.boxes: list[tuple[str, str]] = []
 
     def data_folder(self) -> Path:
         return self.data
+
+    def settings_folder(self) -> Path:
+        return self.settings
 
     def copy_lock(self, name: str) -> FakeLock:
         self.names.append(name)
@@ -83,7 +87,7 @@ def data(tmp_path: Path) -> Path:
 
 
 def _os(monkeypatch: pytest.MonkeyPatch, data: Path, held: bool) -> FakeOs:
-    fake = FakeOs(data, held)
+    fake = FakeOs(data, data.parent / "settings", held)
     monkeypatch.setattr(main, "os_adapters", lambda system=sys.platform: fake)
     return fake
 
@@ -128,6 +132,8 @@ def test_the_data_folder_is_the_apps_own_unless_one_is_given(
     assert copy is not None
     assert copy.name == one_copy.copy_name(data, one_copy.user())
     assert fake.names == [copy.name]
+    assert fake.data_folder() == data
+    assert fake.settings_folder() == data.parent / "settings"
 
 
 def test_a_second_start_has_the_first_shown_and_ends_with_0_having_opened_nothing(
@@ -164,8 +170,8 @@ def test_a_copy_that_doesnt_answer_is_said_in_the_learners_language(
     is the running copy's."""
     fake = _os(monkeypatch, data, held=True)
     _started(monkeypatch, one_copy.Start.NO_ANSWER)
-    data.mkdir()
-    settings = data / "settings.json"
+    fake.settings.mkdir()
+    settings = fake.settings / "settings.json"
     settings.write_bytes(json.dumps({"interface_language": "de"}).encode())
     languages: list[str | None] = []
 
@@ -178,7 +184,7 @@ def test_a_copy_that_doesnt_answer_is_said_in_the_learners_language(
     monkeypatch.setattr(main, "QApplication", lambda argv: qapp)
     monkeypatch.setattr(main, "start_interface_language", language)
 
-    assert _exit_code(partial(main.this_copy, ["--data", str(data)])) == 1
+    assert _exit_code(partial(main.this_copy, [])) == 1
     assert fake.boxes == [("Polyglotic", one_copy.not_answering())]
     assert languages == ["de"]
     assert settings.read_bytes() == json.dumps({"interface_language": "de"}).encode()

@@ -2,7 +2,7 @@
 said down to its counterpart in the translation, in the link's colour (the
 user's rehearsal feedback F7, polyglotic-hq 249, 2026-11-08: "The word
 links doesn't have arrow settings anymore (I like this option)"). 151 had
-retired it while a window underlined Arrows as Colours."""
+retired it while a window drew Arrows as Colours."""
 
 from dataclasses import replace
 
@@ -48,12 +48,12 @@ def test_a_curve_crosses_from_each_word_to_its_counterpart(
             plain = _bands(_rows_with(colours, "red"))
             assert len(plain) == 2
             assert all(last - first <= 5 * text_size for first, last in plain)
-            # Arrows: the upper word's underline runs on down, a curve, to the
-            # lower row - red all the way across the gap between the rows
+            # Arrows: a curve runs from the upper word to the lower row - red
+            # all the way across the gap between the rows
             white = _bands(_rows_with(arrows, "white"))
             red = _bands(_rows_with(arrows, "red"))
             top = red[0][0]
-            assert top > white[0][1]  # the underline, below the upper row
+            assert top > white[0][1]  # the curve starts below the upper row
             reach = max(b[1] for b in red if b[0] <= red[0][1] + 4 * text_size)
             assert reach - top > 10 * text_size, (words[1], text_size, red)
             # to the lower row's top - its line's top, above its glyphs by

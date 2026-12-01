@@ -220,6 +220,57 @@ def test_a_sentence_moves_category_and_is_deleted() -> None:
         vocab.save_sentence((), " ", "", "saved")
 
 
+def test_line_as_heard_survives_ten_edits_and_restore() -> None:
+    store = MemoryLearningStore()
+    vocab = vocabulary(store)
+    kept = vocab.save_sentence(
+        PARTS,
+        "我今天去超市买水果",
+        "I went to the supermarket today to buy fruit",
+        "saved",
+    )
+    for n in range(10):
+        edited = vocab.edit_sentence(kept.id, f"corrected {n}", f"fixed {n}")
+        assert edited.heard_original == "我今天去超市买水果"
+        assert edited.edited
+    restored = vocab.restore_as_heard(kept.id)
+    assert (restored.original, restored.translation, restored.edited) == (
+        "我今天去超市买水果",
+        "I went to the supermarket today to buy fruit",
+        False,
+    )
+    assert vocabulary(store).sentences == [restored]
+
+
+def test_line_as_heard_joins_every_part_with_script_appropriate_spacing() -> None:
+    parts = (
+        SentencePart("alpha"),
+        SentencePart(""),
+        SentencePart("beta"),
+        SentencePart("ab中"),
+        SentencePart("beta"),
+        SentencePart("alpha"),
+        SentencePart("中b"),
+        SentencePart("alpha"),
+        SentencePart("⺀b"),  # first code point of the CJK range
+        SentencePart("alpha"),
+        SentencePart("鿿b"),  # last code point of the CJK range
+    )
+    heard = SavedSentence("s", "", "", parts, "saved", AT).heard_original
+    assert heard == "alpha beta ab中beta alpha中b alpha⺀b alpha鿿b"
+
+
+def test_search_finds_edited_text_and_the_line_as_heard() -> None:
+    vocab = vocabulary(MemoryLearningStore())
+    kept = vocab.save_sentence(PARTS, "我今天去超市买水果", "buy fruit", "saved")
+    vocab.edit_sentence(kept.id, "The corrected line", "A fixed translation")
+    assert ids(vocab.find_sentences("corrected")) == [kept.id]
+    assert ids(vocab.find_sentences("超市")) == [kept.id]
+    # Saved-word containment follows the correction, not the old caption.
+    vocab.save(eid("超市"), "超市", "", "", "shop", "saved", LookupContext(""))
+    assert vocab.find_sentences(word=eid("超市")) == []
+
+
 def test_sentences_go_with_their_category_and_with_the_learning_data() -> None:
     store = MemoryLearningStore()
     vocab = vocabulary(store)
@@ -228,7 +279,8 @@ def test_sentences_go_with_their_category_and_with_the_learning_data() -> None:
     kept = vocab.save_sentence(PARTS, "买水果", "", "saved")
     vocab.remove_category(trip)
     assert vocab.sentences == [kept] and list(store.sentences) == [kept.id]
-    assert ids(vocab.find_sentences("超市")) == []
+    # The kept caption parts remain searchable even when displayed text differs.
+    assert ids(vocab.find_sentences("超市")) == [kept.id]
     vocab.delete_learning_data()
     assert vocab.sentences == [] and store.sentences == {}
     assert vocab.find_sentences() == []
@@ -266,3 +318,16 @@ def test_saved_sentences_are_read_when_first_wanted_not_at_the_start() -> None:
     vocab.save_sentence(PARTS, "我今天去超市", "", "saved")
     vocab.find_sentences("超市")
     assert store.reads == 1 and len(vocab.sentences) == 1
+
+
+def test_restore_sentence_and_restore_as_heard_are_both_there() -> None:
+    """actions-1's Undo and learning-E's restore once shared a name, and
+    the later definition replaced the Undo (polyglotic-hq 1163's base)."""
+    import inspect
+
+    from polyglotic_desktop.core.learning.vocabulary import Vocabulary
+
+    undo = inspect.signature(Vocabulary.restore_sentence).parameters
+    assert list(undo) == ["self", "sentence"]
+    as_heard = inspect.signature(Vocabulary.restore_as_heard).parameters
+    assert list(as_heard) == ["self", "sentence_id"]

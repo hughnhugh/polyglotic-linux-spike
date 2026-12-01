@@ -9,6 +9,7 @@ from tests.lexicon.sample import FakeDictionaryFile
 from polyglotic_desktop.core.lexicon.basic import BasicDictionary, absent
 from polyglotic_desktop.core.shared import EntryId
 from polyglotic_desktop.ports.dictionary import EntryRecord
+from polyglotic_desktop.ports.word_classes import WordClass
 from polyglotic_desktop.ports.word_split import SplitWord
 
 
@@ -73,6 +74,36 @@ def test_a_guess_is_tried_when_the_pack_knows_nothing_better() -> None:
     assert heads(BasicDictionary(SPANISH, split, "es"), "casándose") == ["casar"]
 
 
+def test_spanish_double_enclitics_reach_the_verbs_infinitive() -> None:
+    from polyglotic_desktop.adapters.spaced_split import SpacedSplit
+
+    file = FakeDictionaryFile(
+        [
+            record("wiktes:dar", "dar", "to give"),
+            record("wiktes:decir", "decir", "to say"),
+            record("wiktes:comer", "comer", "to eat"),
+        ],
+        {
+            "dar": ["wiktes:dar"],
+            "decir": ["wiktes:decir"],
+            "comer": ["wiktes:comer"],
+        },
+        lemmas={
+            "da": "dar",
+            "dando": "dar",
+            "diciendo": "decir",
+            "come": "comer",
+        },
+    )
+    spanish = BasicDictionary(file, SpacedSplit("es", simplemma=False), "es")
+
+    assert heads(spanish, "dámelo") == ["dar"]
+    assert heads(spanish, "decírselo") == ["decir"]
+    assert heads(spanish, "dándoselas") == ["dar"]
+    assert heads(spanish, "diciéndoselo") == ["decir"]
+    assert heads(spanish, "cómetelo") == ["comer"]
+
+
 def test_the_first_guess_that_finds_anything_is_the_one_shown() -> None:
     """Guesses come likeliest first (simplemma's lemma, then the word
     without a clitic): a later, far-fetched one isn't shown beside it - and
@@ -93,6 +124,31 @@ def test_an_analysers_lemma_in_context_comes_before_the_word_itself() -> None:
     )
     split = FakeSplit({"し": SplitWord(0, 0, lemmas=("する",), content=True)})
     assert heads(BasicDictionary(japanese, split, "ja"), "し") == ["する", "し"]
+
+
+def test_japanese_grammar_words_open_on_their_grammatical_entry() -> None:
+    grammar = ("て", "た", "ます", "は", "が", "を", "に", "で", "の", "と")
+    verb_words = {"た", "ます"}
+    records = []
+    by_word = {}
+    for word in grammar:
+        lexical = record(f"jmdict:{word}:lexical", word, "lexical sense")
+        wanted = WordClass.VERB if word in verb_words else WordClass.PARTICLE
+        grammatical = EntryRecord(
+            f"jmdict:{word}:grammar",
+            word,
+            "",
+            "",
+            ("grammatical sense",),
+            1,
+            sense_classes=((wanted,),),
+        )
+        records += [lexical, grammatical]
+        by_word[word] = [lexical.entry_id, grammatical.entry_id]
+    japanese = BasicDictionary(FakeDictionaryFile(records, by_word), FakeSplit(), "ja")
+
+    for word in grammar:  # every example in project 1144's brief
+        assert japanese.lookup(word)[0].entry_id == f"jmdict:{word}:grammar"
 
 
 def test_words_in_a_line_count_for_their_entries() -> None:

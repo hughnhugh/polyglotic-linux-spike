@@ -208,6 +208,9 @@ def words(qapp: QApplication) -> Iterator[Built]:
     for n in range(30):
         tools.vocabulary.add_category(f"Category {n}")
     shown(qapp, built, "words")
+    assert built.hub.words is not None
+    built.hub.words.tabs.setCurrentIndex(1)
+    qapp.processEvents()
     yield built
     built.close()
 
@@ -227,9 +230,11 @@ def test_a_category_renamed_leaves_the_page_and_the_keyboard_where_they_were(
 ) -> None:
     page = words.hub.words
     assert page is not None
-    field = name_field(words, 2)
+    field = name_field(words, 20)
     name = field.objectName()
-    at = scrolled_to(qapp, page, field)
+    # Categories now have their own compact tab, which need not make the
+    # outer page scroll even with a long category list.
+    at = page.verticalScrollBar().value()
     QTest.mouseClick(field, Qt.MouseButton.LeftButton)
     field.selectAll()
     QTest.keyClicks(field, "Verbs")

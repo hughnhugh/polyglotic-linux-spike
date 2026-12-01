@@ -75,6 +75,8 @@ class WordSpeech(QObject):
         self._serial = 0
         self.speaking: str | None = None
         """The key (`key`) of the word being said, if any."""
+        self.speaking_as: str | None = None
+        """A recorded dictionary form being played instead of the clicked form."""
         self._better = better
         self.notice: str | None = None
         """The key (`key`) of the word last played in a basic voice, while
@@ -144,9 +146,16 @@ class WordSpeech(QObject):
         chosen = self._choose(language, text, recorded_as)
         return chosen is not None and self._generated(*chosen)
 
-    def toggle(self, text: str, language: str, recorded_as: Sequence[str] = ()) -> None:
+    def toggle(
+        self,
+        text: str,
+        language: str,
+        recorded_as: Sequence[str] = (),
+        dictionary_form: str | None = None,
+    ) -> None:
         """A click on the button (or its key): says the word, or stops it.
-        A recording kept under one of `recorded_as` is played (`voice`)."""
+        A recording kept under one of `recorded_as` is played (`voice`).
+        `dictionary_form` is exposed for a card to label a lemma recording."""
         key = self.key(text, language)
         if self.speaking == key:
             self.stop()
@@ -160,6 +169,7 @@ class WordSpeech(QObject):
         self._serial += 1
         serial = self._serial
         self.speaking = key
+        self.speaking_as = said if said == dictionary_form and said != text else None
         self.speaker.say(
             said,
             voice,
@@ -172,6 +182,7 @@ class WordSpeech(QObject):
     def stop(self) -> None:
         if self.speaking is not None:
             self.speaking = None
+            self.speaking_as = None
             self.speaker.stop()
             self.changed.emit()
 
@@ -210,6 +221,7 @@ class WordSpeech(QObject):
     def _on_ended(self, serial: int, heard: bool) -> None:
         if serial == self._serial and self.speaking is not None:
             self.speaking = None
+            self.speaking_as = None
             self.changed.emit()
 
     def _look_again(self) -> None:

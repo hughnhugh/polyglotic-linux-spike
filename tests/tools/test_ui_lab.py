@@ -18,17 +18,25 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QLocale, QTranslator
 from PySide6.QtGui import QShowEvent
-from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QApplication,
+    QLabel,
+    QLineEdit,
+    QToolButton,
+    QWidget,
+)
 from tests import budget_judge
 from tests.budget_judge import Sampled, within
 from tools.ui_lab import __main__ as cli
-from tools.ui_lab import caption_window, lab, new_parts, pages
+from tools.ui_lab import caption_window, home, joined_window, lab, new_parts, pages
 
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui_next import caption_windows as caption_windows_module
 from polyglotic_desktop.ui_next import style
+from polyglotic_desktop.ui_next.main_window import MainWindow
 from polyglotic_desktop.ui_next.views.caption_window import StoredWindows
 from polyglotic_desktop.ui_next.words_page import WordsPage
 from tools import busy_pc, ci_lock, start_record, timing_record
@@ -65,6 +73,316 @@ def test_first_window_state_forgets_languages_from_earlier_states(
     finally:
         for close in reversed(state_lab.closing):
             close()
+
+
+def test_scrolled_back_transcript_is_the_standalone_state() -> None:
+    names = [state.name for state in new_parts.STATES + caption_window.STATES]
+
+    assert names.count("ui_next.transcript_scrolled_back") == 1
+    assert any(
+        state.name == "ui_next.transcript_scrolled_back" for state in new_parts.STATES
+    )
+
+
+def test_home_state_does_not_picture_its_joined_caption_window(tmp_path: Path) -> None:
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = home.wide(state_lab)
+    try:
+        assert [shown.objectName() for shown in lab.checks.shown_windows(window)] == [
+            "main_window"
+        ]
+    finally:
+        lab._close(app, state_lab, window)
+
+
+def test_page_switches_times_first_shows_after_the_pages_are_styled_ahead(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Decision 0158: `main` styles each page ahead a second after the start,
+    so a learner's first click restyles nothing, and `pages.window_with` times
+    first shows after it. The page-switch state (2026-11-07) predates 0158
+    and timed a restyle no learner meets (the train's lab, 2026-12-01: up to
+    26 ms of Settings' first show)."""
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    styled: set[int] = set()
+    first_shows: dict[str, bool] = {}
+    style_ahead, go_to = MainWindow.style_ahead, MainWindow.go_to
+
+    def ahead(self: MainWindow) -> None:
+        styled.add(id(self))
+        style_ahead(self)
+
+    def going(self: MainWindow, key: str) -> None:
+        first_shows.setdefault(key, id(self) in styled and not self._ahead)
+        go_to(self, key)
+
+    monkeypatch.setattr(MainWindow, "style_ahead", ahead)
+    monkeypatch.setattr(MainWindow, "go_to", going)
+    window = home.page_switches(state_lab)
+    try:
+        assert [first_shows[key] for key in ("account", "settings", "help")] == [
+            True,
+            True,
+            True,
+        ]
+    finally:
+        lab._close(app, state_lab, window)
+
+
+def test_words_full_finishes_on_progress_without_a_word_filter(tmp_path: Path) -> None:
+    """1251: its lookup timing must not leak Heard in into text-size variants."""
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = pages.words_full(state_lab)
+    try:
+        assert isinstance(window, MainWindow)
+        page = window.pages["words"]
+        assert isinstance(page, WordsPage)
+        assert page.tabs.currentIndex() == 3
+        assert not page.first.reading.isVisible()
+        assert page.first.sentences._opened_word is None
+        title = page.first.sentences.title
+        assert title is not None
+        assert title.text() == "Saved sentences"
+    finally:
+        lab._close(app, state_lab, window)
+
+
+def test_words_tab_saved_returns_once_export_is_shown(tmp_path: Path) -> None:
+    """The Saved tab's picture is its settled state: Export, shown a turn
+    after the tab, is in it (the train's lab at 53356cdca caught it either
+    way, by how long one pump took)."""
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = pages.words_tab_saved(state_lab)
+    assert isinstance(window, MainWindow)
+    page = window.pages["words"]
+    assert isinstance(page, WordsPage)
+    try:
+        assert page.first.export_card.isVisible()
+    finally:
+        lab._close(app, state_lab, window)
+
+
+def test_a_state_waits_for_a_search_s_clear_button_to_finish_fading(
+    tmp_path: Path,
+) -> None:
+    """The train's lab at 6bce61fac caught w4_words_met_30000's clear button
+    part-way through fading out, after the state cleared its search: the
+    state now waits for it (`clear_button_settled`), in and out."""
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    field = QLineEdit()
+    field.setClearButtonEnabled(True)
+    field.show()
+    try:
+        (button,) = field.findChildren(QToolButton)
+        field.setText("sky")
+        pages.clear_button_settled(state_lab, field)
+        assert float(button.property("opacity")) == 1.0
+        field.setText("")
+        state_lab.pump()
+        assert float(button.property("opacity")) > 0.0  # fading: the race
+        pages.clear_button_settled(state_lab, field)
+        assert float(button.property("opacity")) == 0.0
+    finally:
+        field.close()
+        field.deleteLater()
+
+
+def test_words_minimum_waits_for_cold_progress_detail(tmp_path: Path) -> None:
+    """1258: the minimum state returns only once both deferred cards are shown."""
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = pages.words_minimum(state_lab)
+    assert isinstance(window, MainWindow)
+    page = window.pages["words"]
+    assert isinstance(page, WordsPage)
+    try:
+        assert page.first.heard.isVisible()
+        assert page.first.words_card.isVisible()
+    finally:
+        lab._close(app, state_lab, window)
+
+
+@pytest.mark.parametrize("state", [caption_window.side_saved, joined_window.side_all])
+def test_lab_side_states_open_the_retained_panel_with_the_release_switch_off(
+    tmp_path: Path, state: Callable[[lab.Lab], QWidget]
+) -> None:
+    """The lab runs outside pytest's `side_panel_offered` fixture: its side
+    states switch the retained panel on for themselves, and leave 0.1.15's
+    switch off for every other state (polyglotic-hq 1322; DECISIONS #286)."""
+    from polyglotic_desktop.ui_next import caption_window as live
+
+    assert live.SIDE_PANEL_OFFERED is False
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = state(state_lab)
+    try:
+        assert getattr(window, "side_panel", None) is not None
+        assert live.SIDE_PANEL_OFFERED is False
+    finally:
+        lab._close(app, state_lab, window)
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_caption_side_saved_is_seeded_through_the_window_model(
+    tmp_path: Path,
+) -> None:
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = caption_window.side_saved(state_lab)
+    try:
+        assert window.side_panel is not None
+        assert window.side_panel.tabs.currentIndex() == 0
+        assert window.side_panel.saved.count() == 2
+        assert window.controls["saved_sentences"].text().startswith("2 saved sentence")
+    finally:
+        lab._close(app, state_lab, window)
+
+
+@pytest.mark.parametrize(
+    ("state", "source", "rows"),
+    [
+        (joined_window.side_all, "Discord\n", None),
+        (joined_window.side_one, "Discord", 2),
+        (joined_window.side_with_you, "You\n", None),
+    ],
+)
+@pytest.mark.usefixtures("side_panel_offered")
+def test_joined_side_states_show_the_named_tab_source_and_rows(
+    tmp_path: Path,
+    state: Callable[[lab.Lab], QWidget],
+    source: str,
+    rows: int | None,
+) -> None:
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = state(state_lab)
+    try:
+        assert isinstance(window, joined_window.JoinedWindow)
+        assert window.side_panel is not None
+        panel = window.side_panel
+        if rows is None:
+            assert panel.tabs.currentIndex() == 1
+            shown = [
+                panel.transcript.item(n).text() for n in range(panel.transcript.count())
+            ]
+            assert any(line.startswith(source) for line in shown)
+        else:
+            assert panel.tabs.currentIndex() == 0
+            assert panel.saved.count() == rows
+            checked = panel.filters.findChildren(QAbstractButton)
+            assert next(
+                button for button in checked if button.text() == source
+            ).isChecked()
+    finally:
+        lab._close(app, state_lab, window)
+
+
+@pytest.mark.usefixtures("side_panel_offered")
+def test_two_side_returns_two_separate_windows_with_their_own_panels(
+    tmp_path: Path,
+) -> None:
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    screen = joined_window.two_side(state_lab)
+    try:
+        assert isinstance(screen, caption_window._Screen)
+        assert len(screen.windows) == 2
+        for window in screen.windows:
+            assert window.host is None
+            assert window.side_panel is not None and window.side_panel.isVisible()
+            assert (
+                window.controls["saved_sentences"].text().startswith("0 saved sentence")
+            )
+            assert window.controls["saved_sentences"].isVisible()
+    finally:
+        lab._close(app, state_lab, screen)
+
+
+@pytest.mark.parametrize(
+    ("state", "heading"),
+    [
+        (joined_window.side_all, "Video Player\n"),
+        (joined_window.side_with_you, "You\n"),
+    ],
+)
+@pytest.mark.usefixtures("side_panel_offered")
+def test_reframed_transcripts_put_the_point_in_the_visible_list(
+    tmp_path: Path,
+    state: Callable[[lab.Lab], QWidget],
+    heading: str,
+) -> None:
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = state(state_lab)
+    try:
+        assert isinstance(window, joined_window.JoinedWindow)
+        assert window.side_panel is not None
+        transcript = window.side_panel.transcript
+        item = next(
+            transcript.item(n)
+            for n in range(transcript.count())
+            if transcript.item(n).text().startswith(heading)
+        )
+        assert transcript.viewport().rect().intersects(transcript.visualItemRect(item))
+        if heading == "Video Player\n":
+            row = transcript.row(item)
+            neighbours = (transcript.item(row - 1), transcript.item(row + 1))
+            assert all("\n" in neighbour.text() for neighbour in neighbours)
+            assert all(
+                transcript.viewport()
+                .rect()
+                .intersects(transcript.visualItemRect(neighbour))
+                for neighbour in neighbours
+            )
+    finally:
+        lab._close(app, state_lab, window)
+
+
+@pytest.mark.parametrize(("note", "shown"), [(True, "Use this"), (False, "")])
+def test_word_note_states_open_saved_words_on_the_named_row(
+    tmp_path: Path, note: bool, shown: str
+) -> None:
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = pages.word_note(state_lab, note=note)
+    try:
+        assert isinstance(window, MainWindow)
+        page = window.pages["words"]
+        assert isinstance(page, WordsPage)
+        assert page.tabs.currentIndex() == 1
+        first = page.first.saved.words.items[0]
+        text = page.first.rows.text(first.entry_id)
+        assert text is not None and text.headword == "日月"
+        if shown:
+            assert first.note.startswith(shown)
+        else:
+            assert first.note == ""
+    finally:
+        lab._close(app, state_lab, window)
+
+
+def test_word_note_scroll_range_stays_settled_for_500_ms(tmp_path: Path) -> None:
+    """1340: the Saved words picture waits for its deferred height changes."""
+    app = lab.application()
+    state_lab = lab.Lab(app, tmp_path)
+    window = pages.word_note(state_lab, note=True)
+    try:
+        assert isinstance(window, MainWindow)
+        page = window.pages["words"]
+        assert isinstance(page, WordsPage)
+        lab.layout_settled(state_lab, window)
+        settled_maximum = page.first.saved.verticalScrollBar().maximum()
+        deadline = time.monotonic() + 0.5
+        while time.monotonic() < deadline:
+            state_lab.pump()
+        assert page.first.saved.verticalScrollBar().maximum() == settled_maximum
+    finally:
+        lab._close(app, state_lab, window)
 
 
 @contextlib.contextmanager

@@ -12,18 +12,37 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from PySide6.QtWidgets import QApplication
+from tests import budget_judge
 from tools.rebuild_fixtures import ladder
 from tools.rebuild_fixtures.learning import DEFAULT_OUT
 from tools.rebuild_fixtures.store_dump import dump, materialise
 
 from polyglotic_desktop.adapters.sqlite_learning import (
+    _MIGRATION_DIGEST_COLUMNS,
     VERSION,
+    LearningStoreMigrationError,
     SqliteLearningStore,
+    _migration_digest,
+    _stored_columns,
     level_file,
 )
+from polyglotic_desktop.perf.budgets import Budget
 
 LADDER = DEFAULT_OUT / "ladder"
 VERSIONS = range(1, VERSION + 1)
+
+# An upgrade runs this check once for each version it crosses. At 30,000 words,
+# each check's valid range is 0 through this many milliseconds; the 150 ms cap
+# preserves learner data without charging ordinary starts that do not migrate.
+MIGRATION_DIGEST_BUDGET_MS = 150.0
+MIGRATION_DIGEST_WORDS = 30_000
+MIGRATION_DIGEST_RUNS = 9
+MIGRATION_DIGEST_BUDGET = Budget(
+    "migration_digest",
+    MIGRATION_DIGEST_BUDGET_MS,
+    "one upgrade rung's two SQL digests over 30,000 words",
+)
 
 
 def _rung(version: int) -> str:
@@ -73,6 +92,116 @@ def test_each_rung_upgrades_to_what_was_recorded(version: int, tmp_path: Path) -
     found = ladder.upgraded(_rung(version), tmp_path)
     assert found["file"]["user_version"] == VERSION
     assert ladder._text(found) == _recorded(f"v{version:02d}.json")
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_each_rung_keeps_the_digest_of_every_old_column(
+    version: int, tmp_path: Path
+) -> None:
+    path = materialise(_rung(version), tmp_path / "learning.sqlite")
+    db = sqlite3.connect(path)
+    columns = _stored_columns(db)
+    before = _migration_digest(db, columns)
+    db.close()
+    SqliteLearningStore(path).close()
+    db = sqlite3.connect(path)
+    assert _migration_digest(db, columns) == before
+    db.close()
+
+
+def test_version_11_declares_only_the_old_columns_its_sql_uses() -> None:
+    """The narrow check is sound: every old column named by v11 SQL is covered;
+    an untouched value is excluded and the recorded-rung test proves it stays put.
+    """
+    assert _MIGRATION_DIGEST_COLUMNS[10] == {
+        "daily_exposures": ("day", "entry_id", "count"),
+        "exposures": ("entry_id", "heard", "first_heard"),
+    }
+    assert "heard_by_you" not in _MIGRATION_DIGEST_COLUMNS[10]["exposures"]
+
+
+def test_a_partial_replace_refuses_the_whole_migration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = materialise(_rung(10), tmp_path / "learning.sqlite")
+    before = dump(path)
+    partial_replace = (
+        "INSERT OR REPLACE INTO exposures "
+        "(entry_id, heard, heard_by_you, heard_in_deck) "
+        "SELECT entry_id, heard, heard_by_you, heard_in_deck FROM exposures"
+    )
+    migrations = (
+        *ladder.sqlite_learning._MIGRATIONS[:10],
+        (*ladder.sqlite_learning._MIGRATIONS[10], partial_replace),
+        *ladder.sqlite_learning._MIGRATIONS[11:],
+    )
+    monkeypatch.setattr(ladder.sqlite_learning, "_MIGRATIONS", migrations)
+
+    with pytest.raises(LearningStoreMigrationError, match="upgrade was refused"):
+        SqliteLearningStore(path)
+
+    assert dump(path) == before
+    assert caplog.messages == [
+        "the learning data upgrade was refused: LearningStoreMigrationError"
+    ]
+
+
+def test_the_ladder_digest_catches_a_migration_that_drops_a_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise an actual rung, rather than merely inspecting migration SQL."""
+    path = materialise(_rung(10), tmp_path / "learning.sqlite")
+    migrations = (
+        *ladder.sqlite_learning._MIGRATIONS[:10],
+        (
+            *ladder.sqlite_learning._MIGRATIONS[10],
+            (
+                "DELETE FROM exposures WHERE entry_id = "
+                "(SELECT entry_id FROM exposures LIMIT 1)"
+            ),
+        ),
+        *ladder.sqlite_learning._MIGRATIONS[11:],
+    )
+    monkeypatch.setattr(ladder.sqlite_learning, "_MIGRATIONS", migrations)
+
+    with pytest.raises(LearningStoreMigrationError):
+        SqliteLearningStore(path)
+
+
+def test_a_digest_check_at_30000_words_is_within_one_upgrades_budget(
+    tmp_path: Path,
+) -> None:
+    """The budget judge holds the median of nine complete before/after checks."""
+    qapp = QApplication.instance() or QApplication([])
+    assert isinstance(qapp, QApplication)
+    source = materialise(_rung(10), tmp_path / "source.sqlite")
+    db = sqlite3.connect(source)
+    db.execute("DELETE FROM exposures")
+    db.executemany(
+        "INSERT INTO exposures "
+        "(entry_id, heard, heard_by_you, heard_in_deck, first_heard) "
+        "VALUES (?, 1, 0, 0, '2026-01-01')",
+        ((f"made-up:{number}",) for number in range(MIGRATION_DIGEST_WORDS)),
+    )
+    db.commit()
+    db.close()
+
+    db = sqlite3.connect(source)
+    columns = _MIGRATION_DIGEST_COLUMNS[10]
+
+    def check() -> None:
+        before = _migration_digest(db, columns)
+        assert _migration_digest(db, columns) == before
+
+    try:
+        budget_judge.within(
+            MIGRATION_DIGEST_BUDGET,
+            lambda: budget_judge.sampled(
+                qapp, [check] * MIGRATION_DIGEST_RUNS, warm=False
+            ),
+        )
+    finally:
+        db.close()
 
 
 def _as_dumped(value: object) -> object:

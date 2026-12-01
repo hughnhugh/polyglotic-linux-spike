@@ -106,7 +106,7 @@ def test_the_build_before_the_switch_runs_after_this_one_and_loses_nothing(
     # this build runs: the settings migrated, then changed in the new interface
     desktop = DesktopApp(store, None, FakeAppList())
     built = new_interface(desktop, store, None, per_app=True)
-    assert built.windows.preset_menu.video_lines_shown == 2
+    assert built.windows.preset_menu.video_lines_shown == 1
     built.windows.video_lines_wanted.emit(1)
     built.windows.set_captioned([("Video Player", PLAYER)])
     built.windows.windows["Video Player"].set_language("ko")

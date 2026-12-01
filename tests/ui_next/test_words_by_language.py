@@ -10,6 +10,7 @@ from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 from tests.lexicon.sample import chinese_sample, english_sample
 from tests.ui.fakes import MemorySettingsStore, tools_for
+from tests.ui_next.test_words import open_tab
 
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.lexicon.english import EnglishDictionary
@@ -80,6 +81,8 @@ def shown(learners: list[LearningTools], opened: OpenLanguages) -> WordsPage:
     page.resize(900, 700)
     page.show()
     settle()
+    page.learning_changed()
+    settle()
     return page
 
 
@@ -87,6 +90,7 @@ def test_with_one_language_the_page_has_no_heading_and_is_open(
     qapp: QApplication,
 ) -> None:
     page = shown([chinese()], OpenLanguages())
+    open_tab(page, 3)
     (section,) = page.sections
     assert not section.heading.isVisible()
     assert section.words.isVisible() and page.first.words.isVisible()
@@ -97,6 +101,7 @@ def test_each_language_has_a_heading_with_its_count_and_opens_and_closes(
 ) -> None:
     zh, en = chinese(), english()
     page = shown([zh, en], OpenLanguages())
+    open_tab(page, 2)
     first, second = page.sections
     assert first.heading.isVisible() and second.heading.isVisible()
     assert first.words.isVisible() and not second.words.isVisible()
@@ -115,6 +120,99 @@ def test_each_language_has_a_heading_with_its_count_and_opens_and_closes(
     first.heading.click()  # closed
     settle()
     assert not first.words.isVisible() and first.heading.text().startswith("▸  ")
+
+
+def test_two_languages_contribute_to_each_tab_and_to_the_counts(
+    qapp: QApplication,
+) -> None:
+    zh, en = chinese(), english()
+    page = shown([zh, en], OpenLanguages())
+    page.sections[1].heading.click()
+    settle()
+    expected = (
+        sum(len(learner.vocabulary.sentences) for learner in (zh, en)),
+        sum(len(learner.vocabulary.saved_words) for learner in (zh, en)),
+        sum(len(learner.vocabulary.keep_hearing(50)) for learner in (zh, en)),
+    )
+    for tab, count in enumerate(expected):
+        assert page.tabs.tabText(tab).endswith(f"({count})")
+    surfaces = (
+        "sentences",
+        "saved_card",
+        "hearing_card",
+        "level_card",
+    )
+    for tab, surface in enumerate(surfaces):
+        open_tab(page, tab)
+        assert all(getattr(words, surface).isVisible() for words in page.languages)
+
+
+def test_no_words_yet_still_shows_zero_count_tabs(qapp: QApplication) -> None:
+    tools = tools_for(ChineseDictionary(chinese_sample()), "hsk-2025")
+    page = shown([tools], OpenLanguages())
+    assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == [
+        "Sentences (0)",
+        "Saved words (0)",
+        "Repeated (0)",
+        "Progress",
+    ]
+    assert page.first.sentences.empty.isVisible()
+
+
+def test_showing_words_counts_badges_without_read_ahead(qapp: QApplication) -> None:
+    """1271: a learner without dictionary read-ahead still gets counts."""
+    learner = chinese()
+    page = WordsPage(learner, None)
+    assert page.tabs.tabText(0) == "Sentences"
+
+    page.resize(900, 700)
+    page.show()
+    qapp.processEvents()
+
+    assert [page.tabs.tabText(i) for i in range(3)] == [
+        "Sentences (0)",
+        "Saved words (0)",
+        "Repeated (0)",
+    ]
+
+
+def test_start_waits_for_read_ahead_before_counting_vocabulary(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """1271: neither paint nor the gap before prepare reads badge data."""
+    refreshes = 0
+    real = WordsPage._refresh_tabs
+
+    def refresh(page: WordsPage) -> None:
+        nonlocal refreshes
+        refreshes += 1
+        real(page)
+
+    monkeypatch.setattr(WordsPage, "_refresh_tabs", refresh)
+    learner = chinese()
+    page = WordsPage(learner, None)
+    during_construction = refreshes
+
+    qapp.processEvents()  # main's window-to-first-paint event turn
+    assert refreshes == during_construction
+    # There must be no hook for main to synchronously count in the gap after
+    # paint and before prepare; read_ahead_done is the startup trigger.
+    assert not hasattr(page, "after_first_paint")
+    learner.reading_ahead = True
+    page.resize(900, 700)
+    page.show()
+    page.learning_changed()
+    qapp.processEvents()
+    # showEvent offers a refresh, but its read-ahead guard must leave the
+    # uncounted labels untouched (and read no vocabulary).
+    assert refreshes == during_construction + 1
+    assert page.tabs.tabText(0) == "Sentences"
+
+    learner.reading_ahead = False
+    page.learning_changed()  # as read_ahead_done is wired in main
+    qapp.processEvents()
+    assert refreshes > during_construction
+    assert page.tabs.tabText(2).startswith("Repeated (")
 
 
 def test_the_open_state_is_kept_for_next_time(qapp: QApplication) -> None:
@@ -225,3 +323,36 @@ def test_a_closed_section_says_how_many_words_it_holds(qapp: QApplication) -> No
         f"▸  {heading('en', len(en.vocabulary.met_words()))}"
     )
     assert heading("en", None) == "English"
+
+
+def test_both_section_counts_wait_for_read_ahead(qapp: QApplication) -> None:
+    """1272: neither open nor closed heading reads vocabulary at startup;
+    both acquire their count when read-ahead announces that it is done."""
+    zh, en = chinese(), english()
+    zh.reading_ahead = en.reading_ahead = True
+    reads = [0, 0]
+    originals = [zh.vocabulary.met_words, en.vocabulary.met_words]
+
+    def counted(at: int):
+        def read():
+            reads[at] += 1
+            return originals[at]()
+
+        return read
+
+    zh.vocabulary.met_words = counted(0)  # type: ignore[method-assign]
+    en.vocabulary.met_words = counted(1)  # type: ignore[method-assign]
+    page = shown([zh, en], OpenLanguages())
+    assert reads == [0, 0]
+    assert [section.heading.text() for section in page.sections] == [
+        "▾  Chinese",
+        "▸  English",
+    ]
+
+    zh.reading_ahead = en.reading_ahead = False
+    page.learning_changed()
+    settle()
+
+    assert reads == [1, 1]
+    assert page.sections[0].heading.text().startswith("▾  Chinese · ")
+    assert page.sections[1].heading.text().startswith("▸  English · ")

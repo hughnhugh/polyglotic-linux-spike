@@ -67,7 +67,16 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 
 import numpy as np
-from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+)
 from PySide6.QtGui import (
     QAccessible,
     QColor,
@@ -117,6 +126,7 @@ CHECKS = (
     "keyboard",
     "horizontal_scrollbar",
     "minimum_size",
+    "empty_content",
 )
 SMALLEST_PX = 12.0
 CONTRAST = 4.5
@@ -312,9 +322,48 @@ def inspect(
         found.notes += order
         found.findings += _scrollbars(window)
         found.findings += _squashed(window)
+        content = _content_text(window, pieces)
+        found.findings += _empty_content(window, content)
+        found.notes.append(f"visible content text: {len(content)}")
         found.words += [w for w in _words(window) if w not in found.words]
     found.findings = [_waive(state, f) for f in _unique(found.findings)]
     return found
+
+
+def _content_text(window: QWidget, pieces: list["TextPiece"]) -> list["TextPiece"]:
+    """Readable painted text intersecting the visible page (or standalone widget)."""
+    stack = getattr(window, "stack", None)
+    content = stack if isinstance(stack, QWidget) else window
+    top_left = content.mapTo(window, QPoint(0, 0))
+    area = QRectF(top_left.x(), top_left.y(), content.width(), content.height())
+    return [
+        piece
+        for piece in pieces
+        if not piece.icon
+        and piece.shown.width() > 0
+        and piece.shown.height() > 0
+        and area.contains(piece.shown)
+        and piece.shown.contains(piece.rect)
+        and piece.fully_shown
+    ]
+
+
+def _empty_content(window: QWidget, pieces: list["TextPiece"]) -> list[Finding]:
+    """Every pictured state must draw readable content, not merely an icon."""
+    sidebar = getattr(window, "sidebar", None)
+    stack = getattr(window, "stack", None)
+    if pieces:
+        return []
+    content = (
+        stack if isinstance(sidebar, QWidget) and isinstance(stack, QWidget) else window
+    )
+    return [
+        Finding(
+            "empty_content",
+            where(content),
+            "the pictured content has no visible readable text",
+        )
+    ]
 
 
 def shown_windows(widget: QWidget) -> list[QWidget]:
@@ -397,6 +446,10 @@ class TextPiece:
     run: str | None = None
     """That run's text, when it has boxes, `japanese` or `chinese` and is
     kept (`_kept`)."""
+    fully_shown: bool = True
+    """The actual (possibly non-rectangular) paint clip contains the text."""
+    visible_region: QRegion | None = field(default=None, compare=False)
+    """The actual paint clip, for runs Qt divides between format ranges."""
 
 
 class _TextRecorder(QPaintEngine):
@@ -410,6 +463,7 @@ class _TextRecorder(QPaintEngine):
         self._opacity = 1.0
         self._transform = QTransform()
         self._clip: QRectF | None = None
+        self._clip_region: QRegion | None = None
         self._clip_on = False
         # the run being drawn: its first piece's index, its text and font,
         # and where its last piece ended (x, baseline) - caption text too,
@@ -448,7 +502,7 @@ class _TextRecorder(QPaintEngine):
     def new_widget(self, widget: QWidget) -> None:
         self.end_run()
         self.widget = widget
-        self._clip, self._clip_on = None, False
+        self._clip, self._clip_region, self._clip_on = None, None, False
 
     def updateState(self, state: QPaintEngineState) -> None:
         dirty = state.state()
@@ -459,23 +513,34 @@ class _TextRecorder(QPaintEngine):
         if dirty & (flags.DirtyClipRegion | flags.DirtyClipPath):
             # the clip is given as the painter had it: map it as drawn now
             region = state.clipRegion()
-            area = (
-                QRectF(region.boundingRect())
-                if dirty & flags.DirtyClipRegion
-                else state.clipPath().boundingRect()
+            mapped_region = (
+                self._transform.map(region)
+                if not region.isEmpty()
+                else QRegion(
+                    self._transform.map(state.clipPath()).toFillPolygon().toPolygon(),
+                    Qt.FillRule.OddEvenFill,
+                )
             )
-            mapped = self._transform.mapRect(area)
+            area = QRectF(mapped_region.boundingRect())
+            mapped = area
             operation = state.clipOperation()
-            if operation == Qt.ClipOperation.NoClip:
+            if operation == Qt.ClipOperation.NoClip and mapped_region.isEmpty():
                 self._clip = None
+                self._clip_region = None
             elif operation == Qt.ClipOperation.IntersectClip and self._clip is not None:
                 self._clip = self._clip.intersected(mapped)
+                if self._clip_region is not None:
+                    self._clip_region &= mapped_region
             else:
                 self._clip = mapped
+                self._clip_region = mapped_region
         if dirty & (
             flags.DirtyClipEnabled | flags.DirtyClipRegion | flags.DirtyClipPath
         ):
-            self._clip_on = state.isClipEnabled() and self._clip is not None
+            # Some paint engines report ``isClipEnabled`` false while delivering
+            # a DirtyClipRegion update. The region itself is the authoritative
+            # state for this recorder.
+            self._clip_on = self._clip_region is not None
 
     def drawPixmap(
         self, r: QRectF | QRect, pm: QPixmap | QImage, sr: QRectF | QRect, /
@@ -506,8 +571,15 @@ class _TextRecorder(QPaintEngine):
             )
         )
         shown = QRectF(self.systemClip().boundingRect())
+        visible_region = self.systemClip()
         if self._clip_on and self._clip is not None:
             shown = shown.intersected(self._clip) if not shown.isEmpty() else self._clip
+            if self._clip_region is not None:
+                visible_region = (
+                    visible_region.intersected(self._clip_region)
+                    if not visible_region.isEmpty()
+                    else self._clip_region
+                )
         px = font.pixelSize() if font.pixelSize() > 0 else font.pointSizeF() * 96 / 72
         # Fallback glyphs in one layout share the requested font. A span with
         # its own font (such as a translated label) needs its own check.
@@ -536,9 +608,14 @@ class _TextRecorder(QPaintEngine):
                 # an icon font first; the interface's list ends in one for
                 # the symbols other fonts lack, which doesn't make text an icon
                 (font.families() or [font.family()])[0] in ICON_FONTS
-                or not readable(text),  # "×", "+", "⚙": a symbol is an icon
+                or (not _is_content(widget) and not readable(text)),
+                # A glyph run reaches a custom paint engine as placeholder
+                # punctuation (Qt commonly says "…"), not its source text.
+                # On a caption/card surface a non-icon font is readable content.
                 color,
                 _kept(widget, text),
+                fully_shown=visible_region.contains(rect.toAlignedRect()),
+                visible_region=visible_region,
             )
         )
 
@@ -782,8 +859,10 @@ def _text_findings(pieces: list[TextPiece], photo: QImage) -> list[Finding]:
     japanese: dict[tuple[str, str], list[str]] = {}
     chinese: dict[tuple[str, str], list[str]] = {}
     low: dict[tuple[str, str, str, float], list[float]] = {}
-    whole = {_spot(p) for p in pieces if not _cut(p)}
+    whole = _whole_spots(pieces)
     for piece in pieces:
+        if _covered_by_pinned_content(piece):
+            continue  # recorded while scrolled underneath, but not in the picture
         seen = piece.rect.intersected(piece.shown) if _bounded(piece) else piece.rect
         if seen.width() < 1 or seen.height() < 1:
             continue  # drawn, but clipped wholly out of view: nobody sees it
@@ -876,6 +955,73 @@ def _text_findings(pieces: list[TextPiece], photo: QImage) -> list[Finding]:
             )
         )
     return found
+
+
+def _whole_spots(pieces: list[TextPiece]) -> set[tuple[int, int, int, int]]:
+    """Runs fully painted, including lines divided between format clips.
+
+    ``QTextLayout.draw`` paints one formatted line as copies of the whole text,
+    each clipped to its format range. No copy contains the whole extent, but
+    their clips together do. Judge the union rather than reporting every
+    intentional fragment as clipped.
+    """
+    grouped: dict[tuple[int, int, int, int], list[TextPiece]] = {}
+    for piece in pieces:
+        grouped.setdefault(_spot(piece), []).append(piece)
+    whole: set[tuple[int, int, int, int]] = set()
+    for spot, group in grouped.items():
+        visible = QRegion()
+        for piece in group:
+            if not _cut(piece):
+                whole.add(spot)
+                break
+            visible |= piece.visible_region or QRegion(piece.shown.toAlignedRect())
+        else:
+            if len(group) > 1 and visible.contains(group[0].rect.toAlignedRect()):
+                whole.add(spot)
+    return whole
+
+
+PINNED_CONTENT = ("PinnedCard", "look.preview_band")
+"""Containers intentionally stacked over a scrolling page's content."""
+
+
+def _covered_by_pinned_content(piece: TextPiece) -> bool:
+    """Whether a pinned sibling covers all of a recorded text piece.
+
+    ``QWidget.render`` asks obscured children to paint too. The recorder
+    therefore sees their text even though the window photograph contains only
+    the raised pinned card. Checks must describe what the learner can see.
+    """
+    under = piece.widget
+    window = under.window()
+    seen = piece.rect.intersected(piece.shown) if _bounded(piece) else piece.rect
+    visible = QRegion(seen.toAlignedRect())
+    for candidate in window.findChildren(QWidget):
+        if candidate.objectName() not in PINNED_CONTENT or not candidate.isVisible():
+            continue
+        if not _stacked_above(candidate, under):
+            continue
+        at = candidate.mapTo(window, QPoint(0, 0))
+        visible -= QRect(at.x(), at.y(), candidate.width(), candidate.height())
+    return visible.isEmpty()
+
+
+def _stacked_above(over: QWidget, under: QWidget) -> bool:
+    """Whether ``over`` is on a sibling branch painted after ``under``."""
+    if over.isAncestorOf(under):
+        return False
+    under_branch = under
+    while under_branch.parentWidget() is not over.parentWidget():
+        parent = under_branch.parentWidget()
+        if not isinstance(parent, QWidget):
+            return False
+        under_branch = parent
+    parent = over.parentWidget()
+    if not isinstance(parent, QWidget):
+        return False
+    siblings = [child for child in parent.children() if isinstance(child, QWidget)]
+    return siblings.index(over) > siblings.index(under_branch)
 
 
 def _emoji(piece: TextPiece) -> bool:

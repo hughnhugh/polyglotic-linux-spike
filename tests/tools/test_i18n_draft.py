@@ -5,6 +5,7 @@ the language."""
 
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QTranslator
@@ -142,6 +143,58 @@ def test_a_language_with_unknown_count_rules_isnt_drafted(
 ) -> None:
     assert i18n.main(["draft", "xx"]) == 2
     assert "plural forms" in capsys.readouterr().out
+
+
+def test_same_as_english_translations_are_reported_form_by_form(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    messages = [
+        extract.Message("C", "Account"),
+        extract.Message("C", "{%1}"),
+        extract.Message("C", "items", numerus=True),
+        extract.Message("C", "Anki"),
+    ]
+    catalog = ts.TsFile(
+        "xx",
+        {
+            messages[0].key: ts.Translation((" Account ",)),
+            messages[1].key: ts.Translation(("{%1}",)),
+            messages[2].key: ts.Translation(("Artikel", "items")),
+            messages[3].key: ts.Translation(("Anki",)),
+        },
+    )
+    monkeypatch.setattr(i18n, "TS_DIR", tmp_path)
+    monkeypatch.setattr(i18n, "LANGUAGES", {"xx": False})
+    monkeypatch.setattr(
+        extract, "read", lambda: SimpleNamespace(messages=messages, problems=[])
+    )
+    path = i18n.ts_path("xx")
+    path.write_text(ts.write(path, "xx", messages, catalog), encoding="utf-8")
+    allow = tmp_path / "SAME-AS-ENGLISH.tsv"
+    allow.write_text(
+        "language\tcontext\tsource\treason\nxx\tC\tAnki\tbrand name\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(draft, "SAME_AS_ENGLISH", allow)
+
+    assert i18n.problems() == [
+        "polyglotic_xx.ts: 'Account' ( Account ) is its English",
+        "polyglotic_xx.ts: 'items' (items) is its English",
+    ]
+
+
+def test_the_drafter_refuses_same_as_english(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    message = extract.Message("C", "Account")
+    answers = tmp_path / "answers.tsv"
+    answers.write_text(f"{draft.message_id(message.key)}\tAccount\n", encoding="utf-8")
+    monkeypatch.setattr(draft, "SAME_AS_ENGLISH", tmp_path / "missing.tsv")
+
+    found = draft.read_answers(answers, "de", [message])
+
+    assert found.drafted == {}
+    assert found.refused == ["same as English: 'Account'"]
 
 
 def test_the_glossary_is_read_from_its_table(

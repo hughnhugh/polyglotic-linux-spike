@@ -39,6 +39,7 @@ from polyglotic_desktop.ui.recorded_captions import (
     finished,
     live,
 )
+from polyglotic_desktop.ui_next import caption_layout
 from polyglotic_desktop.ui_next.caption_layout import (
     CJK_FAMILIES,
     DOT_DROP_PX,
@@ -203,6 +204,42 @@ def painted(engine: CaptionLayout, line: Line, width: int) -> tuple[QImage, Laid
     engine.paint(painter, line, laid, QPointF(10, 10), Ink(), marks)
     painter.end()
     return image, laid
+
+
+@pytest.mark.parametrize("flow", [ROWS, PAIRED])
+@pytest.mark.parametrize("links", [WordLinks.ARROWS, WordLinks.COLOURS])
+def test_arrows_paint_curves_without_underlines_in_every_layout(
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+    flow: FlowOptions,
+    links: WordLinks,
+) -> None:
+    (line,) = lines_of(finished("a", GAME, CONTROLS), links=links).lines
+    engine = engine_of(flow, arrows=links is WordLinks.ARROWS)
+    marks = CaptionMarks(None)
+    marks.set_look(links, WordIntroductions.OFF)
+    work = {"underlines": 0, "curves": 0}
+
+    def underlines(*args: object, **kwargs: object) -> None:
+        work["underlines"] += 1
+
+    def curves(*args: object, **kwargs: object) -> None:
+        work["curves"] += 1
+
+    monkeypatch.setattr(caption_layout, "_underlines", underlines)
+    monkeypatch.setattr(caption_layout, "_arrows", curves)
+    monkeypatch.setattr(caption_layout, "_flow_arrows", curves)
+    laid = engine.laid(line, 900, 1.0)
+    image = QImage(920, int(laid.height) + 20, QImage.Format.Format_ARGB32)
+    with QPainter(image) as painter:
+        engine.paint(painter, line, laid, QPointF(10, 10), Ink(), marks)
+
+    if links is WordLinks.ARROWS:
+        assert work["underlines"] == 0
+        assert work["curves"] > 0
+    else:
+        assert work["underlines"] == sum(bool(row.links) for row in line.rows)
+        assert work["curves"] == 0
 
 
 @pytest.mark.parametrize("flow", [ROWS, PAIRED, ALIGNED])

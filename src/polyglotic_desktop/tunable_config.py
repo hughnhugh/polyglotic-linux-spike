@@ -7,6 +7,7 @@ from pathlib import Path
 
 from polyglotic_desktop.adapters.tunables_file import read
 from polyglotic_desktop.core.listening import (
+    clip_limits,  # noqa: F401 - register local recording limits before loading overrides
     dictation_keys,  # noqa: F401 - register hotkey hold tunables before resolving overrides
     type_theirs,  # noqa: F401 - register speaker hold tunables on every OS
 )

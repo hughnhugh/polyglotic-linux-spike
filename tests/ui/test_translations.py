@@ -61,7 +61,9 @@ def test_public_copy_avoids_call_and_old_usage_examples() -> None:
     messages = [
         m for m in extract.read().messages if any(x in m.source for x in changed)
     ]
-    assert len(messages) == 16
+    # 13: Help's "Captioning other people" entry is gone (RULES #34, #60), and
+    # the 0.1.16 stack removed one more (the combined release, 2026-11-30)
+    assert len(messages) == 13
     call_words = {
         "cs": r"hovor",
         "de": r"anruf",
