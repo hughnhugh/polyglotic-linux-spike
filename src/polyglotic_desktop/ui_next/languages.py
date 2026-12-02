@@ -431,7 +431,8 @@ def learned_name(code: str) -> str:
         return _chinese()
     if code == "en":
         return QCoreApplication.translate("LearningLanguage", "English")
-    return language_name(code)
+    name = _NAMES.get(code) or _HEARD_ONLY.get(code)
+    return _tr(name) if name else code
 
 
 _SAID_WITH_Y = ("uk", "uy", "uni", "eu", "one")

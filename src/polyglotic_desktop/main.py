@@ -4132,6 +4132,17 @@ class Hub:
         settings = self.desktop.settings
         before = settings.value.learning_languages
         settings.update(**learning_changes(languages))
+        packs = self.packs
+        if packs is not None:
+            for code in languages.all:
+                line = packs.line(code)
+                if (
+                    not before.learns(code)
+                    and line.size
+                    and not line.installed_version
+                    and line.progress is None
+                ):
+                    packs.asked(code, "download")
         tools = self.desktop.tools
         if tools is not None:
             for code in languages.all:
@@ -4147,7 +4158,6 @@ class Hub:
                 elif ours.vocabulary.line is None:
                     self.change_level(code)
                     break  # one question at a time
-        packs = self.packs
         if packs is not None and any(
             not before.learns(code) for code in languages.all if code in packs.built_in
         ):

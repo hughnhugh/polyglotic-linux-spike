@@ -137,6 +137,9 @@ class HanSplit:
     """The `WordSplit` port for a language written in Chinese characters
     (Cantonese), over a dictionary pack's written forms and ranks."""
 
+    single_word_lemmas = False
+    single_word_guesses = False
+
     def __init__(self, file: DictionaryFile) -> None:
         self._file = file
         self._data: tuple[frozenset[str], dict[str, float]] | None = None

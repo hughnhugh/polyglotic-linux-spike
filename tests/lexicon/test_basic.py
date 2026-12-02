@@ -104,6 +104,35 @@ def test_spanish_double_enclitics_reach_the_verbs_infinitive() -> None:
     assert heads(spanish, "cómetelo") == ["comer"]
 
 
+def test_spaced_lookup_defers_split_guesses_until_the_pack_misses() -> None:
+    from polyglotic_desktop.adapters.spaced_split import SpacedSplit
+
+    class CountingSpacedSplit(SpacedSplit):
+        def __init__(self) -> None:
+            super().__init__("es", simplemma=False)
+            self.calls = 0
+
+        def words(self, text: str) -> Sequence[SplitWord]:
+            self.calls += 1
+            return super().words(text)
+
+    file = FakeDictionaryFile(
+        [
+            record("wiktes:casa", "casa", "house"),
+            record("wiktes:dar", "dar", "to give"),
+        ],
+        {"casa": ["wiktes:casa"], "dar": ["wiktes:dar"]},
+        lemmas={"da": "dar"},
+    )
+    split = CountingSpacedSplit()
+    spanish = BasicDictionary(file, split, "es")
+
+    assert heads(spanish, "casa") == ["casa"]
+    assert split.calls == 0  # found in pack: no clitic/lemmatizer work
+    assert heads(spanish, "dámelo") == ["dar"]
+    assert split.calls == 1  # miss fell back to spaced split guesses
+
+
 def test_the_first_guess_that_finds_anything_is_the_one_shown() -> None:
     """Guesses come likeliest first (simplemma's lemma, then the word
     without a clitic): a later, far-fetched one isn't shown beside it - and

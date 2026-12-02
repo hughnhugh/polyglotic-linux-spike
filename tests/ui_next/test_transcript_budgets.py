@@ -71,6 +71,7 @@ def window(
     shown.close()
 
 
+@pytest.mark.timing
 def test_w2_a_resize_step(window: TranscriptWindow, qapp: QApplication) -> None:
     def step(n: int) -> None:
         window.resize(750 + n * 9, 600 + n)
@@ -80,6 +81,7 @@ def test_w2_a_resize_step(window: TranscriptWindow, qapp: QApplication) -> None:
     within(budgets.FRAME, lambda: sampled(qapp, steps))
 
 
+@pytest.mark.timing
 def test_w2_a_scroll_step(window: TranscriptWindow, qapp: QApplication) -> None:
     def step(dy: float) -> None:
         window.list.scroll_by(dy)
@@ -89,6 +91,7 @@ def test_w2_a_scroll_step(window: TranscriptWindow, qapp: QApplication) -> None:
     within(budgets.FRAME, lambda: sampled(qapp, steps))
 
 
+@pytest.mark.timing
 def test_w2_a_scroll_step_past_the_lines_kept_laid_out(
     window: TranscriptWindow, qapp: QApplication
 ) -> None:
@@ -107,6 +110,7 @@ def test_w2_a_scroll_step_past_the_lines_kept_laid_out(
     within(budgets.FRAME, lambda: sampled(qapp, [step] * 20, warm=False))
 
 
+@pytest.mark.timing
 def test_w2_a_new_caption_with_its_caption_window_showing(
     window: TranscriptWindow, qapp: QApplication
 ) -> None:
@@ -157,6 +161,7 @@ def test_w2_a_new_caption_has_new_captions_for_every_try(
         test_w2_a_new_caption_with_its_caption_window_showing(window, qapp)
 
 
+@pytest.mark.timing
 def test_w2_a_search(window: TranscriptWindow, qapp: QApplication) -> None:
     def search(query: str) -> None:
         window.search.setText(query)
@@ -167,6 +172,7 @@ def test_w2_a_search(window: TranscriptWindow, qapp: QApplication) -> None:
     within(budgets.CLICK, lambda: sampled(qapp, searches))
 
 
+@pytest.mark.timing
 def test_w2_a_text_size_step(window: TranscriptWindow, qapp: QApplication) -> None:
     def step(steps: int) -> None:
         window.step_text(steps)
@@ -176,6 +182,7 @@ def test_w2_a_text_size_step(window: TranscriptWindow, qapp: QApplication) -> No
     within(budgets.DISPLAY_CHANGE, lambda: sampled(qapp, steps))
 
 
+@pytest.mark.timing
 def test_w2_opened_on_three_hours_of_lines(qapp: QApplication) -> None:
     """Opened from a caption window (a click), on a three-hour lecture's
     4,000 lines: made, shown and painted within a click's budget - only
@@ -200,6 +207,7 @@ def test_w2_opened_on_three_hours_of_lines(qapp: QApplication) -> None:
         qapp.processEvents()
 
 
+@pytest.mark.timing
 def test_w2_the_rail_opened_or_closed(
     window: TranscriptWindow, qapp: QApplication
 ) -> None:

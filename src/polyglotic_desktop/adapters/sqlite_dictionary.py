@@ -39,12 +39,23 @@ import sys
 import threading
 from array import array
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import replace
 from pathlib import Path
 
 from polyglotic_desktop.adapters.read_connections import ReadConnections, reads
+from polyglotic_desktop.adapters.sqlite_dictionary_queries import (
+    ALL_CLASSES as _ALL_CLASSES,
+)
+from polyglotic_desktop.adapters.sqlite_dictionary_queries import (
+    CLASS_BITS as _CLASS_BITS,
+)
+from polyglotic_desktop.adapters.sqlite_dictionary_queries import (
+    READ_MMAP_BYTES,
+    build_entry_queries,
+)
+from polyglotic_desktop.adapters.sqlite_dictionary_queries import (
+    entry_record as _record,
+)
 from polyglotic_desktop.ports.dictionary import DictionaryProblem, EntryRecord
-from polyglotic_desktop.ports.word_classes import SenseClasses, WordClass
 
 log = logging.getLogger(__name__)
 
@@ -83,8 +94,6 @@ CREATE TABLE form_readings (form TEXT PRIMARY KEY, reading TEXT NOT NULL) WITHOU
 """
 
 SENSE_CLASSES_VERSION = "1"
-_CLASS_BITS = {cls: 1 << index for index, cls in enumerate(WordClass)}
-_ALL_CLASSES = sum(_CLASS_BITS.values())
 _SENSE_CLASSES_SCHEMA = f"""
 CREATE TABLE sense_classes (
     n INTEGER NOT NULL REFERENCES entries(n),
@@ -118,10 +127,6 @@ _OWN_FIRST = (
 """The entries that are the first for their own headword: the one a
 caption counts the word for (`records(headword)[0]`)."""
 
-_COLUMNS = (
-    "e.id, e.headword, e.traditional, e.reading, e.meanings, e.frequency_rank, e.levels"
-)
-
 
 def _pack(numbers: list[int]) -> bytes:
     packed = array("I", numbers)  # 4 bytes on every platform we build for
@@ -147,23 +152,6 @@ class DictionaryDamaged(DictionaryFormatError):
     dictionary file at all."""
 
 
-def _record(row: tuple[str, str, str, str, str, int | None, str]) -> EntryRecord:
-    entry_id, headword, traditional, reading, meanings, rank, levels = row
-    pairs = []
-    for pair in levels.split():
-        scheme, _, level = pair.rpartition(":")
-        pairs.append((scheme, int(level)))
-    return EntryRecord(
-        entry_id=entry_id,
-        headword=headword,
-        traditional=traditional,
-        reading=reading,
-        meanings=tuple(meanings.split("\n")) if meanings else (),
-        frequency_rank=rank,
-        levels=tuple(pairs),
-    )
-
-
 class SqliteDictionary:
     """One dictionary file, opened read-only. Safe to open on a background
     thread and use from several at once: each thread reads through a
@@ -177,7 +165,8 @@ class SqliteDictionary:
         if not path.is_file():
             raise FileNotFoundError(path)
         self._connections = ReadConnections(
-            f"{path.resolve().as_uri()}?mode=ro&immutable=1"
+            f"{path.resolve().as_uri()}?mode=ro&immutable=1",
+            mmap_bytes=READ_MMAP_BYTES,
         )
         with self._connections.reading():
             self._read_info(path, traditional_glosses)
@@ -193,26 +182,43 @@ class SqliteDictionary:
             raise DictionaryFormatError(
                 f"{path.name}: format {self.info.get('format')!r}, expected {FORMAT!r}"
             )
-        self._form_readings = bool(
-            self._db.execute(
-                "SELECT 1 FROM sqlite_master WHERE name = 'form_readings'"
-            ).fetchone()
+        tables = {
+            name
+            for (name,) in self._db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        self._has_lemmas = "lemmas" in tables and bool(
+            self._db.execute("SELECT 1 FROM lemmas LIMIT 1").fetchone()
+        )
+        self._form_readings = "form_readings" in tables and bool(
+            self._db.execute("SELECT 1 FROM form_readings LIMIT 1").fetchone()
         )  # a file written before 298 hasn't the table
-        self._traditional_glosses = traditional_glosses and bool(
-            self._db.execute(
-                "SELECT 1 FROM sqlite_master WHERE name = 'traditional_meanings' "
-                "AND type = 'table'"
-            ).fetchone()
+        self._traditional_glosses = (
+            traditional_glosses
+            and "traditional_meanings" in tables
+            and bool(
+                self._db.execute(
+                    "SELECT 1 FROM traditional_meanings LIMIT 1"
+                ).fetchone()
+            )
         )
-        self._sense_dialects = bool(
-            self._db.execute(
-                "SELECT 1 FROM sqlite_master WHERE name = 'sense_dialects' "
-                "AND type = 'table'"
-            ).fetchone()
-        )
+        self._sense_dialects = False
+        if "sense_dialects" in tables:
+            try:
+                found_dialect = self._db.execute(
+                    "SELECT n, ordinal, dialect FROM sense_dialects LIMIT 1"
+                ).fetchone()
+            except sqlite3.DatabaseError:
+                pass
+            else:
+                self._sense_dialects = found_dialect is not None
         self._sense_classes = False
         self._sense_prefixes = False
-        if self.info.get("sense_classes_version") == SENSE_CLASSES_VERSION:
+        if (
+            self.info.get("sense_classes_version") == SENSE_CLASSES_VERSION
+            and "sense_classes" in tables
+        ):
             try:
                 found = self._db.execute(
                     "SELECT n, ordinal, classes FROM sense_classes LIMIT 1"
@@ -221,14 +227,21 @@ class SqliteDictionary:
                 pass  # the optional extension cannot invalidate the base dictionary
             else:
                 self._sense_classes = found is not None
-                try:
-                    self._db.execute(
-                        "SELECT n, ordinal, length FROM sense_prefixes LIMIT 0"
-                    )
-                except sqlite3.DatabaseError:
-                    pass
-                else:
-                    self._sense_prefixes = True
+                if self._sense_classes and "sense_prefixes" in tables:
+                    try:
+                        found_prefix = self._db.execute(
+                            "SELECT n, ordinal, length FROM sense_prefixes LIMIT 1"
+                        ).fetchone()
+                    except sqlite3.DatabaseError:
+                        pass
+                    else:
+                        self._sense_prefixes = found_prefix is not None
+        self._queries = build_entry_queries(
+            traditional_glosses=self._traditional_glosses,
+            sense_classes=self._sense_classes,
+            sense_prefixes=self._sense_prefixes,
+            sense_dialects=self._sense_dialects,
+        )
 
     @property
     def has_sense_classes(self) -> bool:
@@ -251,102 +264,27 @@ class SqliteDictionary:
 
     @reads
     def frequency_ranks(self) -> Mapping[str, int]:
-        return dict(
+        ranks = dict(
             self._db.execute(
-                "SELECT f.form, MIN(e.frequency_rank) FROM forms f "
-                "JOIN entries e ON e.n = f.n WHERE e.frequency_rank IS NOT NULL "
-                "GROUP BY f.form"
+                "SELECT n, frequency_rank FROM entries WHERE frequency_rank IS NOT NULL"
             )
         )
+        if not ranks:
+            return {}
+        out: dict[str, int] = {}
+        for form, n in self._db.execute("SELECT form, n FROM forms"):
+            rank = ranks.get(n)
+            if rank is not None:
+                prev = out.get(form)
+                if prev is None or rank < prev:
+                    out[form] = rank
+        return out
 
     @reads
     def records(self, word: str) -> Sequence[EntryRecord]:
-        rows = self._db.execute(
-            f"SELECT e.n, {_COLUMNS} FROM forms f JOIN entries e ON e.n = f.n "
-            "WHERE f.form = ? ORDER BY f.position",
-            (word,),
-        ).fetchall()
-        found = self._records(rows)
-        return [found[row[0]] for row in rows]
-
-    def _records(self, rows: Iterable[tuple]) -> dict[int, EntryRecord]:
-        found = {n: _record(tuple(rest)) for n, *rest in rows}
-        if self._traditional_glosses:
-            numbers = list(found)
-            for start in range(0, len(numbers), _QUERY_CHUNK):
-                chunk = numbers[start : start + _QUERY_CHUNK]
-                marks = ", ".join("?" * len(chunk))
-                for n, text in self._db.execute(
-                    f"SELECT n, meanings FROM traditional_meanings WHERE n IN ({marks})",
-                    chunk,
-                ):
-                    found[n] = replace(found[n], meanings=tuple(text.split("\n")))
-        if self._sense_classes:
-            classes: dict[int, list[SenseClasses]] = {}
-            prefixes: dict[int, list[int]] = {}
-            columns = "s.n, s.ordinal, s.classes"
-            table = "sense_classes AS s"
-            if self._sense_prefixes:
-                columns += ", p.length"
-                table += " LEFT JOIN sense_prefixes AS p USING (n, ordinal)"
-            else:
-                columns += ", NULL"
-            numbers = list(found)
-            for start in range(0, len(numbers), _QUERY_CHUNK):
-                chunk = numbers[start : start + _QUERY_CHUNK]
-                marks = ", ".join("?" * len(chunk))
-                for n, ordinal, mask, prefix in self._db.execute(
-                    f"SELECT {columns} FROM {table} WHERE s.n IN ({marks})",
-                    chunk,
-                ):
-                    count = len(found[n].meanings)
-                    if (
-                        isinstance(ordinal, int)
-                        and 0 <= ordinal < count
-                        and isinstance(mask, int)
-                        and 0 <= mask <= _ALL_CLASSES
-                    ):
-                        if n not in classes:
-                            classes[n] = [None] * count
-                        classes[n][ordinal] = tuple(
-                            cls for cls, bit in _CLASS_BITS.items() if mask & bit
-                        )
-                        if isinstance(prefix, int) and 0 < prefix < len(
-                            found[n].meanings[ordinal]
-                        ):
-                            if n not in prefixes:
-                                prefixes[n] = [0] * count
-                            prefixes[n][ordinal] = prefix
-            for n, labels in classes.items():
-                found[n] = replace(
-                    found[n],
-                    sense_classes=tuple(labels),
-                    sense_prefixes=tuple(prefixes.get(n, ())),
-                )
-        if self._sense_dialects:
-            dialects: dict[int, list[str]] = {}
-            numbers = list(found)
-            for start in range(0, len(numbers), _QUERY_CHUNK):
-                chunk = numbers[start : start + _QUERY_CHUNK]
-                marks = ", ".join("?" * len(chunk))
-                for n, ordinal, dialect in self._db.execute(
-                    "SELECT n, ordinal, dialect FROM sense_dialects "
-                    f"WHERE n IN ({marks})",
-                    chunk,
-                ):
-                    count = len(found[n].meanings)
-                    if (
-                        isinstance(ordinal, int)
-                        and 0 <= ordinal < count
-                        and isinstance(dialect, str)
-                        and dialect
-                    ):
-                        if n not in dialects:
-                            dialects[n] = [""] * count
-                        dialects[n][ordinal] = dialect
-            for n, tags in dialects.items():
-                found[n] = replace(found[n], sense_dialects=tuple(tags))
-        return found
+        return [
+            _record(*row) for row in self._db.execute(self._queries.by_form, (word,))
+        ]
 
     @reads
     def records_by_meaning(
@@ -362,21 +300,37 @@ class SqliteDictionary:
         for start in range(0, len(numbers), _QUERY_CHUNK):
             chunk = numbers[start : start + _QUERY_CHUNK]
             marks = ", ".join("?" * len(chunk))
-            query = f"SELECT e.n, {_COLUMNS} FROM entries e WHERE e.n IN ({marks})"
-            found.update(self._records(self._db.execute(query, chunk)))
+            query = (
+                f"SELECT e.n, {self._queries.select} FROM {self._queries.from_clause} "
+                f"WHERE e.n IN ({marks})"
+            )
+            for n, *rest in self._db.execute(query, chunk):
+                found[n] = _record(*rest)
         return [found[n] for n in numbers if n in found]
 
-    @reads
     def lemma(self, word: str) -> str | None:
+        if not self._has_lemmas:
+            if self._connections.closed:
+                raise sqlite3.ProgrammingError("Cannot operate on a closed database.")
+            return None
+        return self._lemma(word)
+
+    @reads
+    def _lemma(self, word: str) -> str | None:
         row = self._db.execute(
             "SELECT lemma FROM lemmas WHERE form = ?", (word,)
         ).fetchone()
         return row[0] if row else None
 
-    @reads
     def form_reading(self, word: str) -> str:
         if not self._form_readings:
+            if self._connections.closed:
+                raise sqlite3.ProgrammingError("Cannot operate on a closed database.")
             return ""
+        return self._form_reading(word)
+
+    @reads
+    def _form_reading(self, word: str) -> str:
         row = self._db.execute(
             "SELECT reading FROM form_readings WHERE form = ?", (word,)
         ).fetchone()
@@ -384,15 +338,14 @@ class SqliteDictionary:
 
     @reads
     def record(self, entry_id: str) -> EntryRecord | None:
-        query = f"SELECT e.n, {_COLUMNS} FROM entries e WHERE e.id = ?"
-        row = self._db.execute(query, (entry_id,)).fetchone()
+        row = self._db.execute(self._queries.by_id, (entry_id,)).fetchone()
         if row is None:
             merged = self._db.execute(
                 "SELECT id FROM merged WHERE old_id = ?", (entry_id,)
             ).fetchone()
             if merged:
-                row = self._db.execute(query, (merged[0],)).fetchone()
-        return self._records([row])[row[0]] if row else None
+                row = self._db.execute(self._queries.by_id, (merged[0],)).fetchone()
+        return _record(*row) if row else None
 
     @reads
     def merged_ids(self) -> Sequence[str]:

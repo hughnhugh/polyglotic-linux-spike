@@ -1,5 +1,5 @@
 # Regenerate with python -m tools.import_set --update --reason "..."
-# Reason: 1278: polyglotic_desktop.ui_next.follow_trace (71 lines; json, logging, QtCore and perf.trace, all loaded already) is imported by the caption window for the owner's content-free detail trace; with the trace off it installs nothing
+# Reason: 1414: polyglotic_desktop.adapters.sqlite_dictionary_queries (extracted from sqlite_dictionary for single-query SQL, sense-class decoding, and mmap config; stdlib dataclasses + ports already loaded)
 
 PySide6
 __feature__
@@ -23,6 +23,7 @@ polyglotic_desktop.adapters.relaunch
 polyglotic_desktop.adapters.run_health
 polyglotic_desktop.adapters.spaced_split
 polyglotic_desktop.adapters.sqlite_dictionary
+polyglotic_desktop.adapters.sqlite_dictionary_queries
 polyglotic_desktop.adapters.sqlite_history
 polyglotic_desktop.adapters.sqlite_learning
 polyglotic_desktop.adapters.sqlite_outbox

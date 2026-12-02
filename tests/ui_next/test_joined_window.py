@@ -658,6 +658,7 @@ def test_a_drag_on_a_column_moves_the_whole_window_and_snaps(
     assert middle.isWindow() is False  # the column didn't move on its own
 
 
+@pytest.mark.windows_only
 def test_the_window_has_its_own_presets(windows: CaptionWindows) -> None:
     windows.join()
     window = joined(windows)
@@ -982,6 +983,7 @@ def full(qapp: QApplication) -> Iterator[CaptionWindows]:
     found.close()
 
 
+@pytest.mark.timing
 def test_a_resize_step_with_three_columns(
     full: CaptionWindows, qapp: QApplication
 ) -> None:
@@ -1084,6 +1086,7 @@ def test_a_divider_step_paints_each_column_once(
         canvas.removeEventFilter(paints)
 
 
+@pytest.mark.timing
 def test_join_and_separate(full: CaptionWindows, qapp: QApplication) -> None:
     def join() -> None:
         full.join()
@@ -1097,6 +1100,7 @@ def test_join_and_separate(full: CaptionWindows, qapp: QApplication) -> None:
     within(budgets.CLICK, lambda: sampled(qapp, [join, separate] * 4))
 
 
+@pytest.mark.timing
 def test_a_new_caption_in_one_column(full: CaptionWindows, qapp: QApplication) -> None:
     full.join()
     joined(full).repaint()

@@ -98,3 +98,39 @@ def test_the_dictionarys_words_are_read_once_at_the_first_split() -> None:
     split.words("học sinh")
     split.words("có thể")
     assert file.reads == 1
+
+
+def test_single_word_lookup_does_not_load_the_whole_vocabulary() -> None:
+    """Looking up a single Vietnamese word returns its entry (with classes)
+    without loading every headword and frequency rank for caption splitting."""
+    from polyglotic_desktop.core.lexicon.basic import BasicDictionary
+    from polyglotic_desktop.ports.word_classes import WordClass
+
+    entry = EntryRecord(
+        "wiktvi:hs",
+        "học sinh",
+        "",
+        "",
+        ("(noun) pupil",),
+        900,
+        sense_classes=((WordClass.NOUN,),),
+        sense_prefixes=(7,),
+    )
+    file = CountingFile(WORDS)
+    file.by_id[entry.entry_id] = entry
+    file.forms["học sinh"] = [entry.entry_id]
+    dictionary = BasicDictionary(file, VietnameseSplit(file), "vi")
+
+    found = dictionary.lookup("học sinh")
+    assert len(found) == 1
+    assert found[0].entry_id == "wiktvi:hs"
+    assert found[0].sense_classes == ((WordClass.NOUN,),)
+    assert found[0].sense_prefixes == (7,)
+    assert file.reads == 0  # lookup did not scan headwords/frequency_ranks
+
+    # Splitting a full caption still loads once and joins multi-syllable words
+    line = "Các học sinh có thể đi."
+    words = dictionary.words_in(line, "vi-frequency")
+    assert [line[w.start : w.end] for w in words] == ["học sinh", "có thể", "đi"]
+    assert words[0].entry.entry_id == "wiktvi:hs"
+    assert file.reads == 1

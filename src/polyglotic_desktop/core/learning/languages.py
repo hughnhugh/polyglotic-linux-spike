@@ -32,7 +32,7 @@ pack language learned opens beside them the same way once its pack is
 here (`packs_beside`).
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
@@ -70,6 +70,17 @@ def tier_of(code: str) -> Tier:
     if code in FULL:
         return Tier.FULL
     return Tier.BASIC if code in BASIC else Tier.NONE
+
+
+def learnable_languages(spoken_languages: Iterable[str]) -> tuple[str, ...]:
+    """Every learned-language code the app can offer, once.
+
+    Spoken languages lead the list; a dictionary language remains reachable
+    even when the current speech model cannot hear it.  Presentation code
+    sorts these codes by their translated names.
+    """
+    spoken = (learned_code(str(code)) for code in spoken_languages)
+    return tuple(dict.fromkeys((*spoken, *FULL, *BASIC)))
 
 
 def starting_language(

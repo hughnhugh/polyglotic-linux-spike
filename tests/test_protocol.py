@@ -13,6 +13,7 @@ source. These tests check:
 """
 
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -504,6 +505,17 @@ def test_empty_lookup() -> None:
     expected = example("learning.lookup_empty")
     event = protocol.LearningEvent(kind="lookup_empty", language="en", word="example")
     assert protocol.dump(protocol.Learning(events=(event,))) == expected
+
+
+@pytest.mark.parametrize("language", ["sv", "yue"])
+def test_new_learned_language_codes_fit_the_server_v1_schema(language: str) -> None:
+    """Server protocol v1's `LanguageCode` pattern, copied from
+    polyglotic-server's protocol model for this cross-repository contract."""
+    language_code = re.compile(r"^[a-z]{2,3}(-[a-z0-9]{2,8})*$")
+    event = protocol.LearningEvent(kind="lookup_empty", language=language, word="ord")
+    sent = protocol.dump(protocol.Learning(events=(event,)))
+
+    assert language_code.fullmatch(sent["events"][0]["language"])
 
 
 def test_learning_event_keeps_kind_specific_fields_strict() -> None:

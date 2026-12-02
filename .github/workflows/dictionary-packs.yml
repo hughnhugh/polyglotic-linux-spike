@@ -74,6 +74,7 @@ on:
       - "src/polyglotic_desktop/adapters/*_split.py"
       - "src/polyglotic_desktop/adapters/read_connections.py"
       - "src/polyglotic_desktop/adapters/sqlite_dictionary.py"
+      - "src/polyglotic_desktop/adapters/sqlite_dictionary_queries.py"
       - "src/polyglotic_desktop/adapters/traditional_table.py"
       - "src/polyglotic_desktop/core/__init__.py"
       - "src/polyglotic_desktop/core/lexicon/__init__.py"

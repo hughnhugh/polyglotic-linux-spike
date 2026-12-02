@@ -887,7 +887,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Tunjukkan ayat tersimpan di sebelah tetingkap kapsyen ini</translation>
+        <translation type="unfinished">Buka Ayat tersimpan di halaman Perkataan</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

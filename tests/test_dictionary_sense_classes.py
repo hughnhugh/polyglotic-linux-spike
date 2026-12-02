@@ -197,3 +197,129 @@ def test_optional_sense_dialects_round_trip_and_stay_optional(tmp_path: Path) ->
     bad = replace(egy, sense_dialects=("arz", "ajp"))
     with pytest.raises(ValueError, match="dialects must follow"):
         write_dictionary(tmp_path / "bad_dialects.sqlite", {}, [bad], {})
+
+
+def _capture_lookup_queries(file: SqliteDictionary, action: object) -> list[str]:
+    """SQL statements executed on `file`'s connection while running `action`."""
+    executed: list[str] = []
+    assert callable(action)
+    with file._connections.reading() as db:
+        db.set_trace_callback(executed.append)
+        try:
+            action()
+        finally:
+            db.set_trace_callback(None)
+    return executed
+
+
+def test_lookup_queries_use_indexes_and_avoid_extra_round_trips(
+    tmp_path: Path,
+) -> None:
+    """Each lookup route fetches entry + word classes + prefixes + dialects +
+    traditional glosses in a single indexed query (never scanning entries or
+    word-class tables), and empty lemmas/form_readings tables execute no SQL."""
+    path = tmp_path / "indexed.sqlite"
+    first = EntryRecord(
+        "dict:1",
+        "guarantee",
+        "",
+        "gærənˈtiː",
+        ("(verb) to promise", "(law) an assurance", "other", "pending"),
+        frequency_rank=120,
+        levels=(("cefr", 2),),
+        sense_classes=((VERB,), (NOUN, VERB), (), None),
+        sense_prefixes=(7, 0, 0, 0),
+        sense_dialects=("", "arz", "", ""),
+    )
+    second = EntryRecord(
+        "dict:2",
+        "guarantee",
+        "",
+        "",
+        ("(noun) a pledge",),
+        frequency_rank=450,
+        sense_classes=((NOUN,),),
+        sense_prefixes=(7,),
+    )
+    write_dictionary(
+        path,
+        {"dictionary": "test"},
+        [first, second],
+        {"guarantee": [second.entry_id, first.entry_id]},
+        meaning_words={"promise": [first.entry_id, second.entry_id]},
+        lemmas={"guaranteed": "guarantee"},
+        merged={"dict:old": first.entry_id},
+        form_readings={"guaranteed": "gærənˈtiːd"},
+        traditional_glosses={
+            first.entry_id: (
+                "(verb) to promise",
+                "(law) an assurance",
+                "other",
+                "pending",
+            )
+        },
+    )
+    file = SqliteDictionary(path, traditional_glosses=True)
+    try:
+        # 1. Single-query structure per lookup route (fails on pre-fix multi-query code)
+        by_form = _capture_lookup_queries(file, lambda: file.records("guarantee"))
+        by_id = _capture_lookup_queries(file, lambda: file.record("dict:1"))
+        by_merged = _capture_lookup_queries(file, lambda: file.record("dict:old"))
+        by_meaning = _capture_lookup_queries(
+            file, lambda: file.records_by_meaning("promise", 5)
+        )
+        by_lemma = _capture_lookup_queries(file, lambda: file.lemma("guaranteed"))
+        by_reading = _capture_lookup_queries(
+            file, lambda: file.form_reading("guaranteed")
+        )
+        assert len(by_form) == 1, by_form
+        assert len(by_id) == 1, by_id
+        assert len(by_merged) == 3, by_merged  # miss + merged + follow
+        assert len(by_meaning) == 2, by_meaning  # meaning_words + entries batch
+        assert len(by_lemma) == 1, by_lemma
+        assert len(by_reading) == 1, by_reading
+
+        # 2. Every executed lookup query uses index/PK searches, never a table scan
+        all_queries = by_form + by_id + by_merged + by_meaning + by_lemma + by_reading
+        with file._connections.reading() as db:
+            for sql in all_queries:
+                plan = [
+                    detail
+                    for _, _, _, detail in db.execute(f"EXPLAIN QUERY PLAN {sql}")
+                ]
+                assert plan, sql
+                assert not any("SCAN" in step for step in plan), (sql, plan)
+                assert any("SEARCH" in step for step in plan), (sql, plan)
+
+        # 3. Exact result parity across all lookup routes (entries, order, classes)
+        assert file.records("guarantee") == [second, first]
+        assert file.record("dict:1") == first
+        assert file.record("dict:old") == first
+        assert file.records_by_meaning("promise", 5) == [first, second]
+        assert file.lemma("guaranteed") == "guarantee"
+        assert file.form_reading("guaranteed") == "gærənˈtiːd"
+    finally:
+        file.close()
+
+    # Empty lemmas/form_readings tables skip SQLite altogether while open,
+    # and still raise ProgrammingError once closed.
+    no_lemmas_path = tmp_path / "no_lemmas.sqlite"
+    write_dictionary(
+        no_lemmas_path,
+        {"dictionary": "test"},
+        [first],
+        {"guarantee": [first.entry_id]},
+    )
+    plain = SqliteDictionary(no_lemmas_path)
+    try:
+        assert _capture_lookup_queries(plain, lambda: plain.lemma("guarantee")) == []
+        assert (
+            _capture_lookup_queries(plain, lambda: plain.form_reading("guarantee"))
+            == []
+        )
+    finally:
+        plain.close()
+    with pytest.raises(sqlite3.ProgrammingError):
+        plain.lemma("guarantee")
+    with pytest.raises(sqlite3.ProgrammingError):
+        plain.form_reading("guarantee")

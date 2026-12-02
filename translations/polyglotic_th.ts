@@ -887,7 +887,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">แสดงประโยคที่บันทึกไว้ข้างหน้าต่างคำบรรยายนี้</translation>
+        <translation type="unfinished">เปิดประโยคที่บันทึกไว้ในหน้าคำศัพท์</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

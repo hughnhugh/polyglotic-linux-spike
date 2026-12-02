@@ -66,7 +66,7 @@ from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.languages import (
     LearningLanguages,
     Tier,
-    learned_code,
+    learnable_languages,
     tier_of,
 )
 from polyglotic_desktop.core.learning.levels import (
@@ -80,6 +80,7 @@ from polyglotic_desktop.core.learning.levels import (
     LinkChoice,
     WindowSize,
 )
+from polyglotic_desktop.core.listening.spoken import SPOKEN_LANGUAGES
 from polyglotic_desktop.core.shared.papers import HELP_ANKI
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_layout import CJK_FAMILIES, LATIN_FAMILIES
@@ -99,7 +100,6 @@ from polyglotic_desktop.ui_next.known_map_card import KnownMapCard
 from polyglotic_desktop.ui_next.languages import (
     in_sentence,
     learned_name,
-    target_languages,
 )
 from polyglotic_desktop.ui_next.load_card import LoadCard
 from polyglotic_desktop.ui_next.os_words import pc_or_mac
@@ -130,11 +130,8 @@ def _trn(text: str, n: int) -> str:
 
 
 def learnable() -> list[str]:
-    """Every language that can be learned, by name: each caption language's
-    learned code, once (Simplified and Traditional Chinese are one) - none
-    pinned on top (polyglotic-hq 293); each says what its dictionary gives."""
-    codes = dict.fromkeys(learned_code(c) for c in target_languages(own=()))
-    return sorted(codes, key=learned_name)
+    """Every spoken or dictionary language, sorted by its translated name."""
+    return sorted(learnable_languages(SPOKEN_LANGUAGES), key=learned_name)
 
 
 def tier_name(tier: Tier) -> str:

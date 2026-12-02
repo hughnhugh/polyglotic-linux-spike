@@ -322,6 +322,7 @@ src/polyglotic_desktop/
   adapters/          storage and other infrastructure behind the ports
     sqlite_history.py     History's archive, `history.db` in the OS's local (not roaming) app data, version 1 (1027)
     sqlite_dictionary.py  the dictionary files (decision 0009); the learner's never stops the app (199)
+    sqlite_dictionary_queries.py  single-query entry SQL, sense-class decoding and mmap ceiling for `SqliteDictionary` (1414)
     read_connections.py   a read-only file's connection per thread, never closed under a query (a pack's and a meanings file's; 220, 995)
     audio_file.py         a pack's commonest words recorded ahead of time, Ogg Opus with the shared header kept once, on 64 kB pages (decision 0133; polyglotic-hq 405); a pack's rider, fetched after it (0192); a built-in dictionary's (CC-CEDICT's) from the list's own `built_in` entry, only for its learners (0197)
     meanings_file.py      a dictionary's meanings in one more language, by entry ID: a rider of its pack, or of a built-in dictionary (ECDICT's in each learner's language), read through a shelf every dictionary sees; people's only - a machine's rows wait for a label (decision 0234)

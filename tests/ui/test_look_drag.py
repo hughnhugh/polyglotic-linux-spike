@@ -109,6 +109,7 @@ def test_another_setting_changed_mid_drag_keeps_the_dragged_look(
     built.close()
 
 
+@pytest.mark.timing
 def test_a_step_of_a_look_drag_within_a_frame(qapp: QApplication, reads: Reads) -> None:
     """Each mouse move of the drag with three caption windows full of
     captions: within a frame (`budgets.FRAME`, 8 ms)."""

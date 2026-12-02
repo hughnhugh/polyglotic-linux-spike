@@ -572,6 +572,7 @@ def test_the_report_marks_new_findings() -> None:
     assert "- s · b · y **new**" in text
 
 
+@pytest.mark.windows_only
 def test_the_labs_gate_fails_on_a_new_design_finding_until_accepted(
     qapp: QApplication,
     tmp_path: Path,

@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from tests.budget_judge import sampled, within
 
 from polyglotic_desktop.adapters.sqlite_history import SqliteHistory
@@ -19,6 +20,7 @@ LINES = 4_000
 FIXED = 200
 
 
+@pytest.mark.timing
 def test_4000_line_session_with_200_fixes_first_paints_with_every_row_and_mark(
     qapp, tmp_path
 ):

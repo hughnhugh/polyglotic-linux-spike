@@ -423,6 +423,7 @@ def test_a_language_picked_while_the_original_only_shows_asks_for_translations(
     assert asked == [True]
 
 
+@pytest.mark.windows_only
 def test_a_long_line_under_a_preset_wraps_whole(
     windows: CaptionWindows, qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:

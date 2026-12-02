@@ -889,7 +889,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Gespeicherte Sätze neben diesem Untertitelfenster anzeigen</translation>
+        <translation type="unfinished">Gespeicherte Sätze auf der Seite „Wörter“ öffnen</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

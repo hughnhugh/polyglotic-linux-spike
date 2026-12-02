@@ -497,6 +497,8 @@ class SpacedSplit:
     (decision 0123) even where it's installed - a pack's build checks its
     commonest words so (polyglotic-hq 390)."""
 
+    single_word_lemmas = False
+
     def __init__(self, language: str, simplemma: bool = True) -> None:
         self.language = language
         self.simplemma = simplemma and language not in NO_SIMPLEMMA

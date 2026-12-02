@@ -371,6 +371,7 @@ def test_choosing_the_colours_turns_learning_load_on(qapp: QApplication) -> None
         built.close()
 
 
+@pytest.mark.timing
 def test_a_new_caption_in_the_mode_within_its_budget(qapp: QApplication) -> None:
     """The mode on with every word of the made-up conversation in the load
     (the most there is to colour), the window holding 150 captions: a new

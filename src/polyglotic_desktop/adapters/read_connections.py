@@ -4,12 +4,33 @@ meanings files; polyglotic-hq 220, 995)."""
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import sqlite3
 import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from typing import Concatenate, Protocol
+
+
+class _Reading:
+    """Context manager for one `ReadConnections.reading()` block."""
+
+    __slots__ = ("_db", "_owner")
+
+    def __init__(self, owner: ReadConnections) -> None:
+        self._owner = owner
+        self._db: sqlite3.Connection | None = None
+
+    def __enter__(self) -> sqlite3.Connection:
+        db = self._owner._acquire()
+        self._db = db
+        return db
+
+    def __exit__(self, *_: object) -> None:
+        db = self._db
+        if db is not None:
+            self._db = None
+            self._owner._release(db)
 
 
 class ReadConnections:
@@ -30,8 +51,9 @@ class ReadConnections:
     each busy one to its own thread, which closes it as its query ends -
     never waiting for it, so the interface thread doesn't stall either."""
 
-    def __init__(self, uri: str) -> None:
+    def __init__(self, uri: str, *, mmap_bytes: int = 0) -> None:
         self._uri = uri
+        self._mmap_bytes = mmap_bytes
         self._local = threading.local()
         self._lock = threading.Lock()
         self._under_way: dict[sqlite3.Connection, int] = {}
@@ -39,17 +61,19 @@ class ReadConnections:
         its own thread changes its count; `close` takes the idle ones."""
         self._closed = False
 
-    @contextmanager
-    def reading(self) -> Iterator[sqlite3.Connection]:
-        """This thread's connection - opened as it first reads - for the
-        queries in the block, which `close` won't close under them. Nests.
-        `sqlite3.ProgrammingError` once the file is closed."""
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _acquire(self) -> sqlite3.Connection:
         db: sqlite3.Connection | None = getattr(self._local, "db", None)
-        fresh = db is None
         if db is None:
             # check_same_thread off only so that `close` can close an idle
             # connection from whichever thread closes the file
             db = sqlite3.connect(self._uri, uri=True, check_same_thread=False)
+            fresh = True
+        else:
+            fresh = False
         with self._lock:
             opened = not self._closed
             if opened:
@@ -58,19 +82,29 @@ class ReadConnections:
             if fresh:
                 db.close()
             raise sqlite3.ProgrammingError("Cannot operate on a closed database.")
-        self._local.db = db
-        try:
-            yield db
-        finally:
-            with self._lock:
-                left = self._under_way[db] - 1
-                last = left == 0 and self._closed
-                if last:
-                    del self._under_way[db]
-                else:
-                    self._under_way[db] = left
-            if last:  # the file was closed while this ran: closed now, here
-                db.close()
+        if fresh:
+            self._local.db = db
+            if self._mmap_bytes > 0:
+                with contextlib.suppress(sqlite3.Error):
+                    db.execute(f"PRAGMA mmap_size = {self._mmap_bytes}")
+        return db
+
+    def _release(self, db: sqlite3.Connection) -> None:
+        with self._lock:
+            left = self._under_way[db] - 1
+            last = left == 0 and self._closed
+            if last:
+                del self._under_way[db]
+            else:
+                self._under_way[db] = left
+        if last:  # the file was closed while this ran: closed now, here
+            db.close()
+
+    def reading(self) -> _Reading:
+        """This thread's connection - opened as it first reads - for the
+        queries in the block, which `close` won't close under them. Nests.
+        `sqlite3.ProgrammingError` once the file is closed."""
+        return _Reading(self)
 
     def current(self) -> sqlite3.Connection:
         """This thread's connection, inside `reading` (RuntimeError outside:
@@ -104,7 +138,11 @@ def reads[R: _Reader, **P, T](
 
     @functools.wraps(method)
     def read(self: R, *args: P.args, **kwargs: P.kwargs) -> T:
-        with self._connections.reading():
+        connections = self._connections
+        db = connections._acquire()
+        try:
             return method(self, *args, **kwargs)
+        finally:
+            connections._release(db)
 
     return read

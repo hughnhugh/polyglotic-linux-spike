@@ -887,7 +887,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Kaydedilen cümleleri bu altyazı penceresinin yanında göster</translation>
+        <translation type="unfinished">Kelimeler sayfasında Kayıtlı cümleler&apos;i aç</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

@@ -74,6 +74,7 @@ def test_the_first_show_after_a_caption_within_its_budget(learner: Learner) -> N
     within(budgets.PAGE_SWITCH_COLD, lambda: first_show(learner, True))
 
 
+@pytest.mark.timing
 def test_a_first_search_within_the_click_budget(learner: Learner) -> None:
     """Each word's search line made with its text, read ahead: none here."""
     within(budgets.CLICK, lambda: first_search(learner))
@@ -142,6 +143,7 @@ def test_a_planted_slow_path_fails_the_saved_tab_cold_open(
 
 
 @pytest.mark.parametrize("tab", [1, 2, 3], ids=["saved", "repeated", "progress"])
+@pytest.mark.timing
 def test_each_other_tab_cold_open_within_its_budget(learner: Learner, tab: int) -> None:
     within(
         budgets.PAGE_SWITCH_COLD,
@@ -149,6 +151,7 @@ def test_each_other_tab_cold_open_within_its_budget(learner: Learner, tab: int) 
     )
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize(
     "tab", range(4), ids=["sentences", "saved", "repeated", "progress"]
 )

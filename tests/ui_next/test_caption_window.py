@@ -1627,6 +1627,140 @@ def test_a_mouse_left_on_the_words_keeps_the_view_and_the_captions_come(
     assert window.view.scroll.following and window.pill.isHidden()
 
 
+@pytest.mark.parametrize(
+    "route", ("pill", "space", "shortcut", "end", "wheel", "scrollbar")
+)
+def test_back_to_live_beats_pointer_jitter_until_the_mouse_reenters_words(
+    qapp: QApplication, window: CaptionWindow, route: str
+) -> None:
+    """1399: clicking the pill necessarily leaves the pointer beside caption
+    words.  Its first tiny movement there must not recreate the hold that the
+    learner just dismissed; leaving and returning deliberately may hold again."""
+    from tests.ui.fakes import FakeAppList, MemorySettingsStore
+    from tests.ui_next.test_hotkeys_settings import FakeHotkeys
+
+    from polyglotic_desktop.core.listening.hotkeys import keys as hotkey_keys
+    from polyglotic_desktop.core.listening.hotkeys import scopes as hotkey_scopes
+    from polyglotic_desktop.main import AppHotkeys, LocalHotkeys
+    from polyglotic_desktop.ui.app import DesktopApp
+
+    QApplication.sendEvent(window, _enter())
+    words = _on_words(window)
+    _move(window, words)
+    for update in finished_updates(2, start=70):
+        assert window.receive(update)
+    assert window.pill.text().endswith("2 new")
+    assert not window.pill.geometry().contains(words.toPoint())
+
+    if route == "pill":
+        window.pill.click()
+    elif route in {"space", "shortcut"}:
+        FakeHotkeys.made.clear()
+        desktop = DesktopApp(MemorySettingsStore({}), None, FakeAppList())
+        desktop.go_live.triggered.connect(window.go_live)
+        hotkeys = AppHotkeys(FakeHotkeys, desktop.hotkey_pressed.emit)
+        local = LocalHotkeys(qapp, desktop.hotkey_pressed.emit)
+        try:
+            if route == "space":
+                keys = hotkey_keys({})
+                hotkeys.follow(keys, scopes=hotkey_scopes(keys, {}))
+                local.set_bindings(hotkeys.local_bound)
+                desktop.set_hotkeys(keys)
+                window.activateWindow()
+                window.setFocus()
+                qapp.processEvents()
+                QTest.keyClick(window, Qt.Key.Key_Space)
+            else:
+                keys = hotkey_keys({"live": "shift+f9"})
+                hotkeys.follow(keys, scopes=hotkey_scopes(keys, {"live": "everywhere"}))
+                local.set_bindings(hotkeys.local_bound)
+                desktop.set_hotkeys(keys)
+                assert desktop.go_live.shortcut().toString() == "Shift+F9"
+                FakeHotkeys.made[0].bindings["shift+f9"]()
+            qapp.processEvents()
+        finally:
+            qapp.removeEventFilter(local)
+            local.deleteLater()
+            hotkeys.stop()
+            desktop.close()
+    elif route == "end":
+        QTest.keyClick(window, Qt.Key.Key_End)
+    elif route == "wheel":
+        QApplication.sendEvent(
+            window,
+            QWheelEvent(
+                words,
+                window.mapToGlobal(words),
+                QPoint(0, 0),
+                QPoint(0, -120 * 12),
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+                Qt.ScrollPhase.NoScrollPhase,
+                False,
+            ),
+        )
+    else:
+        window._reveal_scroll_bar()
+        assert window.scroll_bar.value() < window.scroll_bar.maximum()
+        window.scroll_bar.setValue(window.scroll_bar.maximum())
+    assert window.view.scroll.following and window.pill.isHidden()
+    _move(window, words + QPointF(2, 1))  # the founder's 1-5 px jitter
+    for update in finished_updates(2, start=80):
+        assert window.receive(update)
+        assert window.view.scroll.following and window.pill.isHidden()
+        assert _shown(window)[-1][0] == window.view.lines[-1].key
+
+    at_one_moment(window)
+    _move(window, _off_words(window))
+    _move(window, _on_words(window))
+    (new,) = finished_updates(1, start=90)
+    assert window.receive(new)
+    assert not window.view.scroll.following
+    assert window.pill.text().endswith("1 new")
+
+
+def test_steady_cards_scrollbar_releases_mouse_hold_and_beats_jitter(
+    window: CaptionWindow,
+) -> None:
+    """1399: in Steady cards mode, a mouse hold keeps scroll.following true
+    while newer cards wait; the overlay scrollbar still sits behind live so
+    dragging it to the bottom releases the hold and enforces re-entry."""
+    now = [100.0]
+    window.clock = lambda: now[0]
+    window.set_cards(True)
+    window.set_timing(CaptionMode.STEADY)
+    QApplication.sendEvent(window, _enter())
+    words = _on_words(window)
+    _move(window, words)
+    for update in finished_updates(2, start=70):
+        now[0] += 10.0
+        assert window.receive(update)
+        window.check_card_room()
+    assert window.view_held() is not None and window.pill.text().endswith("2 new")
+
+    window._reveal_scroll_bar()
+    assert window.scroll_bar.value() < window.scroll_bar.maximum()
+    window.scroll_bar.setValue(window.scroll_bar.maximum())
+    assert window.view_held() is None and window.pill.isHidden()
+
+    _move(window, words + QPointF(2, 1))
+    for update in finished_updates(2, start=80):
+        now[0] += 10.0
+        assert window.receive(update)
+        now[0] += 2.0
+        window.check_card_room()
+        assert window.view_held() is None and window.pill.isHidden()
+        assert _shown(window)[-1][0] == window.view.lines[-1].key
+
+    _move(window, _off_words(window))
+    _move(window, _on_words(window))
+    (new,) = finished_updates(1, start=90)
+    now[0] += 10.0
+    assert window.receive(new)
+    window.check_card_room()
+    assert window.view_held() is not None and window.pill.text().endswith("1 new")
+
+
 def test_a_locked_window_never_holds_its_captions(window: CaptionWindow) -> None:
     window.set_locked(True)
     QApplication.sendEvent(window, _enter())

@@ -889,7 +889,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Opgeslagen zinnen naast dit ondertitelvenster tonen</translation>
+        <translation type="unfinished">Opgeslagen zinnen openen op de pagina Woorden</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

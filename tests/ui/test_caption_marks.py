@@ -375,6 +375,7 @@ def test_classified_and_unclassified_links_keep_every_endpoint(
             )
 
 
+@pytest.mark.timing
 def test_a_new_caption_with_highlights_within_its_budget(qapp: QApplication) -> None:
     """Marks are worked out for a line when it's first painted: a new
     caption, highlights and all, still within NEW_CAPTION, timed as

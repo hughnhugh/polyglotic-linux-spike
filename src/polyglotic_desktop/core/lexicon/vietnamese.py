@@ -19,6 +19,7 @@ thread that warms the basic dictionaries (`ui.learning`).
 from __future__ import annotations
 
 import math
+import re
 import threading
 import unicodedata
 from collections.abc import Container, Mapping, Sequence
@@ -32,10 +33,18 @@ MAX_SYLLABLES = 6
 entries are proverbs, which a caption rarely says whole."""
 
 
+_EXTRA_SPACE = re.compile(r"^\s|\s$|[^\S ]|  ")
+
+
 def key(text: str) -> str:
     """How a word is matched: lower case, composed (NFC), one space
     between syllables."""
-    return unicodedata.normalize("NFC", " ".join(text.lower().split()))
+    s = text.lower()
+    if _EXTRA_SPACE.search(s) is not None:
+        s = " ".join(s.split())
+    if not s.isascii() and not unicodedata.is_normalized("NFC", s):
+        s = unicodedata.normalize("NFC", s)
+    return s
 
 
 def commonness(rank: int | None) -> float:
@@ -101,6 +110,9 @@ class VietnameseSplit:
     """The `WordSplit` port for Vietnamese, over a dictionary pack's
     headwords and ranks."""
 
+    single_word_lemmas = False
+    single_word_guesses = False
+
     def __init__(self, file: DictionaryFile) -> None:
         self._file = file
         self._words: frozenset[str] | None = None
@@ -111,10 +123,17 @@ class VietnameseSplit:
         """The headwords (keys) and their commonness, read now if not yet."""
         with self._lock:
             if self._words is None:
+                norm: dict[str, str] = {}
                 for form, rank in self._file.frequency_ranks().items():
                     k = key(form)
-                    self._common[k] = max(self._common.get(k, 0.0), commonness(rank))
-                self._words = frozenset(key(w) for w in self._file.headwords())
+                    norm[form] = k
+                    score = commonness(rank)
+                    prev = self._common.get(k)
+                    if prev is None or score > prev:
+                        self._common[k] = score
+                self._words = frozenset(
+                    norm[w] if w in norm else key(w) for w in self._file.headwords()
+                )
             return self._words, self._common
 
     def words(self, text: str) -> Sequence[SplitWord]:

@@ -226,6 +226,7 @@ def test_no_server() -> None:
     assert result.unreachable in (Unreachable.DOWN, Unreachable.NO_ANSWER)
 
 
+@pytest.mark.internet
 def test_no_internet_is_said_as_the_learners_side() -> None:
     """A name that never resolves (`.invalid`, RFC 6761): DNS failing, or
     no network at all - "check your internet" (polyglotic-hq 251)."""

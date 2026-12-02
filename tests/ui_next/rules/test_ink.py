@@ -162,6 +162,7 @@ LINKS = [
 
 @pins("ink.a-link-is-one-colour")
 @pytest.mark.parametrize(("stream", "setup"), LINKS)
+@pytest.mark.windows_only
 def test_a_link_is_one_colour_at_both_ends(
     qapp: QApplication, stream: str, setup: str
 ) -> None:
@@ -192,6 +193,7 @@ def test_the_transcript_draws_no_word_links(qapp: QApplication) -> None:
 
 
 @breaks("ink.a-link-is-one-colour")
+@pytest.mark.windows_only
 def test_a_translation_linked_in_another_colour_is_seen(qapp: QApplication) -> None:
     broken = properties.one_link_colour(replay(LINKED, "panel+links", "shifted-links"))
     assert broken and "counterpart" in broken[0].what

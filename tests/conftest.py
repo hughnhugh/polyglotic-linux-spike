@@ -294,10 +294,24 @@ def pytest_configure(config: pytest.Config) -> None:
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
-    """`windows_only` tests are skipped off Windows (decision 0038): the Linux
+    """Environment-specific tests run only on a machine that can judge them.
+
+    `internet` and wall-clock `timing` tests are skipped in offline, shared
+    Codex Cloud; Claude's Internet-enabled and performance trains still run
+    them. `windows_only` tests are skipped off Windows (decision 0038): the Linux
     checks run everything else; `macos_only` tests off macOS (409); and
     `linux_desktop` tests (a sound server, a session bus: 550) everywhere
     but a Linux desktop session that says it is one (`LINUX_DESKTOP`)."""
+    if os.environ.get("CODEX_CI"):
+        offline = pytest.mark.skip(reason="needs the Internet; Codex Cloud is offline")
+        shared = pytest.mark.skip(
+            reason="wall-clock timing runs on the performance lanes"
+        )
+        for item in items:
+            if item.get_closest_marker("internet"):
+                item.add_marker(offline)
+            if item.get_closest_marker("timing"):
+                item.add_marker(shared)
     if not (sys.platform.startswith("linux") and os.environ.get(LINUX_DESKTOP)):
         for item in items:
             if item.get_closest_marker("linux_desktop"):

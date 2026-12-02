@@ -4755,6 +4755,7 @@ class CaptionWindow(CaptionTopLevel):
         and Back to live counts them (583)."""
         self._mouse_anchor: Anchor | None = None
         """The same without cards: the scroll held where the view stood."""
+        self._mouse_hold_needs_reentry = False
         self._pointed_looks = 0
         self.setWindowTitle(_tr("{app} captions").format(app=label.name))
 
@@ -5795,7 +5796,10 @@ class CaptionWindow(CaptionTopLevel):
             page = self._cards_a_page()
             maximum = max(0, len(lines) - page)
             if anchor is None:
-                value = maximum
+                held = self.view_held()
+                holding = held is not None and lines[-1].key > held
+                maximum = max(1, maximum) if holding else maximum
+                value = maximum - 1 if holding else maximum
             else:
                 first = bisect.bisect_left(lines, anchor.key, key=lambda ln: ln.key)
                 if anchor.offset < -0.5:
@@ -5928,6 +5932,7 @@ class CaptionWindow(CaptionTopLevel):
 
             back = value < len(lines) and (was is None or lines[value].key < was)
             self._scrolled(change, back=back)
+            self._mouse_hold_needs_reentry |= scroll.following
             self._reveal_scroll_bar()
             return
         self.glide.stop()
@@ -5951,6 +5956,7 @@ class CaptionWindow(CaptionTopLevel):
                 self.canvas._view_height(),
                 self.canvas._gap(),
             )
+        self._mouse_hold_needs_reentry |= scroll.following
         self._refresh()
         self._reveal_scroll_bar()
 
@@ -5976,6 +5982,7 @@ class CaptionWindow(CaptionTopLevel):
         to = max(0, min(len(lines) - 1, at - step))
         if step < 0 and lines[to].key >= self.canvas.video.live_start:
             self.view.scroll.follow()
+            self._mouse_hold_needs_reentry = True
         elif to != at or (anchor is None and step > 0):
             self.view.scroll.anchor = Anchor(lines[to].key, 0.0)
         self._refresh()
@@ -5990,6 +5997,9 @@ class CaptionWindow(CaptionTopLevel):
             return
         step = round(notches) or (1 if notches > 0 else -1)
         scroll = self.view.scroll
+        if step < 0 and scroll.following and self._view_holding():
+            self.go_live()
+            return
         placed = scroll.placed(
             lines, canvas._height, canvas._view_height(), canvas._gap()
         )
@@ -6111,6 +6121,8 @@ class CaptionWindow(CaptionTopLevel):
         canvas = self.canvas
         before = canvas.rest_rows()
         change()
+        if not was_following and self.view.scroll.following:
+            self._mouse_hold_needs_reentry = True
         if was_following != self.view.scroll.following:
             self._trace_follow(
                 "scrolled_back" if not self.view.scroll.following else "back_to_live"
@@ -6521,6 +6533,7 @@ class CaptionWindow(CaptionTopLevel):
         else:
             on_words = self._selecting is not None or self._over_words(pos)
         if not on_words:
+            self._mouse_hold_needs_reentry = False
             if self._holding:
                 self.let_go()
             return
@@ -6547,7 +6560,9 @@ class CaptionWindow(CaptionTopLevel):
         them (583) - and a caption still sliding into place is there at
         once, whole: a slide stopped where it was left its last rows below
         the window's edge while the mouse stayed (polyglotic-hq 291)."""
-        if self.locked:
+        # Back-to-live re-entry rule: pointer jitter after live cannot re-hold
+        # until leaving and returning expresses a new intent to hold.
+        if self.locked or self._mouse_hold_needs_reentry:
             return
         self._holding = True
         self._hold_timer.stop()  # on the words again: not letting go
@@ -6600,6 +6615,7 @@ class CaptionWindow(CaptionTopLevel):
         """The mouse came off the words or left: the view goes live after
         `VIEW_GRACE_SEC`, unless it comes back to them first."""
         self._holding = False
+        self._mouse_hold_needs_reentry = False
         if self._view_holding():
             self._hold_timer.start(round(VIEW_GRACE_SEC.value * 1000))
 
@@ -6671,7 +6687,7 @@ class CaptionWindow(CaptionTopLevel):
             scroll = self.view.scroll
             if scroll.anchor == anchor:  # still where the mouse held it
                 scroll.sticky = False
-                self.go_live()
+                self.go_live(mouse_released=True)
 
     def let_in(self) -> None:
         """The view the mouse held, live now (locked, hidden, another
@@ -7899,7 +7915,8 @@ class CaptionWindow(CaptionTopLevel):
             return None
         return QRect(self.canvas.mapToGlobal(spot.topLeft()), spot.size())
 
-    def go_live(self) -> None:
+    def go_live(self, *, mouse_released: bool = False) -> None:
+        self._mouse_hold_needs_reentry |= not mouse_released
         self._resume_timer.stop()
         self._hold_timer.stop()
         if self.view_held() is not None and self.view.scroll.following:
@@ -10972,8 +10989,10 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
                     self.scroll_cards(notches)
                 elif self.video_enabled:
                     self.scroll_subtitles(notches)
-                else:
+                elif notches:
+                    self._mouse_anchor = None
                     self.canvas.scroll_by(notches * 48)
+                    self._mouse_hold_needs_reentry |= self.view.scroll.following
                     self._refresh()
             if notches:
                 self._reveal_scroll_bar()

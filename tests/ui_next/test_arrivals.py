@@ -568,6 +568,7 @@ def test_a_grouped_wrap_fades_at_rest_after_the_ink_clears(qapp: QApplication) -
     assert all(y == pytest.approx(reveal[-1][0]) for y, _ in reveal)
 
 
+@pytest.mark.timing
 def test_a_gliding_caption_frame_fits_its_budget(
     qapp: QApplication, clock: Clock
 ) -> None:

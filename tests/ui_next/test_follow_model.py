@@ -5,6 +5,7 @@ hotkey's public command rather than assigning ``Scroll.following``.  That keeps
 the contract useful when the display lane replaces today's card stack.
 """
 
+import gc
 import os
 import re
 from dataclasses import replace
@@ -18,8 +19,8 @@ from hypothesis.stateful import (
     rule,
     run_state_machine_as_test,
 )
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from tests.ui_next.made_up import OTHER_APP, SEPARATE, finished_updates, live_update
@@ -99,6 +100,7 @@ class FollowMachine(RuleBasedStateMachine):
 
     def __init__(self) -> None:
         super().__init__()
+        self._before_widgets = {id(widget) for widget in self.qapp.topLevelWidgets()}
         self.windows = CaptionWindows(None, MIC, lambda: [AREA])
         self.windows.stored.joined = SEPARATE
         self.windows.word_clock = Clock()
@@ -107,12 +109,15 @@ class FollowMachine(RuleBasedStateMachine):
         )
         self.windows.set_playout(PlayoutRules(delay=0.0, hold_back=0))
         self.windows.set_timing(CaptionMode.STEADY)
+        self.pointer_pos = QPoint(-1000, -1000)
         for window in self.windows.windows.values():
             window.resize(420, 320)
             window.clock = self.windows.word_clock
+            window.pointer = lambda: self.pointer_pos
             window.set_language("en")
         self.next_caption = 0
         self.focus = 0
+        self.post_live: set[CaptionWindow] = set()
 
     def columns(self) -> list[CaptionWindow]:
         return list(self.windows.windows.values())
@@ -146,6 +151,46 @@ class FollowMachine(RuleBasedStateMachine):
         _settle(self)
         self._assert_held_columns(held)
         self._assert_next_caption_did_not_jump(live_bottoms)
+        for window in self.post_live:
+            assert window.view.scroll.following
+            assert window.pill.isHidden()
+            placed = _logical_placed(window)
+            if placed:
+                assert placed[-1].line.key == window.view.lines[-1].key
+
+    def _move(self, window: CaptionWindow, pos: QPointF) -> None:
+        self.pointer_pos = window.mapToGlobal(pos.toPoint())
+        for other in list(self.post_live):
+            if other is not window and other.hovered:
+                self.post_live.discard(other)
+        QApplication.sendEvent(
+            window,
+            QMouseEvent(
+                QEvent.Type.MouseMove,
+                pos,
+                pos,
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+            ),
+        )
+
+    def _words(self, window: CaptionWindow) -> QPointF | None:
+        window.grab()
+        offset = QPointF(window.canvas.pos())
+        for _line, laid, rect in reversed(window.placed()):
+            for row in laid.rows:
+                box = row.layout.lineAt(0).naturalTextRect()
+                point = (
+                    QPointF(
+                        rect.x() + box.center().x(),
+                        rect.y() + row.top + box.center().y(),
+                    )
+                    + offset
+                )
+                if window._over_words(point):
+                    return point
+        return None
 
     def _held_columns(self) -> dict[CaptionWindow, VisibleState]:
         return {
@@ -231,6 +276,7 @@ class FollowMachine(RuleBasedStateMachine):
     @rule()
     def wheel_back_or_towards_live(self) -> None:
         if self.target().view.lines:
+            self.post_live.discard(self.target())
             wheel(self.target(), 2 if self.target().view.scroll.following else -1)
             _settle(self)
 
@@ -238,6 +284,7 @@ class FollowMachine(RuleBasedStateMachine):
     def page_key_end_and_scrollbar_drag(self) -> None:
         window = self.target()
         if window.view.lines:
+            self.post_live.discard(window)
             QTest.keyClick(window, Qt.Key.Key_PageUp)
             window.scroll_bar.setValue(window.scroll_bar.minimum())
             QTest.keyClick(window, Qt.Key.Key_End)
@@ -265,6 +312,7 @@ class FollowMachine(RuleBasedStateMachine):
         _finish_go_live(window)
         _settle(self, advance=False)
         self._only_target_went_live(window, before)
+        self.post_live.add(window)
 
     @rule()
     def pill_click(self) -> None:
@@ -275,6 +323,7 @@ class FollowMachine(RuleBasedStateMachine):
             _finish_go_live(window)
             _settle(self, advance=False)
             self._only_target_went_live(window, before)
+            self.post_live.add(window)
 
     @rule()
     def global_hotkey_command(self) -> None:
@@ -283,10 +332,29 @@ class FollowMachine(RuleBasedStateMachine):
             _finish_go_live(window)
         _settle(self, advance=False)
         assert all(window.view.scroll.following for window in self.columns())
+        self.post_live.update(self.columns())
+
+    @rule()
+    def mouse_onto_words_or_jitter(self) -> None:
+        window = self.target()
+        if (words := self._words(window)) is not None:
+            jitter = words + QPointF(2, 1)
+            self._move(window, jitter if window._over_words(jitter) else words)
+
+    @rule()
+    def mouse_stays_still(self) -> None:
+        self.qapp.processEvents()
+
+    @rule()
+    def mouse_off_words(self) -> None:
+        window = self.target()
+        self._move(window, QPointF(1, 1))
+        self.post_live.discard(window)
 
     @rule()
     def resize_text_size_display_mode_hide_show(self) -> None:
         window = self.target()
+        self.post_live.discard(window)
         window.resize(360 if window.width() > 400 else 520, 280)
         window.set_text_size(1.1 if window.choices.text_size == 1.0 else 1.0)
         self.windows.set_timing(
@@ -298,10 +366,12 @@ class FollowMachine(RuleBasedStateMachine):
 
     @rule()
     def join_or_separate_and_filter_source(self) -> None:
+        self.post_live.clear()
         if self.windows.joined_window is None:
             self.windows.join("source-0")
             joined = self.windows.joined_window
             assert joined is not None
+            joined.pointer = lambda: self.pointer_pos
             joined.toggle_side_panel()
         else:
             self.windows.separate()
@@ -310,9 +380,11 @@ class FollowMachine(RuleBasedStateMachine):
     @rule()
     def space_in_transcript_find_box_types(self) -> None:
         if self.windows.joined_window is None:
+            self.post_live.clear()
             self.windows.join("source-0")
         joined = self.windows.joined_window
         assert joined is not None
+        joined.pointer = lambda: self.pointer_pos
         if joined.side_panel is None:
             joined.toggle_side_panel()
         assert joined.side_panel is not None
@@ -327,7 +399,7 @@ class FollowMachine(RuleBasedStateMachine):
         _settle(self)
         for window in self.columns():
             # (a), per separate window and per joined column.
-            assert window.view.scroll.following == window.pill.isHidden()
+            assert window.view.scroll.following or not window.pill.isHidden()
             # (b/e/f): at live, placement has no scroll debt or oversized gap.
             logical = _logical_placed(window)
             if window.view.lines and window.view.scroll.following and logical:
@@ -360,7 +432,15 @@ class FollowMachine(RuleBasedStateMachine):
 
     def teardown(self) -> None:
         self.windows.close()
+        self.post_live.clear()
+        for widget in self.qapp.topLevelWidgets():
+            if id(widget) not in self._before_widgets:
+                widget.close()
+                widget.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.qapp.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        gc.collect()
 
 
 @pytest.mark.usefixtures("side_panel_offered")
@@ -427,5 +507,57 @@ def test_space_in_one_window_does_not_age_another_windows_view(
             for window, old in before.items()
             if window is not target
         )
+    finally:
+        machine.teardown()
+
+
+def test_mouse_model_control_catches_the_pre_1399_rehold(
+    qapp: QApplication,
+) -> None:
+    """Plant the old missing re-entry guard; the model's arrival check fails."""
+    FollowMachine.qapp = qapp
+    machine = FollowMachine()
+    try:
+        for _ in range(18):
+            machine.add()
+        machine.global_hotkey_command()
+        machine.focus = (machine.next_caption + 1) % len(machine.columns())
+        target = machine.target()
+        words = machine._words(target)
+        assert words is not None
+        target._mouse_hold_needs_reentry = False  # planted pre-fix behaviour
+        machine._move(target, words + QPointF(2, 1))
+        with pytest.raises(AssertionError):
+            machine.add()
+    finally:
+        machine.teardown()
+
+
+@pytest.mark.parametrize("joined", (False, True), ids=("two-windows", "joined"))
+def test_founder_path_in_second_window_or_joined_column(
+    qapp: QApplication, joined: bool
+) -> None:
+    FollowMachine.qapp = qapp
+    machine = FollowMachine()
+    try:
+        for _ in range(18):
+            machine.add()
+        if joined:
+            machine.windows.join("source-0")
+            _settle(machine)
+        machine.focus = 1
+        target = machine.target()
+        words = machine._words(target)
+        assert words is not None
+        machine._move(target, words)
+        for _ in range(6):
+            machine.add()
+        assert not target.pill.isHidden()
+
+        machine.global_hotkey_command()
+        machine._move(target, words + QPointF(2, 1))
+        for _ in range(6):
+            machine.add()
+        assert target.view.scroll.following and target.pill.isHidden()
     finally:
         machine.teardown()

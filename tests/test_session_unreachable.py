@@ -167,6 +167,7 @@ def test_nothing_answers(server: FakeServer) -> None:
         raw.stop()
 
 
+@pytest.mark.internet
 def test_dns_failing(server: FakeServer) -> None:
     """A `.invalid` name never resolves (RFC 6761): DNS failing, or no
     network at all, reads the same."""
