@@ -374,6 +374,7 @@ def _timed(name: str, take: object) -> None:
     print(f"\n1110 {name}: {take}", file=sys.stderr)
 
 
+@pytest.mark.timing
 def test_scrolling_with_it_pinned_within_a_frame(qapp: QApplication) -> None:
     """Each wheel notch through Look's settings with the preview pinned:
     within a frame (`budgets.FRAME`); at rest beside it, for the record."""
@@ -401,6 +402,7 @@ def test_scrolling_with_it_pinned_within_a_frame(qapp: QApplication) -> None:
     _timed("scroll pinned", pinned.describe())
 
 
+@pytest.mark.timing
 def test_a_drag_step_with_it_pinned_within_a_frame(qapp: QApplication) -> None:
     """Each mouse move of a drag of "Panel: how solid" with the preview
     pinned and in view, as at rest: within a frame."""

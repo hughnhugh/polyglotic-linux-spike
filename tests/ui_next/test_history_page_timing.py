@@ -127,6 +127,7 @@ def test_1000_sessions_scroll_frame_is_within_8_ms(
         page.close()
 
 
+@pytest.mark.timing
 def test_1000_sessions_filter_keystroke_is_within_30_ms(
     qapp: QApplication, many_sessions: SqliteHistory
 ) -> None:
@@ -146,6 +147,7 @@ def test_1000_sessions_filter_keystroke_is_within_30_ms(
         page.close()
 
 
+@pytest.mark.timing
 def test_4000_line_session_first_paint_is_within_100_ms_and_has_every_line(
     qapp: QApplication, long_session: tuple[SqliteHistory, SessionHeader]
 ) -> None:

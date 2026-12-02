@@ -1,6 +1,5 @@
 # Regenerate with python -m tools.import_set --update --reason "..."
-# Reason: 1278: polyglotic_desktop.ui_next.follow_trace (71 lines; json, logging, QtCore and perf.trace, all loaded already) is imported by the caption window for the owner's content-free detail trace; with the trace off it installs nothing
-
+# Reason: 1400: polyglotic_desktop.ui_next.top_dismissed (sync_top_dismissed moved out of caption_layout for its size ceiling)
 PySide6
 __feature__
 polyglotic_desktop
@@ -263,8 +262,10 @@ polyglotic_desktop.ui_next.spoken_list
 polyglotic_desktop.ui_next.spoken_nudge
 polyglotic_desktop.ui_next.strip_tips
 polyglotic_desktop.ui_next.style
+polyglotic_desktop.ui_next.system_move
 polyglotic_desktop.ui_next.timing_popover
 polyglotic_desktop.ui_next.toast
+polyglotic_desktop.ui_next.top_dismissed
 polyglotic_desktop.ui_next.transcript_window
 polyglotic_desktop.ui_next.transcripts
 polyglotic_desktop.ui_next.unlock_spot

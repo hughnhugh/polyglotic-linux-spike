@@ -352,6 +352,7 @@ def test_between_clauses_can_be_chosen_with_fill_off_and_brings_it(
     assert panel.join.isEnabled()
 
 
+@pytest.mark.timing
 def test_a_live_update_in_a_full_poured_window_is_within_budget(
     qapp: QApplication,
 ) -> None:

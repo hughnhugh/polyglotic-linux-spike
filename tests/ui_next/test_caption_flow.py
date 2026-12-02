@@ -679,6 +679,7 @@ def test_word_links_are_drawn_in_every_option(qapp: QApplication, lab: str) -> N
 
 
 @pytest.mark.parametrize("lab", list(LABS))
+@pytest.mark.timing
 def test_a_resize_step_is_within_a_frame(qapp: QApplication, lab: str) -> None:
     window = flow_window(qapp, LABS[lab], captions=150)
     width, height = window.width(), window.height()
@@ -691,6 +692,7 @@ def test_a_resize_step_is_within_a_frame(qapp: QApplication, lab: str) -> None:
 
 
 @pytest.mark.parametrize("lab", list(LABS))
+@pytest.mark.timing
 def test_a_live_update_is_within_a_new_captions_budget(
     qapp: QApplication, lab: str
 ) -> None:

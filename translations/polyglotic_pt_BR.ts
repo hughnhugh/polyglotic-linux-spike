@@ -889,7 +889,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Mostrar frases salvas ao lado desta janela de legendas</translation>
+        <translation type="unfinished">Abrir Frases salvas na página Palavras</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

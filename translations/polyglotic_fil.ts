@@ -889,7 +889,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Ipakita ang mga naka-save na pangungusap sa tabi ng window ng caption na ito</translation>
+        <translation type="unfinished">Buksan ang Mga naka-save na pangungusap sa pahina ng Mga Salita</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

@@ -5,13 +5,24 @@ others in the order added, and a lookup's "Learn Japanese too?" asked
 once."""
 
 from polyglotic_desktop.core.learning.languages import (
+    BASIC,
+    FULL,
     LearningLanguages,
     Tier,
+    learnable_languages,
     learned_code,
     open_beside,
     starting_language,
     tier_of,
 )
+from polyglotic_desktop.core.listening.spoken import SPOKEN_LANGUAGES
+
+
+def test_every_spoken_and_dictionary_language_can_be_learned_once() -> None:
+    found = learnable_languages(SPOKEN_LANGUAGES)
+    assert {"ar", "yue", "sv", "fa", "el", "mk", "ro", "da", "fi", "hu"} <= set(found)
+    assert {*BASIC, *FULL} <= set(found)
+    assert found.count("zh") == 1
 
 
 def test_each_language_is_in_one_tier() -> None:

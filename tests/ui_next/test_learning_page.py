@@ -318,11 +318,36 @@ def test_learn_another_offers_those_not_learned_in_the_order_given() -> None:
     ]
 
 
-def test_every_caption_language_can_be_learned_once(qapp: QApplication) -> None:
+def test_every_heard_or_dictionary_language_can_be_learned_once(
+    qapp: QApplication,
+) -> None:
     found = learnable()
     assert "zh" in found and "zh-hant" not in found and "yue" in found
-    assert len(found) == len(set(found)) == 23
+    assert {"sv", "fa", "el", "mk", "ro", "da", "fi", "hu"} <= set(found)
+    assert len(found) == len(set(found)) == 31
     assert found[:3] == ["ar", "yue", "zh"]  # by name: Arabic, Cantonese, Chinese
+
+
+def test_heard_and_pack_languages_have_names_and_their_real_tiers(
+    qapp: QApplication,
+) -> None:
+    from polyglotic_desktop.ui_next.views.learning import PackLine
+
+    page = made()
+    offered_packs = {"ar", "sv"}
+    page.pack_line = lambda code: PackLine(
+        size=1 if code in offered_packs else 0,
+        not_offered=code not in offered_packs,
+    )
+    page.show_learning(LearningLanguages(), (), WordIntroductions.A_FEW)
+    choices = {
+        page.choices.itemData(i): page.choices.itemText(i)
+        for i in range(page.choices.count())
+    }
+    assert choices["ar"] == "Arabic - Basic dictionary"
+    assert choices["sv"] == "Swedish - Basic dictionary"
+    assert choices["yue"] == "Cantonese - No dictionary yet"
+    assert choices["da"] == "Danish - No dictionary yet"
 
 
 @pytest.fixture

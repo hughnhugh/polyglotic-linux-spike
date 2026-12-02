@@ -4,6 +4,7 @@ its own choices, the window's own place and mode, a column removed or
 added, the last column becoming a window, the hover band, the popovers,
 lock, hide and the notice line - and its budgets (DECISIONS.md #53)."""
 
+import ctypes
 import importlib.util
 import sys
 from collections.abc import Iterator
@@ -46,6 +47,7 @@ from polyglotic_desktop.ui_next.settings_popover import (
     WINDOW_ROWS,
     SettingsPopover,
 )
+from polyglotic_desktop.ui_next.system_move import WM_EXITSIZEMOVE, NativeMessage
 from polyglotic_desktop.ui_next.views import placement
 from polyglotic_desktop.ui_next.views.caption_window import (
     STORED_KEY,
@@ -658,6 +660,72 @@ def test_a_drag_on_a_column_moves_the_whole_window_and_snaps(
     assert middle.isWindow() is False  # the column didn't move on its own
 
 
+def test_a_column_drag_uses_windows_system_move_once(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    windows.join()
+    window = joined(windows)
+
+    class Handle:
+        calls = 0
+
+        def startSystemMove(self) -> bool:
+            self.calls += 1
+            return True
+
+    handle = Handle()
+    monkeypatch.setattr(
+        "polyglotic_desktop.ui_next.system_move.WINDOWS_SYSTEM_MOVE", True
+    )
+    monkeypatch.setattr(JoinedWindow, "windowHandle", lambda _self: handle)
+    moved: list[tuple[int, int]] = []
+    monkeypatch.setattr(window, "move_by", lambda _drag, dx, dy: moved.append((dx, dy)))
+    column = window.columns[0]
+    point = QPointF(column.width() / 2, column.height() / 2)
+    mouse(column, "press", point)
+    mouse(column, "move", point + QPointF(10, 10))
+    mouse(column, "move", point + QPointF(20, 20))
+    assert handle.calls == 1
+    assert moved == []
+    monkeypatch.setattr(
+        "polyglotic_desktop.ui_next.system_move.handle_native_move", lambda *_args: True
+    )
+    assert window.nativeEvent(b"windows_generic_MSG", 0) == (True, 1)
+
+
+def test_joined_native_move_exit_saves_and_notifies_columns(
+    windows: CaptionWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    windows.join()
+    window = joined(windows)
+    monkeypatch.setattr(
+        "polyglotic_desktop.ui_next.system_move.WINDOWS_SYSTEM_MOVE", True
+    )
+    monkeypatch.setattr(
+        JoinedWindow,
+        "windowHandle",
+        lambda _self: type("Handle", (), {"startSystemMove": lambda _self: True})(),
+    )
+    hosted: list[CaptionWindow] = []
+    for column in window.columns:
+        monkeypatch.setattr(
+            column, "host_changed", lambda column=column: hosted.append(column)
+        )
+    changed: list[None] = []
+    window.changed.connect(lambda: changed.append(None))
+    column = window.columns[0]
+    point = QPointF(column.width() / 2, column.height() / 2)
+    mouse(column, "press", point)
+    mouse(column, "move", point + QPointF(10, 10))
+    window.move(123, 234)
+    message = NativeMessage(None, WM_EXITSIZEMOVE, 0, 0)
+    window.nativeEvent(b"windows_generic_MSG", ctypes.addressof(message))
+    assert window.choices.geometry == place(window)
+    assert changed == [None]
+    assert hosted == window.columns
+
+
+@pytest.mark.windows_only
 def test_the_window_has_its_own_presets(windows: CaptionWindows) -> None:
     windows.join()
     window = joined(windows)
@@ -982,6 +1050,7 @@ def full(qapp: QApplication) -> Iterator[CaptionWindows]:
     found.close()
 
 
+@pytest.mark.timing
 def test_a_resize_step_with_three_columns(
     full: CaptionWindows, qapp: QApplication
 ) -> None:
@@ -1084,6 +1153,7 @@ def test_a_divider_step_paints_each_column_once(
         canvas.removeEventFilter(paints)
 
 
+@pytest.mark.timing
 def test_join_and_separate(full: CaptionWindows, qapp: QApplication) -> None:
     def join() -> None:
         full.join()
@@ -1097,6 +1167,7 @@ def test_join_and_separate(full: CaptionWindows, qapp: QApplication) -> None:
     within(budgets.CLICK, lambda: sampled(qapp, [join, separate] * 4))
 
 
+@pytest.mark.timing
 def test_a_new_caption_in_one_column(full: CaptionWindows, qapp: QApplication) -> None:
     full.join()
     joined(full).repaint()

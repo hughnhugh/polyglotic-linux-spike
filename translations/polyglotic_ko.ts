@@ -887,7 +887,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">저장한 문장을 이 자막 창 옆에 표시</translation>
+        <translation type="unfinished">단어 페이지에서 저장한 문장 열기</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

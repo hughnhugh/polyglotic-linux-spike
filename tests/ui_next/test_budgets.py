@@ -84,18 +84,21 @@ def resize_steps(surface: CaptionSurface, qapp: QApplication) -> Sampled:
     return sampled(qapp, [partial(step, n) for n in range(30)])
 
 
+@pytest.mark.timing
 def test_a_resize_step_of_a_caption_window(
     caption_window: CaptionSurface, qapp: QApplication
 ) -> None:
     within(budgets.FRAME, lambda: resize_steps(caption_window, qapp))
 
 
+@pytest.mark.timing
 def test_a_resize_step_of_a_transcript(
     transcript: CaptionSurface, qapp: QApplication
 ) -> None:
     within(budgets.FRAME, lambda: resize_steps(transcript, qapp))
 
 
+@pytest.mark.timing
 def test_a_text_size_change(transcript: CaptionSurface, qapp: QApplication) -> None:
     def change(size: float) -> None:
         transcript.view.set_text_size(size)
@@ -105,6 +108,7 @@ def test_a_text_size_change(transcript: CaptionSurface, qapp: QApplication) -> N
     within(budgets.DISPLAY_CHANGE, lambda: sampled(qapp, changes))
 
 
+@pytest.mark.timing
 def test_a_new_caption_in_a_caption_window(
     caption_window: CaptionSurface, qapp: QApplication
 ) -> None:
@@ -117,6 +121,7 @@ def test_a_new_caption_in_a_caption_window(
     within(budgets.NEW_CAPTION, lambda: sampled(qapp, [arrive] * 10))
 
 
+@pytest.mark.timing
 def test_a_new_caption_with_its_transcript_showing(
     caption_window: CaptionSurface, transcript: CaptionSurface, qapp: QApplication
 ) -> None:
@@ -162,6 +167,7 @@ def w1(qapp: QApplication) -> Iterator[CaptionWindow]:
         yield window
 
 
+@pytest.mark.timing
 def test_w1_a_resize_step(w1: CaptionWindow, qapp: QApplication) -> None:
     """Dragging the top edge, then a side: each step re-laid and painted."""
     start = Rect(w1.x(), w1.y(), w1.width(), w1.height())
@@ -182,12 +188,14 @@ def pace_readout_paints(w1: CaptionWindow, qapp: QApplication) -> Sampled:
     return Sampled((average_ms,))
 
 
+@pytest.mark.timing
 def test_w1_the_pace_readout_paints_within_one_ms(
     w1: CaptionWindow, qapp: QApplication
 ) -> None:
     within(budgets.PACE_READOUT, lambda: pace_readout_paints(w1, qapp))
 
 
+@pytest.mark.timing
 def test_a_three_ms_pace_readout_paint_still_fails(
     w1: CaptionWindow,
     qapp: QApplication,
@@ -206,11 +214,13 @@ def test_a_three_ms_pace_readout_paint_still_fails(
         within(budgets.PACE_READOUT, lambda: pace_readout_paints(w1, qapp))
 
 
+@pytest.mark.timing
 def test_w1_a_text_size_step(w1: CaptionWindow, qapp: QApplication) -> None:
     steps = [partial(w1.step_text, s) for s in (3, -2, 4, -5, 2, -2)]
     within(budgets.DISPLAY_CHANGE, lambda: sampled(qapp, steps))
 
 
+@pytest.mark.timing
 def test_w1_a_new_caption(w1: CaptionWindow, qapp: QApplication) -> None:
     updates = arriving(10, start=CAPTIONS)
 
@@ -222,11 +232,13 @@ def test_w1_a_new_caption(w1: CaptionWindow, qapp: QApplication) -> None:
     within(budgets.NEW_CAPTION, lambda: sampled(qapp, [arrive] * 10))
 
 
+@pytest.mark.timing
 def test_w1_a_language_switch(w1: CaptionWindow, qapp: QApplication) -> None:
     switches = [partial(w1.set_language, c) for c in ("zh", "", "ja", "en", "", "fr")]
     within(budgets.DISPLAY_CHANGE, lambda: sampled(qapp, switches))
 
 
+@pytest.mark.timing
 def test_w1_the_hover_band(w1: CaptionWindow, qapp: QApplication) -> None:
     """The band's first show and hide polish its widgets: within a click,
     timed cold (a retry is on a new window, so it's a first time too).
@@ -290,6 +302,7 @@ def _requests(windows: CaptionWindows, *texts: str) -> list[WordAt]:
     return found
 
 
+@pytest.mark.timing
 def test_w3_the_lookup_after_the_hover_delay(
     w3: CaptionWindows, qapp: QApplication
 ) -> None:
@@ -307,6 +320,7 @@ def test_w3_the_lookup_after_the_hover_delay(
     within(budgets.LOOKUP_HOVER, lambda: sampled(qapp, hovers))
 
 
+@pytest.mark.timing
 def test_w3_a_new_caption_while_a_hover_card_follows_its_word(
     w3: CaptionWindows, qapp: QApplication
 ) -> None:
@@ -371,11 +385,13 @@ def pins(windows: CaptionWindows) -> list[Callable[[], None]]:
     return [partial(pinned, n) for n in range(9)]
 
 
+@pytest.mark.timing
 def test_w3_the_lookup_pinned(w3: CaptionWindows, qapp: QApplication) -> None:
     actions = pins(w3)
     within(budgets.LOOKUP_PINNED, lambda: sampled(qapp, actions))
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize("slow_every", [1, 9], ids=["every pin", "one pin in nine"])
 @pytest.mark.parametrize(
     ("load", "tries"),
@@ -417,6 +433,7 @@ def test_a_slower_pin_still_fails_its_budget(
         within(budgets.LOOKUP_PINNED, lambda: sampled(qapp, actions))
 
 
+@pytest.mark.timing
 def test_w3_a_learning_action_shown(w3: CaptionWindows, qapp: QApplication) -> None:
     """Add to deck and Known: the card and the captions holding the word."""
     card = w3.card

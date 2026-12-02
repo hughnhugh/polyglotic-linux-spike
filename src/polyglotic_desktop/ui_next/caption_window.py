@@ -289,6 +289,7 @@ from polyglotic_desktop.ui_next.settings_popover import (
 )
 from polyglotic_desktop.ui_next.spoken_nudge import SpokenNudge
 from polyglotic_desktop.ui_next.strip_tips import StripTips
+from polyglotic_desktop.ui_next.system_move import SystemMoveMixin
 from polyglotic_desktop.ui_next.timing_popover import (
     TimingPopover,
     timing_name,
@@ -297,6 +298,7 @@ from polyglotic_desktop.ui_next.timing_popover import (
 from polyglotic_desktop.ui_next.timing_popover import chip_label as timing_chip_label
 from polyglotic_desktop.ui_next.timing_popover import chip_name as timing_chip_name
 from polyglotic_desktop.ui_next.toast import show_toast
+from polyglotic_desktop.ui_next.top_dismissed import sync_top_dismissed
 from polyglotic_desktop.ui_next.unlock_spot import UnlockSpot
 from polyglotic_desktop.ui_next.usage import LOW_COLOUR, UsageRing
 from polyglotic_desktop.ui_next.video import VIDEO_MARGIN, Video, subtitle_height
@@ -395,7 +397,11 @@ from polyglotic_desktop.ui_next.views.presets import (
 )
 from polyglotic_desktop.ui_next.views.respeaking import MIC_METER_WIDTH
 from polyglotic_desktop.ui_next.views.reveal import Reveal
-from polyglotic_desktop.ui_next.views.row_positions import moved_characters, row_tops
+from polyglotic_desktop.ui_next.views.row_positions import (
+    moved_characters,
+    row_tops,
+    run_on_stack,
+)
 from polyglotic_desktop.ui_next.views.scroll import Anchor, Placed, Scroll
 from polyglotic_desktop.ui_next.views.sentences import (
     SavedLines,
@@ -1624,6 +1630,7 @@ class Canvas(CaptionSurface):
         self._crossed: dict[RowKey, set[RowKey]] = {}
         self._reading_page: Page | None = None
         self._vacated_top: float | None = None
+        self._dismissed_top: set[tuple[int, int, RowKind, int]] = set()
         self.at_rest: dict[RowKey, float] = {}
         """Where the last paint's rows sit at rest, before any slide - each
         row's top on the screen, by its line's key and row index: what the
@@ -2310,35 +2317,30 @@ class Canvas(CaptionSurface):
                     top = max(float(PAD), asked)
                     if self._pace_overlaps_rows(shown):
                         top = max(top, self.owner.pace_foot())
+                if view.scroll.following:
+                    sync_top_dismissed(
+                        shown,
+                        top,
+                        foot,
+                        self._dismissed_top,
+                        gliding=True,
+                        record=False,
+                    )
             elif flow is not None and flow.split:
                 top = self._whole_pairs(shown, top, foot, under)
             elif self.owner.zones is None:
-                # A translation whose original is clipped has left the page.
-                # Keep the available reading area clear for the other captions.
-                for i, (line, laid, y) in enumerate(shown):
-                    if y >= top:
-                        continue
-                    sources = [r for r in laid.rows if r.row.kind is RowKind.ORIGINAL]
-                    clipped = {r.row.clause for r in sources} - {
-                        r.row.clause
-                        for r in sources
-                        if y + r.top + r.layout.boundingRect().bottom() > top + 0.01
-                    }
-                    # A newest caption taller than the viewport scrolls by
-                    # individual rows, including the end of its translation.
-                    if i == len(shown) - 1 and laid.height > foot - top:
-                        clipped.clear()
-                    rows = tuple(
-                        r
-                        for r in laid.rows
-                        if not (
-                            r.row.kind is RowKind.TRANSLATION
-                            and r.row.clause in clipped
-                            and y + r.top >= top
-                        )
-                    )
-                    if len(rows) < len(laid.rows):
-                        shown[i] = line, replace(laid, rows=rows, link_paint=None), y
+                sync_top_dismissed(
+                    shown,
+                    top,
+                    foot,
+                    self._dismissed_top,
+                    gliding=False,
+                    record=(
+                        view.scroll.following
+                        and not self.owner.band_shown
+                        and asked <= float(PAD)
+                    ),
+                )
         if self.owner.zones is not None and view.scroll.following:
             # the transcript above the live zone shows whole captions: one
             # whose start is cut off there isn't drawn (a translation
@@ -2828,6 +2830,7 @@ class Canvas(CaptionSurface):
             self._pinned = {}
             self._reading_page = None
             self._vacated_top = None
+            self._dismissed_top.clear()
         self._crossed = {}
         if anchor is not None:
             if self._reading_page is None:
@@ -2894,7 +2897,7 @@ class Canvas(CaptionSurface):
                     since = waiting[key]
                     box = bounds(row, y)
                     side = key[1][0]
-                    if (
+                    if (since is None or since == UNLESS_COVERED) and (
                         side in blocked
                         or (side % 2 and side - 1 in blocked)  # not before its text
                         or any(box.intersects(other) for other in occupied)
@@ -2923,19 +2926,24 @@ class Canvas(CaptionSurface):
             super().scroll_by(dy)
             self.view.scroll.sticky = not self.view.scroll.following
 
-    def rest_rows(self) -> dict[RowKey, float]:
+    def rest_rows(self, left: float | None = None) -> dict[RowKey, float]:
         """Where each row in view sits at rest now - every row's top on the
         screen - for an arrival to measure how far the text rose since the
         last paint (`at_rest`)."""
         placed, measured = self._measure_positions()
-        return self._rows_of(
-            self._place_rows(
-                [
-                    self._positioned(item.line, item.top, measured[item.line.key])
-                    for item in placed
-                ]
+        page = [self._positioned(i.line, i.top, measured[i.line.key]) for i in placed]
+        if left is not None and placed and self.at_rest:
+            o = self.owner
+            stack = run_on_stack(
+                self._rows_of(page), self.at_rest, left, o._row_travel, o._stack_travel
             )
-        )
+            if 0.0 < stack <= self.height():
+                placed = self._run_on(placed, stack)
+                page = [
+                    self._positioned(i.line, i.top, measured.get(i.line.key))
+                    for i in placed
+                ]
+        return self._rows_of(self._place_rows(page))
 
     def _block_rect(self, rect: QRectF) -> QRectF:
         """The soft hover highlight rectangle around a caption block."""
@@ -4484,7 +4492,7 @@ def pill_style() -> str:
     )
 
 
-class CaptionWindow(CaptionTopLevel):
+class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
     """One app's caption window. `choices` are what it remembers; `look`,
     the timing, second languages, labels, paused, the notice and the
     listening mark are the session's, set by `CaptionWindows`."""
@@ -4755,6 +4763,7 @@ class CaptionWindow(CaptionTopLevel):
         and Back to live counts them (583)."""
         self._mouse_anchor: Anchor | None = None
         """The same without cards: the scroll held where the view stood."""
+        self._mouse_hold_needs_reentry = False
         self._pointed_looks = 0
         self.setWindowTitle(_tr("{app} captions").format(app=label.name))
 
@@ -5157,27 +5166,44 @@ class CaptionWindow(CaptionTopLevel):
         )
         self.view.set_display(display)
 
+    @contextmanager
+    def _atomic_caption_paint(self) -> Iterator[None]:
+        """Keep an update off both caption canvases until it is fully laid out.
+
+        Suppress delivery rather than delaying the update: enabling the canvases
+        schedules one paint of the completed state, layout and glide settled.
+        """
+        canvases = [c for c in (self.canvas, self.zone) if c.updatesEnabled()]
+        for canvas in canvases:
+            canvas.setUpdatesEnabled(False)
+        try:
+            yield
+        finally:
+            for canvas in canvases:
+                canvas.setUpdatesEnabled(True)
+
     def receive(self, update: CaptionUpdate) -> bool:
         """A caption update: into the window now - never kept for the
         mouse; while it's on the words the view holds instead (`_hold`).
         True if it changed what shows now."""
-        seq = None if update.times is None else update.times.seq
-        if not self.video_enabled and (
-            self.look.lab.arrival_gap > 0.0 or len(self.pacing)
-        ):
-            if update.source_id not in self.view.sources:
+        with self._atomic_caption_paint():
+            seq = None if update.times is None else update.times.seq
+            if not self.video_enabled and (
+                self.look.lab.arrival_gap > 0.0 or len(self.pacing)
+            ):
+                if update.source_id not in self.view.sources:
+                    return False
+                self.pacing.add(update, self.clock())
+                shown = self._let_paced()
+                if self.pacing.waits(update):
+                    trace.tracer().held(seq, "gap")
+                return shown
+            if not self._into_view(update):
                 return False
-            self.pacing.add(update, self.clock())
-            shown = self._let_paced()
-            if self.pacing.waits(update):
-                trace.tracer().held(seq, "gap")
-            return shown
-        if not self._into_view(update):
-            return False
-        self.apply_changed(new_caption=True)
-        if self.side_panel is not None and self.side_panel.isVisible():
-            self._refresh_side_panel()
-        return True
+            self.apply_changed(new_caption=True)
+            if self.side_panel is not None and self.side_panel.isVisible():
+                self._refresh_side_panel()
+            return True
 
     def _into_view(self, update: CaptionUpdate) -> bool:
         """`update` into the window's view - True if what shows changed -
@@ -5795,7 +5821,10 @@ class CaptionWindow(CaptionTopLevel):
             page = self._cards_a_page()
             maximum = max(0, len(lines) - page)
             if anchor is None:
-                value = maximum
+                held = self.view_held()
+                holding = held is not None and lines[-1].key > held
+                maximum = max(1, maximum) if holding else maximum
+                value = maximum - 1 if holding else maximum
             else:
                 first = bisect.bisect_left(lines, anchor.key, key=lambda ln: ln.key)
                 if anchor.offset < -0.5:
@@ -5928,6 +5957,7 @@ class CaptionWindow(CaptionTopLevel):
 
             back = value < len(lines) and (was is None or lines[value].key < was)
             self._scrolled(change, back=back)
+            self._mouse_hold_needs_reentry |= scroll.following
             self._reveal_scroll_bar()
             return
         self.glide.stop()
@@ -5951,6 +5981,7 @@ class CaptionWindow(CaptionTopLevel):
                 self.canvas._view_height(),
                 self.canvas._gap(),
             )
+        self._mouse_hold_needs_reentry |= scroll.following
         self._refresh()
         self._reveal_scroll_bar()
 
@@ -5976,6 +6007,7 @@ class CaptionWindow(CaptionTopLevel):
         to = max(0, min(len(lines) - 1, at - step))
         if step < 0 and lines[to].key >= self.canvas.video.live_start:
             self.view.scroll.follow()
+            self._mouse_hold_needs_reentry = True
         elif to != at or (anchor is None and step > 0):
             self.view.scroll.anchor = Anchor(lines[to].key, 0.0)
         self._refresh()
@@ -5990,6 +6022,9 @@ class CaptionWindow(CaptionTopLevel):
             return
         step = round(notches) or (1 if notches > 0 else -1)
         scroll = self.view.scroll
+        if step < 0 and scroll.following and self._view_holding():
+            self.go_live()
+            return
         placed = scroll.placed(
             lines, canvas._height, canvas._view_height(), canvas._gap()
         )
@@ -6111,6 +6146,8 @@ class CaptionWindow(CaptionTopLevel):
         canvas = self.canvas
         before = canvas.rest_rows()
         change()
+        if not was_following and self.view.scroll.following:
+            self._mouse_hold_needs_reentry = True
         if was_following != self.view.scroll.following:
             self._trace_follow(
                 "scrolled_back" if not self.view.scroll.following else "back_to_live"
@@ -6244,9 +6281,9 @@ class CaptionWindow(CaptionTopLevel):
                 )
                 if len(slots) > 4 * CAPTION_WINDOW_LINES:
                     del slots[next(iter(slots))]
+            else:
+                slot.rows = original
             if grow_slot or (slot.live and not waiting_live):
-                if grow_slot:
-                    slot.rows = original
                 slot.live = waiting_live
                 slot.until = None if waiting_live else now + TRANSLATION_WAIT_SEC.value
                 if slot.until is not None:
@@ -6497,17 +6534,22 @@ class CaptionWindow(CaptionTopLevel):
         """The updates waiting for the Lab's gap that may come now, shown in
         order; the next woken when it may (`views.pacing`) - the mouse
         holds the view, never them (583). True if what shows changed."""
-        self._pace_timer.stop()
-        gap, longest, now = self.look.lab.arrival_gap, self.longest_wait, self.clock()
-        changed = False
-        while (update := self.pacing.next(now, gap, longest, self._is_new)) is not None:
-            changed = self._into_view(update) or changed
-        if changed:
-            self.apply_changed(new_caption=True)
-        wait = self.pacing.wait_for(now, gap, longest)
-        if wait is not None:
-            self._pace_timer.start(max(1, math.ceil(wait * 1000)))
-        return changed
+        with self._atomic_caption_paint():
+            self._pace_timer.stop()
+            gap, longest, now = (
+                self.look.lab.arrival_gap,
+                self.longest_wait,
+                self.clock(),
+            )
+            changed = False
+            while (u := self.pacing.next(now, gap, longest, self._is_new)) is not None:
+                changed = self._into_view(u) or changed
+            if changed:
+                self.apply_changed(new_caption=True)
+            wait = self.pacing.wait_for(now, gap, longest)
+            if wait is not None:
+                self._pace_timer.start(max(1, math.ceil(wait * 1000)))
+            return changed
 
     def _hold_on_words(self, pos: QPointF) -> None:
         """The mouse moved to `pos`: on a caption's words - or selecting
@@ -6521,6 +6563,7 @@ class CaptionWindow(CaptionTopLevel):
         else:
             on_words = self._selecting is not None or self._over_words(pos)
         if not on_words:
+            self._mouse_hold_needs_reentry = False
             if self._holding:
                 self.let_go()
             return
@@ -6547,17 +6590,23 @@ class CaptionWindow(CaptionTopLevel):
         them (583) - and a caption still sliding into place is there at
         once, whole: a slide stopped where it was left its last rows below
         the window's edge while the mouse stayed (polyglotic-hq 291)."""
-        if self.locked:
+        # Back-to-live re-entry rule: pointer jitter after live cannot re-hold
+        # until leaving and returning expresses a new intent to hold.
+        if self.locked or self._mouse_hold_needs_reentry:
             return
         self._holding = True
         self._hold_timer.stop()  # on the words again: not letting go
         if self.view.scroll.following and not self._view_holding():
             self._hold_view()
+        self._stop_glide()
+        self.show_every_line()  # and no line comes in under the mouse
+
+    def _stop_glide(self) -> None:
+        """Land a sliding caption without holding later caption arrivals."""
         if self.glide.moving(self.clock()):
             self.glide.stop()
             self._row_travel.clear()
             self.canvas.update()
-        self.show_every_line()  # and no line comes in under the mouse
 
     def wake_frames(self) -> None:
         """Frames go on: the cards in depth are stepping."""
@@ -6600,6 +6649,7 @@ class CaptionWindow(CaptionTopLevel):
         """The mouse came off the words or left: the view goes live after
         `VIEW_GRACE_SEC`, unless it comes back to them first."""
         self._holding = False
+        self._mouse_hold_needs_reentry = False
         if self._view_holding():
             self._hold_timer.start(round(VIEW_GRACE_SEC.value * 1000))
 
@@ -6671,7 +6721,7 @@ class CaptionWindow(CaptionTopLevel):
             scroll = self.view.scroll
             if scroll.anchor == anchor:  # still where the mouse held it
                 scroll.sticky = False
-                self.go_live()
+                self.go_live(mouse_released=True)
 
     def let_in(self) -> None:
         """The view the mouse held, live now (locked, hidden, another
@@ -6685,16 +6735,17 @@ class CaptionWindow(CaptionTopLevel):
 
     def apply_changed(self, new_caption: bool) -> None:
         """The view's captions changed (`CaptionWindows` applied an update)."""
-        if new_caption:
-            self._last_activity = time.monotonic()
-            self.set_up_heard()
-        self._sync_size_languages()
-        revealed_line = self._pace_lines()
-        self._zone_changed(new_caption)
-        self._refresh()
-        self._note_arrivals(revealed_line=revealed_line)
-        self._note_corrections()
-        self._wake()
+        with self._atomic_caption_paint():
+            if new_caption:
+                self._last_activity = time.monotonic()
+                self.set_up_heard()
+            self._sync_size_languages()
+            revealed_line = self._pace_lines()
+            self._zone_changed(new_caption)
+            self._refresh()
+            self._note_arrivals(revealed_line=revealed_line)
+            self._note_corrections()
+            self._wake()
 
     # -- a quiet correction (polyglotic-hq 494, decision 0228) --------------------
 
@@ -6786,15 +6837,16 @@ class CaptionWindow(CaptionTopLevel):
     def _show_next_line(self) -> None:
         """The line that's due, shown: the text above rises for it as for a
         new caption (it slides, if the window does)."""
-        gap = self.look.lab.line_gap
-        if gap <= 0.0 or not self.view.scroll.following or self._holding:
-            self.show_every_line()
-            return
-        if self.reveal.step(self.clock(), gap, self.longest_wait, self._lines_of):
-            self._refresh()
-            self._note_arrivals(revealed_line=True)
-            self._wake()
-        self._wait_for_line()
+        with self._atomic_caption_paint():
+            gap = self.look.lab.line_gap
+            if gap <= 0.0 or not self.view.scroll.following or self._holding:
+                self.show_every_line()
+                return
+            if self.reveal.step(self.clock(), gap, self.longest_wait, self._lines_of):
+                self._refresh()
+                self._note_arrivals(revealed_line=True)
+                self._wake()
+            self._wait_for_line()
 
     def show_every_line(self) -> None:
         """Every line that waited, at once: the mouse came over the
@@ -6893,8 +6945,9 @@ class CaptionWindow(CaptionTopLevel):
             # Video starts its own entry when the live row is clear.
             self.glide.stop()
             return
-        rest, before = self.canvas.rest_rows(), self.canvas.at_rest
-        self.canvas.at_rest = rest
+        left = self.glide.to(now)
+        rest = self.canvas.rest_rows(left if self.deck is None else None)
+        before, self.canvas.at_rest = self.canvas.at_rest, rest
         # How far the oldest common row rose to make room for the new text.
         kept = rest.keys() & before.keys()
         risen = before[min(kept)] - rest[min(kept)] if kept else 0.0
@@ -6919,7 +6972,6 @@ class CaptionWindow(CaptionTopLevel):
             # The incoming captions displaced the entire resting page.
             self._settle_burst()
             return
-        left = self.glide.to(now)
         anchor_share = (
             self._row_travel.get(min(kept), self._stack_travel)
             if kept
@@ -6975,7 +7027,7 @@ class CaptionWindow(CaptionTopLevel):
             and not rest.keys() - before.keys()
         ):
             return
-        distance = stack or max(travel.values(), key=abs, default=0.0)
+        distance = max((stack, *travel.values()), key=abs, default=0.0)
         if not distance:
             return
         self._stack_travel = stack / distance
@@ -7899,7 +7951,8 @@ class CaptionWindow(CaptionTopLevel):
             return None
         return QRect(self.canvas.mapToGlobal(spot.topLeft()), spot.size())
 
-    def go_live(self) -> None:
+    def go_live(self, *, mouse_released: bool = False) -> None:
+        self._mouse_hold_needs_reentry |= not mouse_released
         self._resume_timer.stop()
         self._hold_timer.stop()
         if self.view_held() is not None and self.view.scroll.following:
@@ -9996,6 +10049,8 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         if not drag.moved and abs(dx) + abs(dy) < 3:
             return
         drag.moved = True
+        if self._system_move.step(drag.edges):
+            return
         with spans.span("caption_window.drag_step"):
             if drag.edges:
                 self.resize_by(drag, dx, dy)
@@ -10028,13 +10083,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
 
     def move_by(self, drag: _Drag, dx: int, dy: int) -> None:
         """A move step: kept on the screen; near a preset, snapped to it."""
-        raw = Rect(
-            drag.start.x + dx, drag.start.y + dy, drag.start.width, drag.start.height
-        )
-        area = self._area(raw)
-        rect, preset = placement.snapped(
-            placement.moved(drag.start, dx, dy, area), area
-        )
+        rect, preset = self._system_move.adjusted(drag, dx, dy, self._areas())
         if preset is not Preset.CUSTOM and preset is not drag.snapped:
             self.show_notice(preset_name(preset), seconds=1.0)
         drag.snapped = preset
@@ -10072,6 +10121,8 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             return
         if self.host is not None:
             self.host.release()
+            return
+        if self._system_move.moving:
             return
         drag, self._drag = self._drag, None
         if drag is None or not drag.moved:
@@ -10972,8 +11023,10 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
                     self.scroll_cards(notches)
                 elif self.video_enabled:
                     self.scroll_subtitles(notches)
-                else:
+                elif notches:
+                    self._mouse_anchor = None
                     self.canvas.scroll_by(notches * 48)
+                    self._mouse_hold_needs_reentry |= self.view.scroll.following
                     self._refresh()
             if notches:
                 self._reveal_scroll_bar()

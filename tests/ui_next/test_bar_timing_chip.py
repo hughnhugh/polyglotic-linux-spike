@@ -287,6 +287,7 @@ def test_the_chip_follows_main_while_its_dropdown_is_open(
 # -- a narrow bar ------------------------------------------------------------------------
 
 
+@pytest.mark.windows_only
 def test_labels_shorten_at_measured_widths_and_keep_all_icons_at_the_minimum(
     qapp: QApplication, window: CaptionWindow
 ) -> None:

@@ -889,7 +889,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">सहेजे गए वाक्य इस कैप्शन विंडो के पास दिखाएँ</translation>
+        <translation type="unfinished">शब्द पेज पर सहेजे गए वाक्य खोलें</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

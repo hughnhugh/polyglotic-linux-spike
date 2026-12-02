@@ -29,6 +29,7 @@ MRO = {
     ],
     "polyglotic_desktop.ui_next.caption_window.CaptionWindow": [
         "CaptionWindow",
+        "SystemMoveMixin",
         "CaptionTopLevel",
         "QWidget",
         "QObject",

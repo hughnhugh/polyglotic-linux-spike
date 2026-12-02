@@ -311,6 +311,7 @@ def test_joined_columns_take_the_colour_at_once(
         shown.windows.close()
 
 
+@pytest.mark.timing
 def test_a_provisional_line_changing_with_saved_words_within_its_budget(
     qapp: QApplication,
 ) -> None:

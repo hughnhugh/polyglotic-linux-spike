@@ -74,6 +74,7 @@ change is being confirmed.
 
 ### Fixed
 
+- Moving a caption window is smooth again on Windows.
 - Settings opens as quickly as it did before 0.1.13.
 - A hovered word's card shows what it means in its line as soon as the caption has it.
 

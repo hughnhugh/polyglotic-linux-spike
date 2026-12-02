@@ -29,6 +29,22 @@ def row_tops[K](natural: dict[K, float], previous: Mapping[K, float]) -> dict[K,
     return {k: y + offsets[y] for k, y in natural.items()}
 
 
+def run_on_stack[K](
+    raw: Mapping[K, float],
+    before: Mapping[K, float],
+    left: float,
+    row_travel: Mapping[K, float],
+    stack_travel: float,
+) -> float:
+    """Stack displacement (px) needed to keep departing run-on rows in rest_rows."""
+    kept = raw.keys() & before.keys()
+    if not kept:
+        return 0.0
+    anchor = min(kept, key=before.__getitem__)
+    risen = max(0.0, before[anchor] - raw[anchor])
+    return left * row_travel.get(anchor, stack_travel) + risen
+
+
 def moved_characters[K](
     old: str, sources: list[K], new: str, destinations: list[K]
 ) -> Iterator[tuple[K, K]]:

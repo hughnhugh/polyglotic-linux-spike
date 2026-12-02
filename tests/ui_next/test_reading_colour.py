@@ -576,6 +576,7 @@ def test_the_word_links_group_colours_the_linked_words(qapp: QApplication) -> No
 # -- the cost --------------------------------------------------------------------------
 
 
+@pytest.mark.timing
 def test_a_live_update_with_both_sides_coloured_is_within_a_new_captions_budget(
     qapp: QApplication,
 ) -> None:

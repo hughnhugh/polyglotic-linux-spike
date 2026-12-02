@@ -11,6 +11,7 @@ from polyglotic_desktop.ui_next.views.placement import (
     Preset,
     Rect,
     Size,
+    adjusted_move,
     area_for,
     at_start,
     clamped,
@@ -23,6 +24,28 @@ from polyglotic_desktop.ui_next.views.placement import (
     slot,
     snapped,
 )
+
+
+def test_a_proposed_native_move_is_clamped_and_snapped() -> None:
+    size = Size(960, 300)
+    for proposed in (
+        Rect(-500, 200, size.width, size.height),
+        Rect(1700, 200, size.width, size.height),
+        Rect(200, -500, size.width, size.height),
+        Rect(200, 1000, size.width, size.height),
+    ):
+        rect, _preset = adjusted_move(proposed, [AREA])
+        assert AREA.x <= rect.x <= rect.right <= AREA.right
+        assert AREA.y <= rect.y <= rect.bottom <= AREA.bottom
+    for preset in (Preset.BOTTOM_LEFT, Preset.BOTTOM_CENTRE, Preset.TOP_CENTRE):
+        expected = slot(preset, AREA, size)
+        assert adjusted_move(
+            Rect(expected.x + SNAP, expected.y - SNAP, size.width, size.height),
+            [AREA],
+        ) == (expected, preset)
+    custom = Rect(321, 234, size.width, size.height)
+    assert adjusted_move(custom, [AREA]) == (custom, Preset.CUSTOM)
+
 
 AREA = Rect(0, 0, 1920, 1040)  # a 1080p screen without its taskbar
 SECOND = Rect(1920, 0, 1280, 984)

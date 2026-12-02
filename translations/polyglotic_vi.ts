@@ -887,7 +887,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Hiển thị câu đã lưu bên cạnh cửa sổ phụ đề này</translation>
+        <translation type="unfinished">Mở Câu đã lưu trên trang Từ vựng</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

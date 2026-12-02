@@ -891,7 +891,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Zobrazit uložené věty vedle tohoto okna titulků</translation>
+        <translation type="unfinished">Otevřít Uložené věty na stránce Slova</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

@@ -135,6 +135,8 @@ pythonpath = ["."]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
 markers = [
     "slow_budget: large reference-machine performance budget (set POLYGLOTIC_SLOW_BUDGETS=1)",
+    "internet: needs public DNS or a real Internet host; skipped in offline Codex Cloud",
+    "timing: measures wall-clock performance; skipped on shared Codex Cloud and run on the performance lanes",
     "windows_only: needs Windows itself - its APIs, paths or file rules, or the app's OS adapters (decision 0038); skipped on macOS and Linux",
     "macos_only: needs macOS itself - its frameworks (the Keychain, Core Foundation) or file rules (polyglotic-hq 409); skipped on Windows and Linux",
     "linux_desktop: needs a Linux desktop session - a sound server, a session bus with a keyring (polyglotic-hq 550); run by linux.yml on GitHub's Ubuntu runner (POLYGLOTIC_LINUX_DESKTOP=1), skipped everywhere else",

@@ -113,6 +113,7 @@ def test_everything_the_app_needs_is_built_and_reported(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.timing
 @pytest.mark.windows_only  # a whole check: the OS's launch clock
 @pytest.mark.parametrize("with_tunables", [False, True], ids=["shipped", "override"])
 def test_the_main_window_is_shown_within_its_budget(

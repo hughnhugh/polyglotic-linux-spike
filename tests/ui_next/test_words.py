@@ -1035,6 +1035,7 @@ def test_a_csv_of_only_new_words_after_a_deck_file_has_them(
     )
 
 
+@pytest.mark.timing
 def test_an_export_click_within_the_click_budget(
     page: WordsPage,
     tools: LearningTools,

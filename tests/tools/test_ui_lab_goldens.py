@@ -149,6 +149,7 @@ def one_state(
     yield state
 
 
+@pytest.mark.windows_only
 def test_an_unapproved_difference_fails_the_gate_and_keeps_its_pictures(
     one_state: lab.State, store: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

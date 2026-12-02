@@ -91,6 +91,7 @@ def what_the_parts_say(parts: dict[str, float]) -> str:
     )
 
 
+@pytest.mark.timing
 @pytest.mark.windows_only  # the app's own OS adapters; the budget is Windows'
 def test_the_window_is_shown_within_its_budget_with_30000_words_met(
     tmp_path: Path,

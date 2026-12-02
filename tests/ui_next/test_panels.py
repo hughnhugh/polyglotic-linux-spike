@@ -3,6 +3,7 @@ one widget class bound to one view, in any container; a change made in
 one shows in every other within the click budget, and reaches the
 caption windows."""
 
+import pytest
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QAbstractButton, QApplication, QLabel, QWidget
 from tests.budget_judge import sampled, within
@@ -279,6 +280,7 @@ def test_reset_from_its_card(qapp: QApplication) -> None:
     reset.deleteLater()
 
 
+@pytest.mark.timing
 def test_a_change_reaches_every_panel_and_window_within_a_click(
     qapp: QApplication,
 ) -> None:

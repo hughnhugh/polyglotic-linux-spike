@@ -286,6 +286,7 @@ def asked_in(windows: CaptionWindows) -> CaptionWindow:
     return window
 
 
+@pytest.mark.windows_only
 def test_the_question_never_covers_a_caption(windows: CaptionWindows) -> None:
     """346's validation loop: the question sat over the top caption in
     every window picture, still there 30 minutes into a lecture. Now the

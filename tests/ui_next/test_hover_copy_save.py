@@ -324,6 +324,7 @@ SAVED_BEFORE = 1000
 heavy learner's saving (a tester kept 69 in their first days)."""
 
 
+@pytest.mark.timing
 def test_a_save_click_is_within_a_clicks_budget_beside_many_saved_sentences(
     windows: CaptionWindows, qapp: QApplication
 ) -> None:

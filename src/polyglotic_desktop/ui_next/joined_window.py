@@ -106,6 +106,7 @@ from polyglotic_desktop.ui_next.settings_popover import (
     SettingsPopover,
 )
 from polyglotic_desktop.ui_next.strip_tips import StripTips
+from polyglotic_desktop.ui_next.system_move import SystemMoveMixin
 from polyglotic_desktop.ui_next.views import placement
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, JoinedChoices
 from polyglotic_desktop.ui_next.views.captions import Line
@@ -126,7 +127,7 @@ def _tr(text: str) -> str:
     return QApplication.translate("JoinedWindow", text)
 
 
-class JoinedWindow(CaptionTopLevel):
+class JoinedWindow(SystemMoveMixin, CaptionTopLevel):
     """The caption windows as one: a column each (`columns`), in order."""
 
     changed = Signal()
@@ -897,6 +898,8 @@ class JoinedWindow(CaptionTopLevel):
         if not drag.moved and abs(dx) + abs(dy) < 3:
             return
         drag.moved = True
+        if self._system_move.step(drag.edges):
+            return
         with spans.span("joined_window.drag_step"):
             if drag.edges:
                 self.resize_by(drag, dx, dy)
@@ -924,19 +927,15 @@ class JoinedWindow(CaptionTopLevel):
 
     def move_by(self, drag: _Drag, dx: int, dy: int) -> None:
         """A move step: kept on the screen; near a preset, snapped to it."""
-        raw = Rect(
-            drag.start.x + dx, drag.start.y + dy, drag.start.width, drag.start.height
-        )
-        area = self._area(raw)
-        rect, preset = placement.snapped(
-            placement.moved(drag.start, dx, dy, area), area
-        )
+        rect, preset = self._system_move.adjusted(drag, dx, dy, self._areas())
         if preset is not Preset.CUSTOM and preset is not drag.snapped and self.columns:
             self.columns[0].show_notice(preset_name(preset), seconds=1.0)
         drag.snapped = preset
         self._set_place(rect)
 
     def release(self) -> None:
+        if self._system_move.moving:
+            return
         if self._divider is not None:
             self._divider = None
             self.changed.emit()  # the columns' widths, saved

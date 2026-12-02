@@ -249,6 +249,14 @@ def moved(start: Rect, dx: int, dy: int, area: Rect) -> Rect:
     return clamped(Rect(start.x + dx, start.y + dy, start.width, start.height), area)
 
 
+def adjusted_move(proposed: Rect, areas: list[Rect]) -> tuple[Rect, Preset]:
+    """Constrain and snap a proposed move, for app and native move loops alike."""
+    area = area_for(proposed, areas) or (areas[0] if areas else None)
+    if area is None:
+        return proposed, Preset.CUSTOM
+    return snapped(moved(proposed, 0, 0, area), area)
+
+
 def snapped(rect: Rect, area: Rect) -> tuple[Rect, Preset]:
     """Where a window dragged to `rect` goes: a preset's place within SNAP
     pixels of it, with that preset; or `rect` itself, "where I put it"."""

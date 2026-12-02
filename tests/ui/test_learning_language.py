@@ -17,6 +17,7 @@ from tools.i18n import extract
 
 from polyglotic_desktop import main
 from polyglotic_desktop.adapters.sqlite_learning import SqliteLearningStore
+from polyglotic_desktop.core.lexicon.packs import FROM_SOURCE, PackOffer
 from polyglotic_desktop.core.shared import papers
 from polyglotic_desktop.ports.consent import Agreement, ConsentChoice
 from polyglotic_desktop.ports.learning import StoredLevel
@@ -35,6 +36,70 @@ def test_the_choice_is_read_leniently() -> None:
     assert AppSettings.from_stored({"learning": "en"}).learning == "en"
     assert AppSettings.from_stored({"learning": "fr"}).learning is None
     assert AppSettings.from_stored({"learning": 3}).learning is None
+
+
+class RecordingDeliveries:
+    def __init__(self) -> None:
+        self.wanted: list[tuple[str, str]] = []
+
+    def want(self, code: str, meanings: str, **_: object) -> None:
+        self.wanted.append((code, meanings))
+
+    def refresh(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def pack(code: str) -> PackOffer:
+    return PackOffer(
+        language=code,
+        meanings="en",
+        dictionary="wiktru",
+        version="2026.11.30",
+        format="1",
+        split="spaced",
+        min_app="0.1.5",
+        file=f"{code}.sqlite",
+        size=1,
+        sha256="a" * 64,
+        gz_size=1,
+        gz_sha256="b" * 64,
+        licence="CC BY-SA 4.0",
+        credits="Test dictionary contributors",
+        credits_text="Test dictionary credits",
+    )
+
+
+@pytest.mark.parametrize("code", ["sv", "es"])
+def test_adding_a_published_pack_language_downloads_it_and_survives_restart(
+    qapp: QApplication, tmp_path: Path, code: str
+) -> None:
+    """The real page, Hub and PackDelivery carry a serial-5 pack choice from
+    Add language through settings and the delivery adapter."""
+    store = MemorySettingsStore()
+    built = Built(store)
+    packs = main.PackDelivery(
+        tmp_path / "packs", {}, "en", main.pack_reader(FROM_SOURCE)
+    )
+    deliveries = RecordingDeliveries()
+    packs.offers = (pack("sv"), pack("es"))
+    packs.deliveries = deliveries  # type: ignore[assignment]
+    try:
+        built.hub.use_packs(packs)
+        built.hub.show_learning()
+        choice = built.hub.learning.choices.findData(code)
+        assert choice >= 0
+        built.hub.learning.choices.setCurrentIndex(choice)
+        built.hub.learning.add.click()
+
+        assert deliveries.wanted == [(code, "en")]
+        restarted = main.Settings(store).value
+        assert restarted.learning_languages.learns(code)
+    finally:
+        packs.close()
+        built.close()
 
 
 def started(

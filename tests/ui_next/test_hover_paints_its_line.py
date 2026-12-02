@@ -102,6 +102,7 @@ def test_a_hovered_word_repaints_its_line_not_the_window(
         assert rect != whole and rect.height() < whole.height() / 2
 
 
+@pytest.mark.timing
 def test_a_mouse_move_across_words_is_within_the_hover_budget(
     qapp: QApplication, window: CaptionWindow
 ) -> None:

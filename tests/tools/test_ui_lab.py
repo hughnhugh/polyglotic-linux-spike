@@ -720,6 +720,7 @@ def _words_first_show(
     return tried[-1]
 
 
+@pytest.mark.timing
 def test_words_first_show_passes_a_slow_moment_in_each_try(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

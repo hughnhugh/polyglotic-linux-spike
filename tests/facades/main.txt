@@ -46,6 +46,7 @@ QtListener	polyglotic_desktop.main	QtListener
 RestartForLanguage	polyglotic_desktop.main	RestartForLanguage
 SERVER	polyglotic_desktop.main	SERVER
 SETTLE_MS	polyglotic_desktop.main	SETTLE_MS
+Settings	polyglotic_desktop.ui.settings	Settings
 SettingsHandoff	polyglotic_desktop.main	SettingsHandoff
 SignedInCohort	polyglotic_desktop.main	SignedInCohort
 SourcePlan	polyglotic_desktop.main	SourcePlan

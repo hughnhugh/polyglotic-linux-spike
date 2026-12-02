@@ -180,6 +180,7 @@ def overhead(off: Sampled, on: Sampled) -> float:
     return statistics.median(paired) / off.median
 
 
+@pytest.mark.timing
 def test_a_live_update_with_history_on_is_at_most_5_percent_slower(
     live: Live, qapp: QApplication
 ) -> None:

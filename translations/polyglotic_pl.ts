@@ -891,7 +891,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Pokaż zapisane zdania obok tego okna napisów</translation>
+        <translation type="unfinished">Otwórz Zapisane zdania na stronie Słowa</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

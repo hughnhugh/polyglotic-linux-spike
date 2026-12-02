@@ -891,7 +891,7 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Open Saved sentences on the Words page</source>
-        <translation type="unfinished">Показувати збережені речення поруч із цим вікном субтитрів</translation>
+        <translation type="unfinished">Відкрити «Збережені речення» на сторінці «Слова»</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>

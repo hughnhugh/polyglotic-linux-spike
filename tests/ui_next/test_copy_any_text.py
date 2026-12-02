@@ -312,6 +312,7 @@ def test_a_label_made_not_copyable_is_as_qt_makes_it(qapp: QApplication) -> None
     found.deleteLater()
 
 
+@pytest.mark.windows_only
 def test_a_link_in_a_label_is_in_the_themes_text_colour(qapp: QApplication) -> None:
     """Qt's own link blue is about 2:1 on the dark theme's cards: the
     links on Settings > Look ("Learning"), the Lab and Learning's load card

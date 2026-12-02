@@ -144,6 +144,7 @@ def test_the_lab_card_moves_it_and_says_it(panel: LabPanel) -> None:
     assert panel.older_steps.shown.text() == "Over 5 captions"
 
 
+@pytest.mark.timing
 def test_a_new_caption_step_by_step_within_its_budget(qapp: QApplication) -> None:
     """The places are worked out at each paint: a new caption among 150
     still within NEW_CAPTION, timed as the other budget tests are."""
