@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "source": "signed pack list serial 5, 2026-11-29",
+  "languages": {
+    "ja": {
+      "version": "2026.11.16",
+      "file": "jmdict-en-2026.11.16.sqlite",
+      "url": "https://updates.polyglotic.io/packs/files/jmdict-en-2026.11.16.sqlite.gz",
+      "gz_sha256": "3de71008a24b935691bf8304270953639b5042300b4737521dfb0b57aaa5a0e0",
+      "sha256": "bc4c1f5569521b816bd4602172dee370e5ca80ca8a943986d5afb48ad4ab0eae",
+      "credits_from": "jmdict.CREDITS.md"
+    }
+  }
+}
