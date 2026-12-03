@@ -107,7 +107,7 @@ from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.glyphs import Glyph
 from polyglotic_desktop.ui_next.languages import not_offered_note
 from polyglotic_desktop.ui_next.line_actions import LineActionKey, LineSpeaker
-from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux
+from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux, pc_or_mac
 from polyglotic_desktop.ui_next.panel.side_panel import SavedLineRow
 from polyglotic_desktop.ui_next.settings_popover import ROWS, beside
 from polyglotic_desktop.ui_next.system_move import WM_EXITSIZEMOVE, NativeMessage
@@ -2367,37 +2367,51 @@ def test_notices_paused_first_then_brief_ones(window: CaptionWindow) -> None:
 @pytest.mark.parametrize(
     "band_was_shown", [False, True], ids=["bar-hidden", "bar-shown"]
 )
+@pytest.mark.parametrize("is_mac", [False, True], ids=["pc", "mac"])
 def test_kept_session_notice_answers_once_without_focus_or_caption_motion(
-    window: CaptionWindow, answer: str, band_was_shown: bool
+    qapp: QApplication,
+    answer: str,
+    band_was_shown: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    is_mac: bool,
 ) -> None:
-    window._show_band(band_was_shown)
-    before = tuple(item[2] for item in window.canvas.placed)
-    focus = QApplication.focusWidget()
-    all_settings_requested: list[bool] = []
-    window.all_settings_wanted.connect(lambda: all_settings_requested.append(True))
-    window.show_kept_notice()
+    monkeypatch.setattr("polyglotic_desktop.ui_next.os_words.on_a_mac", lambda: is_mac)
+    window = window_of(qapp)
+    at_one_moment(window)
+    try:
+        window._show_band(band_was_shown)
+        before = tuple(item[2] for item in window.canvas.placed)
+        focus = QApplication.focusWidget()
+        all_settings_requested: list[bool] = []
+        window.all_settings_wanted.connect(lambda: all_settings_requested.append(True))
+        window.show_kept_notice()
 
-    assert window.kept_notice.isVisible()
-    kept_text = window.kept_notice.findChild(QLabel)
-    assert kept_text is not None and kept_text.text() == (
-        "Sessions are kept on this PC until you delete them."
-    )
-    assert window.kept_change.text() == "Change"
-    assert window.kept_ok.text() == "OK"
-    assert not window.band.isVisible()
-    assert all(
-        not control.isVisibleTo(window)
-        or not control.geometry().intersects(window.kept_notice.geometry())
-        for control in window.band.findChildren(QWidget)
-    )
-    assert tuple(item[2] for item in window.canvas.placed) == before
-    assert QApplication.focusWidget() is focus
-    button = window.kept_ok if answer == "ok" else window.kept_change
-    button.click()
-    assert not window.kept_notice.isVisible()
-    assert window.band.isVisible() is band_was_shown
-    assert tuple(item[2] for item in window.canvas.placed) == before
-    assert all_settings_requested == ([True] if answer == "change" else [])
+        assert window.kept_notice.isVisible()
+        kept_text = window.kept_notice.findChild(QLabel)
+        assert kept_text is not None and kept_text.text() == (
+            pc_or_mac(
+                "Sessions are kept on this PC until you delete them.",
+                "Sessions are kept on this Mac until you delete them.",
+            )
+        )
+        assert window.kept_change.text() == "Change"
+        assert window.kept_ok.text() == "OK"
+        assert not window.band.isVisible()
+        assert all(
+            not control.isVisibleTo(window)
+            or not control.geometry().intersects(window.kept_notice.geometry())
+            for control in window.band.findChildren(QWidget)
+        )
+        assert tuple(item[2] for item in window.canvas.placed) == before
+        assert QApplication.focusWidget() is focus
+        button = window.kept_ok if answer == "ok" else window.kept_change
+        button.click()
+        assert not window.kept_notice.isVisible()
+        assert window.band.isVisible() is band_was_shown
+        assert tuple(item[2] for item in window.canvas.placed) == before
+        assert all_settings_requested == ([True] if answer == "change" else [])
+    finally:
+        window.close()
 
 
 def test_project_1190_surfaces_pass_the_lab_contrast_check_in_all_six_themes(

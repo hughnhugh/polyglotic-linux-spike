@@ -16,6 +16,7 @@ from polyglotic_desktop.core.shared import EntryId
 from polyglotic_desktop.ports.history import SessionHeader, SessionLine, SessionMark
 from polyglotic_desktop.ui_next.history_page import HistoryPage
 from polyglotic_desktop.ui_next.main_window import MainWindow
+from polyglotic_desktop.ui_next.os_words import pc_or_mac
 from polyglotic_desktop.ui_next.session_page import SessionPage
 from polyglotic_desktop.ui_next.toast import current_toast
 
@@ -194,13 +195,18 @@ def test_dont_keep_can_leave_existing_sessions_and_empty_archive_asks_nothing(
     assert empty.rules.keep_for is KeepFor.NEVER
 
 
+@pytest.mark.parametrize("is_mac", [False, True], ids=["pc", "mac"])
 def test_history_space_line_refreshes_after_sessions_are_added_and_deleted(
-    qapp, tmp_path
+    qapp, tmp_path, monkeypatch, is_mac
 ):
+    monkeypatch.setattr("polyglotic_desktop.ui_next.os_words.on_a_mac", lambda: is_mac)
     archive = _archive(tmp_path)
     page = HistoryPage(archive)
     assert page.space.text() == (
-        f"History uses {page._formatted_size(archive.space_used())} on this PC"
+        pc_or_mac(
+            f"History uses {page._formatted_size(archive.space_used())} on this PC",
+            f"History uses {page._formatted_size(archive.space_used())} on this Mac",
+        )
     )
     header = _header()
     archive.add_session(header)
@@ -213,12 +219,18 @@ def test_history_space_line_refreshes_after_sessions_are_added_and_deleted(
     )
     page.refresh()
     assert page.space.text() == (
-        f"History uses {page._formatted_size(archive.space_used())} on this PC"
+        pc_or_mac(
+            f"History uses {page._formatted_size(archive.space_used())} on this PC",
+            f"History uses {page._formatted_size(archive.space_used())} on this Mac",
+        )
     )
     archive.delete_session("one")
     page.refresh()
     assert page.space.text() == (
-        f"History uses {page._formatted_size(archive.space_used())} on this PC"
+        pc_or_mac(
+            f"History uses {page._formatted_size(archive.space_used())} on this PC",
+            f"History uses {page._formatted_size(archive.space_used())} on this Mac",
+        )
     )
     assert page.keep_for.itemText(0) == "Until you delete them"
 

@@ -97,6 +97,8 @@ VOICE_WAIT_SEC = 10.0
 """Seconds to wait for speech-dispatcher to start on demand or speak a word."""
 ANKI_EXPORT_BUTTON = "Anki deck (.apkg)"
 ANKI_EXPORT_TITLE = "Export an Anki deck"
+ANKI_EXPORT_STEPS = ("?Words", "prefix:Saved words", ANKI_EXPORT_BUTTON)
+"""AT-SPI route from Home (or an already-open Words page) to Anki export."""
 
 RESULTS: dict[str, Any] = {"checks": [], "facts": {}, "pictures": []}
 
@@ -123,6 +125,11 @@ def wait(predicate: Callable[[], object], seconds: float) -> Any:
         if found or time.monotonic() > end:
             return found
         time.sleep(0.5)
+
+
+def portal_save_file_called(calls: str, title: str) -> bool:
+    """Whether the portal monitor saw the expected native save request."""
+    return "SaveFile" in calls and f'"{title}"' in calls
 
 
 # -- before the app starts: what a returning learner's PC has ----------------------
@@ -907,7 +914,7 @@ def the_dialogs(
     dialogs: list[tuple[str, list[str], str]] = [
         (
             "anki-export",
-            ["?Words", ANKI_EXPORT_BUTTON],
+            list(ANKI_EXPORT_STEPS),
             ANKI_EXPORT_TITLE,
         ),
     ]
@@ -991,8 +998,7 @@ def the_dialogs(
                     )
                     pictures.take(f"{name}-not-reached")
                     continue
-                wanted = f'"{title}"'
-                asked = wait(lambda: wanted in said() and "SaveFile" in said(), 30)  # noqa: B023
+                asked = wait(lambda: portal_save_file_called(said(), title), 30)  # noqa: B023
                 time.sleep(3)  # drawn
                 drawn = {
                     w["id"]: window_class(w["id"])

@@ -12,6 +12,8 @@ first, else any. A STEP may be:
 - `A || B`: whichever of the names is on screen (a window folds a button
   into a "More" menu when it's narrow);
 - `menu:NAME`: a menu's item only;
+- `prefix:NAME`: a control whose accessible name starts with NAME (for a
+  translated tab whose live count is appended to its name);
 - `?STEP`: pressed only if it's on screen within a few seconds; no fail
   if it isn't.
 
@@ -50,7 +52,13 @@ def apps(atspi: Any) -> list[Any]:
 
 
 def found(
-    atspi: Any, node: Any, names: list[str], roles: set[str], depth: int = 0
+    atspi: Any,
+    node: Any,
+    names: list[str],
+    roles: set[str],
+    depth: int = 0,
+    *,
+    prefix: bool = False,
 ) -> list[tuple[Any, bool]]:
     """Every node under `node` named one of `names` in one of `roles`, with
     whether it's on screen."""
@@ -58,11 +66,17 @@ def found(
         return []
     out: list[tuple[Any, bool]] = []
     try:
-        if (node.name or "") in names and node.getRoleName() in roles:
+        name = node.name or ""
+        name_matches = (
+            any(name.startswith(wanted) for wanted in names)
+            if prefix
+            else name in names
+        )
+        if name_matches and node.getRoleName() in roles:
             showing = node.getState().contains(atspi.STATE_SHOWING)
             out.append((node, bool(showing)))
         for child in node:
-            out += found(atspi, child, names, roles, depth + 1)
+            out += found(atspi, child, names, roles, depth + 1, prefix=prefix)
     except Exception:  # noqa: BLE001 - a node gone while it was read
         return out
     return out
@@ -74,10 +88,15 @@ def press(atspi: Any, step: str) -> dict[str, Any]:
     roles = PRESSABLE
     if step.startswith("menu:"):
         roles, step = {"menu item"}, step[len("menu:") :]
+    prefix = step.startswith("prefix:")
+    if prefix:
+        step = step[len("prefix:") :]
     names = [n.strip() for n in step.split("||")]
     end = time.monotonic() + (8.0 if optional else 30.0)
     while time.monotonic() < end:
-        nodes = [m for a in apps(atspi) for m in found(atspi, a, names, roles)]
+        nodes = [
+            m for a in apps(atspi) for m in found(atspi, a, names, roles, prefix=prefix)
+        ]
         shown = [n for n, showing in nodes if showing]
         node = shown[0] if shown else (nodes[0][0] if nodes and not optional else None)
         if node is not None:

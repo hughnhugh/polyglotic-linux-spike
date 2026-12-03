@@ -39,8 +39,8 @@ from polyglotic_desktop.ui.consent import (
     usage_on_by_default,
 )
 from polyglotic_desktop.ui.delete_learning import DeleteLearningDialog
+from polyglotic_desktop.ui.os_words import pc_or_mac
 from polyglotic_desktop.ui_next import style
-from polyglotic_desktop.ui_next.os_words import pc_or_mac
 
 SCREENSHOTS = Path(__file__).resolve().parents[2] / "build" / "screenshots"
 
@@ -324,9 +324,11 @@ def test_first_run_data_has_three_blocks_while_history_is_off(
     dialog.close()
 
 
+@pytest.mark.parametrize("is_mac", [False, True], ids=["pc", "mac"])
 def test_first_run_data_has_the_kept_block_while_history_is_on(
-    qapp: QApplication,
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch, is_mac: bool
 ) -> None:
+    monkeypatch.setattr("polyglotic_desktop.ui.os_words.on_a_mac", lambda: is_mac)
     dialog = ConsentDialog(country="US", history_enabled=True)
     headings = [
         label.text()
@@ -336,7 +338,7 @@ def test_first_run_data_has_the_kept_block_while_history_is_on(
     assert headings == [
         "Sent to caption",
         "Kept by Polyglotic",
-        "Kept on this PC",
+        pc_or_mac("Kept on this PC", "Kept on this Mac"),
         "You choose what to share",
     ]
     kept = next(
