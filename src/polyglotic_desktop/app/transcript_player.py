@@ -1,0 +1,321 @@
+"""Deterministic playback of the recordings belonging to a transcript.
+
+The module has no device or file I/O.  A caller supplies mono floating-point
+PCM through :class:`Stretch`; the returned samples can be handed to any audio
+output adapter.
+"""
+
+from __future__ import annotations
+
+from bisect import bisect_right
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from itertools import pairwise
+
+import numpy as np
+from numpy.typing import NDArray
+
+FloatPcm = NDArray[np.float32]
+
+# playback.skip_gap_seconds: seconds, 0..60.  Two seconds removes dead air
+# without making ordinary conversational pauses sound unnatural.
+SKIP_GAP_SECONDS = 2.0
+# playback.speeds: multipliers, 0.25..4.  This finite set gives useful study
+# steps while keeping the WSOLA search reliable.
+PLAYBACK_SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+# playback.render_block_seconds: seconds, 0.1..0.25.  Two tenths keeps device
+# buffers fed promptly while bounding each mix and WSOLA operation.
+RENDER_BLOCK_SECONDS = 0.2
+
+
+@dataclass(frozen=True)
+class Stretch:
+    """One recorded stretch on the session clock.
+
+    ``read`` takes a source-frame offset and count and returns mono float PCM.
+    ``source`` is deliberately opaque: simultaneous stretches are mixed even
+    when one came from the learner's microphone and another from the PC.
+    """
+
+    source: object
+    start_ms: int
+    sample_rate: int
+    frame_count: int
+    read: Callable[[int, int], FloatPcm]
+
+    @property
+    def end_ms(self) -> float:
+        return self.start_ms + self.frame_count * 1000 / self.sample_rate
+
+
+@dataclass(frozen=True)
+class WordSpan:
+    span: tuple[int, int]
+    start_ms: int
+    end_ms: int
+
+
+@dataclass(frozen=True)
+class TimedLine:
+    span: tuple[int, int]
+    start_ms: int
+    end_ms: int
+    words: tuple[WordSpan, ...] = ()
+
+
+@dataclass(frozen=True)
+class CurrentWord:
+    line: int
+    word: int | None
+    span: tuple[int, int]
+
+
+def current_word(lines: Sequence[TimedLine], position_ms: int) -> CurrentWord | None:
+    """Find the half-open line/word containing ``position_ms`` in O(log n)."""
+
+    line_starts = [line.start_ms for line in lines]
+    line_index = bisect_right(line_starts, position_ms) - 1
+    if line_index < 0:
+        return None
+    line = lines[line_index]
+    if not line.start_ms <= position_ms < line.end_ms:
+        return None
+    if not line.words:
+        return CurrentWord(line_index, None, line.span)
+    word_starts = [word.start_ms for word in line.words]
+    word_index = bisect_right(word_starts, position_ms) - 1
+    if word_index < 0:
+        return None
+    word = line.words[word_index]
+    if position_ms >= word.end_ms:
+        return None
+    return CurrentWord(line_index, word_index, word.span)
+
+
+def _resample(pcm: FloatPcm, source_rate: int, output_rate: int) -> FloatPcm:
+    if source_rate == output_rate or len(pcm) == 0:
+        return pcm.astype(np.float32, copy=False)
+    count = round(len(pcm) * output_rate / source_rate)
+    at = np.arange(count, dtype=np.float64) * source_rate / output_rate
+    return np.interp(at, np.arange(len(pcm)), pcm).astype(np.float32)
+
+
+def _wsola(pcm: FloatPcm, speed: float, rate: int) -> FloatPcm:
+    """Time-scale mono PCM with waveform-similarity overlap-add."""
+
+    if speed == 1 or len(pcm) < 32:
+        return pcm.copy()
+    window = min(round(rate * 0.04), len(pcm))
+    window -= window % 2
+    synthesis_hop = window // 2
+    analysis_hop = synthesis_hop * speed
+    target = max(1, round(len(pcm) / speed))
+    out = np.zeros(target + window, dtype=np.float64)
+    weight = np.zeros_like(out)
+    # Excluding Hann's zero endpoints avoids manufacturing a zero-valued sample
+    # at every independently rendered streaming window.
+    taper = np.hanning(window + 2)[1:-1]
+    source_at = 0.0
+    output_at = 0
+    previous = pcm[:window]
+    while output_at < target:
+        expected = round(source_at)
+        if output_at == 0:
+            best = 0
+        else:
+            radius = min(round(rate * 0.01), window // 2)
+            low = max(0, expected - radius)
+            high = min(len(pcm) - window, expected + radius)
+            overlap = synthesis_hop
+            reference = previous[-overlap:]
+            candidates = range(low, high + 1)
+            best = max(
+                candidates,
+                key=lambda at: float(np.dot(reference, pcm[at : at + overlap])),
+                default=max(0, min(expected, len(pcm) - window)),
+            )
+        grain = pcm[best : best + window]
+        if len(grain) < window:
+            grain = np.pad(grain, (0, window - len(grain)))
+        stop = output_at + window
+        out[output_at:stop] += grain * taper
+        weight[output_at:stop] += taper
+        previous = grain
+        output_at += synthesis_hop
+        source_at = best + analysis_hop
+    out = np.divide(out, weight, out=np.zeros_like(out), where=weight > 1e-8)
+    return out[:target].astype(np.float32)
+
+
+class TranscriptPlayer:
+    """Pull-based playback of stretches on one session clock.
+
+    The timeline contains only stretch references.  PCM is requested from the
+    readers when the next small output block is needed, so session duration has
+    no effect on startup time or memory use.
+    """
+
+    def __init__(
+        self,
+        stretches: Sequence[Stretch],
+        output_rate: int,
+        *,
+        speed: float = 1.0,
+        skip_gap_seconds: float = SKIP_GAP_SECONDS,
+        render_block_seconds: float = RENDER_BLOCK_SECONDS,
+    ) -> None:
+        if speed not in PLAYBACK_SPEEDS:
+            raise ValueError(f"unsupported playback speed: {speed}")
+        if (
+            output_rate <= 0
+            or not 0 <= skip_gap_seconds <= 60
+            or not 0.1 <= render_block_seconds <= 0.25
+        ):
+            raise ValueError("invalid playback setting")
+        self.output_rate = output_rate
+        self._speed = speed
+        self._stretches = tuple(sorted(stretches, key=lambda stretch: stretch.start_ms))
+        self._pieces = self._timeline(skip_gap_seconds * 1000)
+        self._piece_starts = [piece[0] for piece in self._pieces]
+        self._piece = 0
+        self._position_ms = self._pieces[0][0] if self._pieces else 0.0
+        self._block_frames = round(render_block_seconds * output_rate)
+        self._pending = np.empty(0, np.float32)
+        self._pending_start_ms = self._position_ms
+        self._pending_end_ms = self._position_ms
+        self._last_sample: float | None = None
+
+    def _timeline(
+        self, skip_ms: float
+    ) -> list[tuple[float, float, tuple[Stretch, ...]]]:
+        if not self._stretches:
+            return []
+        boundaries = sorted(
+            {float(x) for s in self._stretches for x in (s.start_ms, s.end_ms)}
+        )
+        pieces: list[tuple[float, float, tuple[Stretch, ...]]] = []
+        cursor = boundaries[0]
+        for start, end in pairwise(boundaries):
+            active = tuple(
+                s for s in self._stretches if s.start_ms < end and s.end_ms > start
+            )
+            gap = start - cursor
+            if gap and gap <= skip_ms:
+                pieces.append((cursor, start, ()))
+            if active:
+                pieces.append((start, end, active))
+                cursor = end
+        return pieces
+
+    @property
+    def speed(self) -> float:
+        return self._speed
+
+    @speed.setter
+    def speed(self, speed: float) -> None:
+        """Apply a supported speed to the next internally rendered block."""
+
+        if speed not in PLAYBACK_SPEEDS:
+            raise ValueError(f"unsupported playback speed: {speed}")
+        if speed != self._speed:
+            # A device may have consumed only part of a block.  Discarding its
+            # unconsumed tail makes the new speed effective on the next read.
+            self._pending = np.empty(0, np.float32)
+            self._speed = speed
+
+    def _mix_window(
+        self, start_ms: float, end_ms: float, active: tuple[Stretch, ...]
+    ) -> FloatPcm:
+        count = max(1, round((end_ms - start_ms) * self.output_rate / 1000))
+        if not active:
+            return np.zeros(count, np.float32)
+        mixed = np.zeros(count, np.float32)
+        for stretch in active:
+            source_offset = round(
+                (start_ms - stretch.start_ms) * stretch.sample_rate / 1000
+            )
+            source_count = max(
+                1, round((end_ms - start_ms) * stretch.sample_rate / 1000)
+            )
+            source = stretch.read(source_offset, source_count)
+            changed = _resample(source, stretch.sample_rate, self.output_rate)
+            mixed[: min(count, len(changed))] += changed[:count]
+        return np.clip(mixed, -1, 1)
+
+    def _render_block(self) -> None:
+        while self._piece < len(self._pieces):
+            start, end, active = self._pieces[self._piece]
+            at = max(start, self._position_ms)
+            if at >= end - 1e-9:
+                self._piece += 1
+                if self._piece < len(self._pieces):
+                    self._position_ms = self._pieces[self._piece][0]
+                continue
+            output_frames = min(
+                self._block_frames,
+                max(1, round((end - at) * self.output_rate / (1000 * self._speed))),
+            )
+            source_end = min(
+                end, at + output_frames * 1000 * self._speed / self.output_rate
+            )
+            source = self._mix_window(at, source_end, active)
+            block = _wsola(source, self._speed, self.output_rate)
+            if len(block) > output_frames:
+                block = block[:output_frames]
+            elif len(block) < output_frames:
+                block = np.pad(block, (0, output_frames - len(block)))
+            if self._speed != 1 and self._last_sample is not None and len(block):
+                # Carry a short synthesis transition across WSOLA windows.
+                blend = min(round(self.output_rate * 0.005), len(block))
+                block[:blend] = np.linspace(
+                    self._last_sample, block[blend - 1], blend, dtype=np.float32
+                )
+            self._pending = block
+            self._pending_start_ms = at
+            self._pending_end_ms = source_end
+            return
+
+    @property
+    def position_ms(self) -> float:
+        return self._position_ms
+
+    def seek(self, position_ms: float) -> float:
+        """Seek, moving a position in a removed gap to the following sound."""
+
+        index = max(0, bisect_right(self._piece_starts, position_ms) - 1)
+        while index < len(self._pieces) and position_ms >= self._pieces[index][1]:
+            index += 1
+        self._piece = index
+        self._pending = np.empty(0, np.float32)
+        self._last_sample = None
+        if index < len(self._pieces):
+            start, end, _ = self._pieces[index]
+            self._position_ms = position_ms if start <= position_ms < end else start
+        elif self._pieces:
+            self._position_ms = self._pieces[-1][1]
+        else:
+            self._position_ms = 0.0
+        return self._position_ms
+
+    def read(self, frames: int) -> FloatPcm:
+        if frames < 0:
+            raise ValueError("frames must not be negative")
+        returned: list[FloatPcm] = []
+        remaining = frames
+        while remaining:
+            if not len(self._pending):
+                self._render_block()
+                if not len(self._pending):
+                    break
+            taken = min(remaining, len(self._pending))
+            returned.append(self._pending[:taken])
+            fraction = taken / len(self._pending)
+            self._position_ms = self._pending_start_ms + fraction * (
+                self._pending_end_ms - self._pending_start_ms
+            )
+            self._pending = self._pending[taken:]
+            self._pending_start_ms = self._position_ms
+            remaining -= taken
+            if returned[-1].size:
+                self._last_sample = float(returned[-1][-1])
+        return np.concatenate(returned) if returned else np.empty(0, np.float32)
