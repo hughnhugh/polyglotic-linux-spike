@@ -135,6 +135,11 @@ jobs:
         with:
           enable-cache: true
       - name: Qt's system libraries
+        # 6-9 s when a mirror answers. On 2026-12-04 a slow mirror held this
+        # step for 28-29 minutes and the job's 30-minute limit cancelled the
+        # tests unreported (#1536); 8 minutes fails it here, by name
+        # (polyglotic-hq 1767).
+        timeout-minutes: 8
         # The copy's APT_MIRROR variable, when set, is the Ubuntu mirror the
         # script uses instead of archive.ubuntu.com and security.ubuntu.com
         # (desktop 765's POLYGLOTIC_APT_MIRROR). Set 2026-11-29 19:32, when
