@@ -1,0 +1,31 @@
+# Staged control for the 0.2.0 integration branch; intentionally disabled.
+name: Release light (staged)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [release/0.2.0]
+  push:
+    branches: [release/0.2.0]
+permissions:
+  contents: read
+jobs:
+  control:
+    name: Verify source and select affected tests (inactive)
+    if: >-
+      ${{ false && (github.event_name == 'push' || (
+      !github.event.pull_request.draft
+      && !contains(github.event.pull_request.labels.*.name, 'stacked')
+      && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    runs-on: [light]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify checked head and emit exact selection
+        run: python -I tools/release_light_control.py "$GITHUB_EVENT_NAME" "$GITHUB_EVENT_PATH"
+
+  # Pending activation gates: lint, types, imports, size/literal ratchets,
+  # selected-test worker, and existing Secrets/import attachment gates.
