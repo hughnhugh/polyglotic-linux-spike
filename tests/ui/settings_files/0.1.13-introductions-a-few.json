@@ -1,0 +1,5 @@
+{
+  "changed": ["marks_off", "common_words_only"],
+  "common_words_only": true,
+  "marks_off": false
+}
