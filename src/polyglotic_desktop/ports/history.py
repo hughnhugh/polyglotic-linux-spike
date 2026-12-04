@@ -1,0 +1,177 @@
+"""Values and read port for History; no storage details cross this boundary."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import Protocol
+
+
+@dataclass(frozen=True, slots=True)
+class LineRef:
+    """A finished live caption's durable place in History."""
+
+    session_id: str
+    line_number: int
+
+
+@dataclass(frozen=True, slots=True)
+class SessionHeader:
+    id: str
+    started_at: str
+    ended_at: str | None
+    app_category: str
+    source_id: str
+    languages: str
+    title: str
+    notes: str
+    keep: bool
+    key_words: str = ""
+    saved_count: int = 0
+    new_word_count: int = 0
+    duration_minutes: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class SessionLine:
+    session_id: str
+    number: int
+    at: str
+    original: str
+    translation: str
+    edited: str | None = None
+    edited_original: str | None = None
+    edited_translation: str | None = None
+    edited_at: str | None = None
+    matched: str | None = field(default=None, compare=False)
+
+
+@dataclass(frozen=True, slots=True)
+class SessionMark:
+    session_id: str
+    line: int
+    kind: str
+    saved_id: str
+    span_start: int
+    span_end: int
+
+
+@dataclass(frozen=True, slots=True)
+class HeardLine:
+    """One archived occurrence of a word, newest first."""
+
+    word_id: str
+    line: SessionLine
+    heard_at: str
+
+
+class SessionIndex(Protocol):
+    def space_used(self) -> int: ...
+    def list_sessions(self, *, limit: int = 100) -> list[SessionHeader]: ...
+    def open_at(
+        self, session_id: str, line: int, *, limit: int = 100
+    ) -> list[SessionLine]: ...
+    def search_lines(self, query: str, *, limit: int = 50) -> list[SessionLine]: ...
+    def edit_line(
+        self,
+        session_id: str,
+        line: int,
+        original: str,
+        translation: str,
+        edited_at: str,
+    ) -> None: ...
+    def restore_line(self, session_id: str, line: int) -> None: ...
+    def update_session(
+        self,
+        session_id: str,
+        *,
+        title: str | None = None,
+        notes: str | None = None,
+        key_words: str | None = None,
+    ) -> None: ...
+    def set_session_kept(self, session_id: str) -> None: ...
+    def delete_session(self, session_id: str) -> None: ...
+    def restore_session(
+        self, header: SessionHeader, lines: list[SessionLine]
+    ) -> None: ...
+    def marks(self, session_id: str) -> list[SessionMark]: ...
+    def heard_in(self, word_id: str, *, limit: int = 200) -> list[HeardLine]: ...
+
+
+class OpenSessionIndex:
+    """In-memory adapter for today's session before its batch is on disk."""
+
+    def __init__(self, header: SessionHeader) -> None:
+        self.header = header
+        self.lines: list[SessionLine] = []
+
+    def append(self, line: SessionLine) -> None:
+        self.lines.append(line)
+
+    def list_sessions(self, *, limit: int = 100) -> list[SessionHeader]:
+        return [self.header] if limit else []
+
+    def open_at(
+        self, session_id: str, line: int, *, limit: int = 100
+    ) -> list[SessionLine]:
+        if session_id != self.header.id:
+            return []
+        return [item for item in self.lines if item.number >= line][:limit]
+
+    def search_lines(self, query: str, *, limit: int = 50) -> list[SessionLine]:
+        needle = query.casefold()
+        found: list[SessionLine] = []
+        for item in self.lines:
+            fields = (
+                ("original", item.original),
+                ("translation", item.translation),
+                ("edited", item.edited or ""),
+                ("edited_original", item.edited_original or ""),
+                ("edited_translation", item.edited_translation or ""),
+            )
+            if matched := next(
+                (name for name, text in fields if needle in text.casefold()), None
+            ):
+                found.append(replace(item, matched=matched))
+        return found[:limit]
+
+    def marks(self, session_id: str) -> list[SessionMark]:
+        return []
+
+    def heard_in(self, word_id: str, *, limit: int = 200) -> list[HeardLine]:
+        return []
+
+    def edit_line(
+        self,
+        session_id: str,
+        line: int,
+        original: str,
+        translation: str,
+        edited_at: str,
+    ) -> None:
+        for index, item in enumerate(self.lines):
+            if (item.session_id, item.number) == (session_id, line):
+                self.lines[index] = SessionLine(
+                    item.session_id,
+                    item.number,
+                    item.at,
+                    item.original,
+                    item.translation,
+                    item.edited,
+                    original,
+                    translation,
+                    edited_at,
+                )
+                return
+
+    def restore_line(self, session_id: str, line: int) -> None:
+        for index, item in enumerate(self.lines):
+            if (item.session_id, item.number) == (session_id, line):
+                self.lines[index] = SessionLine(
+                    item.session_id,
+                    item.number,
+                    item.at,
+                    item.original,
+                    item.translation,
+                    item.edited,
+                )
+                return
