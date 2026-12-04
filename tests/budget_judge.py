@@ -160,6 +160,25 @@ the judgements, pass or fail: the start's parts beside main's (`tools/
 start_record.py`, polyglotic-hq 314). Names and numbers only."""
 
 
+FIRST_TIME_CACHES = (
+    ("polyglotic_desktop.ui_next.reading_lines", "_DRAWN"),
+    ("polyglotic_desktop.ui_next.caption_layout", "_RUNS"),
+    ("polyglotic_desktop.ui_next.main_window", "_SIDEBAR_PIXMAPS"),
+)
+"""The drawing caches that outlive a test (module, name): a first time
+starts with them empty, or it measures whatever the test before it drew
+(polyglotic-hq 1722 F2.3)."""
+
+
+def _empty_first_time_caches() -> None:
+    """Empties `FIRST_TIME_CACHES` in the modules already loaded; imports
+    nothing, so a test without them stays without them."""
+    for module_name, name in FIRST_TIME_CACHES:
+        module = sys.modules.get(module_name)
+        if module is not None:
+            getattr(module, name).clear()
+
+
 def timed(qapp: QApplication, action: Callable[[], object]) -> float:
     """Milliseconds for `action` and everything it queues."""
     start = time.perf_counter()
@@ -173,7 +192,10 @@ def sampled(
 ) -> Sampled:
     """Each of `actions` timed, after one pass of them all if `warm` (timed
     for the record, not judged), with the garbage collector held off.
-    `warm=False` for a first time, judged as one."""
+    `warm=False` for a first time, judged as one, from empty drawing
+    caches (`FIRST_TIME_CACHES`)."""
+    if not warm:
+        _empty_first_time_caches()
     collecting = gc.isenabled()
     gc.disable()
     try:

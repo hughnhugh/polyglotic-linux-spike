@@ -12,8 +12,6 @@ from typing import Any
 import pytest
 from tests.learning.fakes import Clock, words_of
 from tests.learning.test_vocabulary import ENTRIES, eid, lookup
-from tools.rebuild_fixtures.learning import DEFAULT_OUT
-from tools.rebuild_fixtures.store_dump import materialise
 
 from polyglotic_desktop.adapters import sqlite_learning
 from polyglotic_desktop.adapters.sqlite_learning import (
@@ -45,18 +43,6 @@ from polyglotic_desktop.ports.learning import (
 AT = datetime(2026, 11, 4, 9, 30, 15, 250000, tzinfo=UTC)
 
 
-def _remove_later_schema(db: sqlite3.Connection, version: int) -> None:
-    """Remove schema added after an old version a test is reconstructing.
-
-    These migration tests begin with a current empty store for convenience.
-    Merely lowering ``user_version`` is not an old database: in particular,
-    leaving v13's side table also leaves v14's index, which v14 must then
-    correctly reject as a duplicate rather than silently adopt.
-    """
-    if version < 13:
-        db.execute("DROP TABLE saved_sentence_lines")
-
-
 def test_a_new_store_is_empty(tmp_path: Path) -> None:
     store = SqliteLearningStore(tmp_path / "sub" / "learning.sqlite")
     snapshot = store.load()
@@ -81,46 +67,6 @@ def test_saved_sentence_lines_are_distinct_and_in_transcript_order(
     )
     assert store.saved_sentence_lines("session") == (2, 7)
     store.close()
-
-
-def test_v13_saved_sentence_locations_upgrade_and_reopen(tmp_path: Path) -> None:
-    """A genuinely recorded v13 file gains the location index exactly once."""
-    sql = (DEFAULT_OUT / "ladder" / "v13.sql").read_text(encoding="utf-8")
-    path = materialise(sql, tmp_path / "learning.sqlite")
-
-    store = SqliteLearningStore(path)
-    sentence = next(
-        item for item in store.saved_sentences() if item.id == "fixture-sentence-1"
-    )
-    assert sentence.original == "我喝茶。"
-    assert sentence.translation == "I drink tea."
-    assert sentence.session_id == "fixture-history-session"
-    assert sentence.line_number == 7
-    # The recorded rung also deliberately carries one unreadable location;
-    # migration preserves it just as it preserves every other user row.
-    assert store.saved_sentence_lines("fixture-history-session") == (7, "seventh")
-    found = store.saved_sentence_at("fixture-history-session", 7)
-    assert found is not None and found.id == sentence.id
-    store.close()
-
-    reopened = SqliteLearningStore(path)
-    assert reopened.saved_sentence_at("fixture-history-session", 7) == found
-    reopened.close()
-    db = sqlite3.connect(path)
-    assert db.execute("PRAGMA user_version").fetchone() == (VERSION,)
-    assert db.execute("PRAGMA index_info(saved_sentence_location)").fetchall() == [
-        (0, 1, "session_id"),
-        (1, 2, "line_number"),
-    ]
-    assert db.execute(
-        "SELECT sentence_id, session_id, line_number FROM saved_sentence_lines "
-        "WHERE sentence_id='fixture-sentence-1'"
-    ).fetchone() == (
-        "fixture-sentence-1",
-        "fixture-history-session",
-        7,
-    )
-    db.close()
 
 
 def test_a_new_store_is_made_in_one_commit(
@@ -487,7 +433,6 @@ def test_a_version_1_file_gains_the_deck_tables(tmp_path: Path) -> None:
         db.execute(f"DROP TABLE {table}")  # version 10's
     for column in ("days_heard", "last_heard"):  # version 11's
         db.execute(f"ALTER TABLE exposures DROP COLUMN {column}")
-    _remove_later_schema(db, 1)
     db.execute("PRAGMA user_version = 1")
     db.close()
     store = SqliteLearningStore(path)
@@ -534,7 +479,6 @@ def test_a_version_2_file_gains_the_coverage_table_and_keeps_its_data(
         db.execute(f"DROP TABLE {table}")  # version 10's
     for column in ("days_heard", "last_heard"):  # version 11's
         db.execute(f"ALTER TABLE exposures DROP COLUMN {column}")
-    _remove_later_schema(db, 2)
     db.execute("PRAGMA user_version = 2")
     db.close()
     store = SqliteLearningStore(path)
@@ -581,7 +525,6 @@ def test_a_version_3_file_gains_the_listening_table(tmp_path: Path) -> None:
         db.execute(f"DROP TABLE {table}")  # version 10's
     for column in ("days_heard", "last_heard"):  # version 11's
         db.execute(f"ALTER TABLE exposures DROP COLUMN {column}")
-    _remove_later_schema(db, 3)
     db.execute("PRAGMA user_version = 3")
     db.close()
     store = SqliteLearningStore(path)
@@ -634,7 +577,6 @@ def test_a_version_4_file_gains_first_heard_and_keeps_its_counts(
         db.execute(f"DROP TABLE {table}")  # version 10's
     for column in ("days_heard", "last_heard"):  # version 11's
         db.execute(f"ALTER TABLE exposures DROP COLUMN {column}")
-    _remove_later_schema(db, 4)
     db.execute("PRAGMA user_version = 4")
     db.commit()
     db.close()
@@ -725,7 +667,6 @@ def test_a_version_5_file_gains_the_load_table_and_keeps_its_data(
         db.execute(f"DROP TABLE {table}")  # version 10's
     for column in ("days_heard", "last_heard"):  # version 11's
         db.execute(f"ALTER TABLE exposures DROP COLUMN {column}")
-    _remove_later_schema(db, 5)
     db.execute("PRAGMA user_version = 5")
     db.commit()
     db.close()
@@ -766,7 +707,6 @@ def test_a_version_10_file_counts_the_days_its_words_were_heard_on(
             ("2026-11-10", "days", 0),  # a caption taken back: not a day
         ],
     )
-    _remove_later_schema(db, 10)
     db.execute("PRAGMA user_version = 10")
     db.commit()
     db.close()
@@ -814,7 +754,6 @@ def test_a_version_6_files_exports_are_remembered_by_both_kinds(
     for column in ("days_heard", "last_heard"):  # version 11's
         db.execute(f"ALTER TABLE exposures DROP COLUMN {column}")
     db.execute("INSERT INTO anki_exports VALUES ('a', ?)", (AT.isoformat(),))
-    _remove_later_schema(db, 6)
     db.execute("PRAGMA user_version = 6")
     db.commit()
     db.close()
@@ -874,7 +813,6 @@ def test_a_version_7_file_keeps_its_pinned_lookups_as_lookups(tmp_path: Path) ->
             "INSERT INTO statuses VALUES (?, ?, ?, ?)",
             (entry_id, status, source, AT.isoformat()),
         )
-    _remove_later_schema(db, 7)
     db.execute("PRAGMA user_version = 7")
     db.commit()
     db.close()
@@ -897,7 +835,7 @@ def test_an_app_from_before_version_11_refuses_the_file(
     SqliteLearningStore(path).close()
     for older in (6, 7, 8, 9, 10):
         monkeypatch.setattr(sqlite_learning, "VERSION", older)
-        with pytest.raises(LearningStoreFormatError, match=f"version {VERSION}"):
+        with pytest.raises(LearningStoreFormatError, match="version 13"):
             SqliteLearningStore(path)
     db = sqlite3.connect(path)
     assert db.execute("PRAGMA user_version").fetchone() == (VERSION,)

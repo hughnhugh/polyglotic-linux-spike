@@ -16,7 +16,9 @@ free (`tools/qt_lock.py`, polyglotic-hq 563)."""
 
 import os
 import re
+import shutil
 import sys
+import tempfile
 import threading
 from collections.abc import Generator, Iterator
 from pathlib import Path
@@ -24,6 +26,121 @@ from pathlib import Path
 import pytest
 
 from tools import qt_lock
+
+# The learner's own Polyglotic folders are out of every test's reach
+# (polyglotic-hq 1784, from 1722's unit 3; RULES #30). Before any product
+# module or test file is imported, every variable the app's folders come
+# from points into one folder of this run's own, each variable at its own
+# subfolder so a test can tell which one a path came from. This runs at the
+# top of the file, not in `pytest_configure`: `pytest_plugins` below, and
+# every test file's module-level constants, are imported before
+# `pytest_configure` runs, so a path they fix at import would still be the
+# real one. It runs after `qt_lock`'s import on purpose: the shared Qt lock
+# is under the real home, for every worktree on the PC to share. Tests that
+# redirect these themselves (`monkeypatch.setenv`) still do. At the end the
+# real folders are looked at again, and a run that changed one fails,
+# naming it (`pytest_sessionfinish`). What this can't reach: a write through
+# Windows' known-folder API or Qt's `QStandardPaths` on Windows, which don't
+# read the variables - the end check still sees one.
+PROFILE_VARIABLES = (
+    "APPDATA",
+    "LOCALAPPDATA",
+    "HOME",
+    "USERPROFILE",
+    "XDG_DATA_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_STATE_HOME",
+)
+REAL_PROFILE = {name: os.environ.get(name) for name in PROFILE_VARIABLES}
+"""The variables as this run found them: the learner's real folders."""
+
+
+def _real_polyglotic_folders(
+    real: dict[str, str | None],
+) -> dict[Path, tuple[int, int]]:
+    """Every Polyglotic folder or file under the real profile's bases - the
+    app's, a preview's, a cache's - with its newest modification time (ns)
+    and how many entries it holds, so a change anywhere inside shows."""
+    home_text = real.get("USERPROFILE") or real.get("HOME")
+    home = Path(home_text) if home_text else None
+    bases = {Path(v) for k, v in real.items() if v and k not in ("HOME", "USERPROFILE")}
+    if home is not None:
+        for under in (
+            "AppData/Roaming",
+            "AppData/Local",
+            ".local/share",
+            ".local/state",
+            ".config",
+            ".cache",
+            "Library/Application Support",
+            "Library/Caches",
+            "Library/Preferences",
+        ):
+            bases.add(home / under)
+    found: dict[Path, tuple[int, int]] = {}
+    for base in bases:
+        try:
+            entries = list(base.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            if not entry.name.casefold().startswith("polyglotic"):
+                continue
+            newest, count = entry.lstat().st_mtime_ns, 1
+            for folder, folders, files in os.walk(entry):
+                for name in (*folders, *files):
+                    try:
+                        newest = max(newest, (Path(folder) / name).lstat().st_mtime_ns)
+                    except OSError:
+                        continue
+                    count += 1
+            found[entry] = (newest, count)
+    return found
+
+
+REAL_FOLDERS_AT_START = _real_polyglotic_folders(REAL_PROFILE)
+TEST_PROFILE = Path(tempfile.mkdtemp(prefix="polyglotic-test-profile-"))
+"""This run's stand-in for the learner's profile, removed at its end."""
+for _name in PROFILE_VARIABLES:
+    (TEST_PROFILE / _name).mkdir()
+    os.environ[_name] = str(TEST_PROFILE / _name)
+if sys.platform != "win32" and REAL_PROFILE["HOME"]:
+    # CI's Linux runner keeps main's timings in its real home from job to
+    # job (`tools/timing_record.py`, decision 0136): still there.
+    os.environ.setdefault(
+        "POLYGLOTIC_TIMING_RECORD", str(Path(REAL_PROFILE["HOME"]) / ".polyglotic-ci")
+    )
+
+
+@pytest.fixture(scope="session")
+def test_profile() -> Path:
+    """The folder this run's profile variables point into: each variable
+    at `test_profile / NAME`."""
+    return TEST_PROFILE
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """A run that changed a real Polyglotic folder fails, naming it."""
+    after = _real_polyglotic_folders(REAL_PROFILE)
+    changed = sorted(
+        str(path)
+        for path in REAL_FOLDERS_AT_START.keys() | after.keys()
+        if REAL_FOLDERS_AT_START.get(path) != after.get(path)
+    )
+    if not changed:
+        return
+    session.exitstatus = pytest.ExitCode.TESTS_FAILED
+    sys.stderr.write(
+        "\nThis run changed the learner's real Polyglotic folders (RULES #30;"
+        " if Polyglotic itself was running, close it and run again):\n"
+        + "".join(f"  {path}\n" for path in changed)
+    )
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    shutil.rmtree(TEST_PROFILE, ignore_errors=True)
+
 
 pytest_plugins = (
     "tests.known_flaky_plugin",

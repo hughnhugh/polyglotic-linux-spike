@@ -1,0 +1,8 @@
+{
+  "about": "Patches on app modules that change nothing, from before the patch guard covered every module (1722 F4): fix them, then rewrite this with `uv run python -m tests.facades.patch_guard`.",
+  "dead_patches": {
+    "polyglotic_desktop.ui_next.panel.SidePanel": [
+      "ui_next/test_joined_window.py::test_no_path_builds_a_side_panel_while_it_is_not_offered"
+    ]
+  }
+}

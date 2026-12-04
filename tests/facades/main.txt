@@ -56,7 +56,6 @@ TRACE_DETAIL	polyglotic_desktop.main	TRACE_DETAIL
 UPDATES	polyglotic_desktop.main	UPDATES
 UpdateShown	polyglotic_desktop.main	UpdateShown
 __file__	polyglotic_desktop.main	__file__
-_periodic_update_checks	polyglotic_desktop.main	_periodic_update_checks
 _start_run_evidence	polyglotic_desktop.main	_start_run_evidence
 _wire_pack_lookup	polyglotic_desktop.main	_wire_pack_lookup
 adding_app	polyglotic_desktop.main	adding_app

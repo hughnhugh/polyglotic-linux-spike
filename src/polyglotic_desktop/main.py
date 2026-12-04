@@ -407,7 +407,7 @@ from polyglotic_desktop.core.releases.notes import (
     version_order,
 )
 from polyglotic_desktop.core.releases.updates import (
-    CHECK_EVERY_MIN,
+    CHECK_EVERY_HOURS,
     Found,
     RestartOffer,
     UpdateNow,
@@ -3669,7 +3669,7 @@ class Hub:
         self.learning.reset_known_wanted.connect(self.reset_known)
         self._wire_load_card()
         self._wire_known_map()
-        self.window.add_page("learning", tr("MainWindow", "Learning"), self.learning)
+        self.window.add_page("learning", tr("MainWindow", "Languages"), self.learning)
         self.window.add_page("account", tr("MainWindow", "Account"), self.account)
         start_parts.done("page_learning_and_account")
         self.settings = SettingsPage(
@@ -4376,7 +4376,6 @@ class Hub:
         if page is None or inner is None:
             return
         card = page.first.sentences
-        newest = card.select_newest()
         holders: list[QWidget] = []  # the boxes it is in, the outermost first
         holder = card.parentWidget()
         while holder is not None and holder is not page:
@@ -4385,14 +4384,8 @@ class Hub:
         for each in holders:  # each laid out now, as it fills in
             if (layout := each.layout()) is not None:
                 layout.activate()
-        if newest is not None:
-            # The row can gain its final wrapped height only after this event
-            # returns (notably when an oldest-first list expands past SHOWN).
-            # Reveal against that settled geometry, not its provisional place.
-            card.reveal_after_layout(page, newest)
-        else:
-            top = card.mapTo(inner, QPoint(0, 0)).y()
-            page.verticalScrollBar().setValue(max(0, top - style.px(16)))
+        top = card.mapTo(inner, QPoint(0, 0)).y()
+        page.verticalScrollBar().setValue(max(0, top - style.px(16)))
 
     def open_hotkeys_settings(self) -> None:
         """The tray's hotkey conflict item: the main window in front, on
@@ -6145,13 +6138,6 @@ class BackgroundUpdates:
             call()
         except Exception as e:  # noqa: BLE001 - the app runs on without updates
             log.warning("updates: %s failed (%s)", name, _update_failure(e))
-
-
-def _periodic_update_checks(checking: QTimer, updates: BackgroundUpdates) -> QTimer:
-    """Wire the timer that looks for a new release while the app runs."""
-    checking.setObjectName("checking")
-    checking.timeout.connect(updates.check)
-    return checking
 
 
 def _update_failure(problem: Exception) -> str:
@@ -12519,8 +12505,8 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     QTimer.singleShot(0, open_added)  # those learned already: after the window
     # a pack language's, once its pack is open and its split read (0175, 436)
     packs.readied.connect(lambda: QTimer.singleShot(0, open_added))
-    checking = QTimer(desktop, interval=CHECK_EVERY_MIN * 60_000)
-    _periodic_update_checks(checking, updates)
+    checking = QTimer(desktop, interval=CHECK_EVERY_HOURS * 3_600_000)
+    checking.timeout.connect(updates.check)
     checking.start()
     sender.send_waiting()  # reports kept from last time
     problem_sender.send_waiting()

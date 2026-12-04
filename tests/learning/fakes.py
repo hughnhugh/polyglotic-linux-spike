@@ -107,19 +107,6 @@ class MemoryLearningStore:
             }
         )
 
-    def saved_sentence_at(
-        self, session_id: str, line_number: int
-    ) -> StoredSentence | None:
-        return next(
-            (
-                sentence
-                for sentence in self.sentences.values()
-                if sentence.session_id == session_id
-                and sentence.line_number == line_number
-            ),
-            None,
-        )
-
     def save_sentence(self, sentence: StoredSentence) -> None:
         self.sentences[sentence.id] = sentence
 

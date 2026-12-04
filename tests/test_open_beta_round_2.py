@@ -11,8 +11,6 @@ from decimal import Decimal
 from io import BytesIO
 
 import pytest
-from PySide6.QtCore import QEvent, QUrl
-from PySide6.QtWidgets import QApplication
 from tests.fakes import MemoryCredentialStore
 
 from polyglotic_desktop.connection import open_beta, protocol, tls
@@ -32,7 +30,6 @@ from polyglotic_desktop.core.shared.open_beta import (
 )
 from polyglotic_desktop.ports.credentials import DeviceCredentials
 from polyglotic_desktop.ports.open_beta import AccountError
-from polyglotic_desktop.ui_next.upgrade import Billing, UpgradePage
 
 DEVICE = DeviceCredentials("test-install", "test-device")
 MIDNIGHT = datetime(2026, 11, 22, 13, tzinfo=UTC)  # Melbourne's, 23 November
@@ -267,136 +264,6 @@ def test_prices_are_the_servers_amounts_with_the_offer_saved_on_the_account(
     accounts = answering(monkeypatch, "/v1/checkout/prices", PRICES, sent)
     assert accounts.prices(DEVICE) == PRICED
     assert sent == [None]
-
-
-def test_renewing_term_identifiers_are_preserved_from_prices_to_checkout(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    prices: dict[str, object] = {
-        "prices": [
-            {
-                "plan": "plus",
-                "period": period,
-                "currency": "USD",
-                "amount": amount,
-                "renewal_amount": amount,
-                "renewal_at": "2027-01-01T00:00:00Z",
-            }
-            for period, amount in (("quarter", "37.00"), ("half", "70.00"))
-        ]
-    }
-    sent: list[dict[str, object] | None] = []
-    accounts = answering(monkeypatch, "/v1/checkout/prices", prices, sent)
-
-    offers = accounts.prices(DEVICE).offers
-    assert [offer.period for offer in offers] == ["quarter", "half"]
-    assert [offer.monthly for offer in offers] == [
-        Money(Decimal("12.33"), "USD"),
-        Money(Decimal("11.67"), "USD"),
-    ]
-
-    checkout_requests: list[dict[str, object] | None] = []
-    answering(
-        monkeypatch,
-        "/v1/checkout",
-        {"checkout_url": "https://checkout.example.test/pay"},
-        checkout_requests,
-    )
-    buyer = account("beta_free", 40)
-    for offer in offers:
-        accounts.checkout(DEVICE, buyer, offer, None)
-    assert checkout_requests == [
-        {"account_id": "account", "plan": "plus", "period": "quarter"},
-        {"account_id": "account", "plan": "plus", "period": "half"},
-    ]
-
-
-def test_prices_page_click_sends_matching_checkout_period(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Parsed regional prices travel through the real page and HTTP adapter."""
-    app = QApplication.instance() or QApplication([])
-    prices: dict[str, object] = {
-        "prices": [
-            {
-                "plan": "plus",
-                "period": period,
-                "currency": "EUR",
-                "amount": amount,
-                "renewal_amount": renewal,
-                "renewal_at": "2027-01-01T00:00:00Z",
-            }
-            for period, amount, renewal in (
-                ("month", "12.50", "15.00"),
-                ("quarter", "31.25", "40.75"),
-                ("half", "61.50", "75.25"),
-                ("year", "110.00", "125.00"),
-            )
-        ]
-    }
-    price_requests: list[dict[str, object] | None] = []
-    accounts = answering(monkeypatch, "/v1/checkout/prices", prices, price_requests)
-    parsed = accounts.prices(DEVICE)
-    assert price_requests == [None]
-
-    checkout_requests: list[dict[str, object] | None] = []
-    answering(
-        monkeypatch,
-        "/v1/checkout",
-        {"checkout_url": "https://checkout.example.test/pay"},
-        checkout_requests,
-    )
-    buyer = account("beta_free", 40)
-
-    def checkout(offer: Offer, code: str | None, receive: object) -> None:
-        url = accounts.checkout(DEVICE, buyer, offer, code)
-        assert callable(receive)
-        receive(QUrl(url))
-
-    monkeypatch.setattr("PySide6.QtGui.QDesktopServices.openUrl", lambda _url: True)
-    page = UpgradePage(
-        Billing(checkout, lambda *_: None, lambda *_: None, lambda *_: None)
-    )
-    page.set_account(buyer)
-    page.set_prices(parsed)
-
-    by_period = {offer.period: offer for offer in parsed.offers}
-    buttons_by_period = {
-        offer.period: button
-        for offer, button in zip(page._offers, page._group.buttons(), strict=True)
-    }
-    for period in ("quarter", "half"):
-        buttons_by_period[period].setChecked(True)
-        page.pay_here.click()
-        assert checkout_requests[-1] == {
-            "account_id": "account",
-            "plan": "plus",
-            "period": period,
-        }
-
-    # A missing regional term has no selectable control and sends no request.
-    without_half = PriceList(tuple(o for o in parsed.offers if o.period != "half"))
-    page.set_prices(without_half)
-    before = len(checkout_requests)
-    assert all(offer.period != "half" for offer in page._offers)
-    assert len(checkout_requests) == before
-
-    # Old month/year catalogs still work, and a pass keeps its one-off key.
-    one_off = Offer("premium", "pass_3", Money(Decimal("45.00"), "EUR"))
-    page.set_prices(PriceList((by_period["month"], by_period["year"], one_off)))
-    pass_button = page._group.buttons()[page._offers.index(one_off)]
-    pass_button.setChecked(True)
-    page.pay_here.click()
-    assert checkout_requests[-1] == {
-        "account_id": "account",
-        "plan": "premium",
-        "period": "pass_3",
-    }
-
-    assert by_period["quarter"].price == Money(Decimal("31.25"), "EUR")
-    assert by_period["quarter"].renewal_price == Money(Decimal("40.75"), "EUR")
-    page.deleteLater()
-    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_a_price_that_isnt_a_plain_amount_is_refused(

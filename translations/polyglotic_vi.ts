@@ -971,11 +971,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Copy with translation</source>
-        <translation type="unfinished">Sao chép kèm bản dịch</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Copy with time and language</source>
         <translation type="unfinished">Sao chép kèm thời gian và ngôn ngữ</translation>
     </message>
@@ -1542,8 +1537,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
-        <source>How you use the app: how long you listen, how quickly captions appear, how many words you look up, and which well-known app you listen to most (like Chrome, Spotify or Steam). Never the words themselves, never audio, never the name of any other app.</source>
-        <translation type="unfinished">Cách bạn dùng ứng dụng: nghe bao lâu, phụ đề hiện nhanh thế nào, tra bao nhiêu từ, và ứng dụng phổ biến nào bạn nghe nhiều nhất (như Chrome, Spotify hay Steam). Không bao giờ có chính các từ, âm thanh hay tên của ứng dụng khác.</translation>
+        <source>How you use the app: how long you listen, how quickly captions appear, how many words you look up, and the kind of app you listen to (a browser, a video, a game or music). Never the words themselves, never audio, never an app&apos;s name.</source>
+        <translation type="unfinished">Cách bạn dùng ứng dụng: nghe bao lâu, phụ đề hiện nhanh thế nào, tra bao nhiêu từ, và loại ứng dụng bạn nghe (trình duyệt, video, trò chơi hay âm nhạc). Không bao giờ có chính các từ, âm thanh hay tên của bất kỳ ứng dụng nào.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
@@ -7342,8 +7337,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
-        <source>Learning</source>
-        <translation>Học</translation>
+        <source>Languages</source>
+        <translation type="unfinished">Ngôn ngữ</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
@@ -9409,31 +9404,6 @@
 </context>
 <context>
     <name>SavedSentences</name>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play</source>
-        <translation type="unfinished">Phát</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play saved sentence aloud</source>
-        <translation type="unfinished">Đọc to câu đã lưu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Move to…</source>
-        <translation>Chuyển đến…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Remove</source>
-        <translation>Gỡ</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>As heard: {sentence}</source>
-        <translation type="unfinished">Như đã nghe: {sentence}</translation>
-    </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>{found} of %Ln saved sentence(s)</source>
@@ -9447,6 +9417,31 @@
         <translation>
             <numerusform>%Ln câu đã lưu</numerusform>
         </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play</source>
+        <translation type="unfinished">Phát</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play saved sentence aloud</source>
+        <translation type="unfinished">Đọc to câu đã lưu</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Move to…</source>
+        <translation>Chuyển đến…</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Remove</source>
+        <translation>Gỡ</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>As heard: {sentence}</source>
+        <translation type="unfinished">Như đã nghe: {sentence}</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
@@ -10422,11 +10417,6 @@
 <context>
     <name>SidePanel</name>
     <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Open in Polyglotic</source>
-        <translation type="unfinished">Mở trong Polyglotic</translation>
-    </message>
-    <message>
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
         <source>This session</source>
         <translation type="unfinished">Phiên này</translation>
@@ -10435,6 +10425,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
         <source>Close panel</source>
         <translation type="unfinished">Đóng bảng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Open in Polyglotic</source>
+        <translation type="unfinished">Mở trong Polyglotic</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
@@ -11065,6 +11060,36 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Monthly</source>
+        <translation>Hằng tháng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Yearly</source>
+        <translation>Hằng năm</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>1-month pass</source>
+        <translation>Vé 1 tháng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>3-month pass</source>
+        <translation>Vé 3 tháng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>6-month pass</source>
+        <translation>Vé 6 tháng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>12-month pass</source>
+        <translation>Vé 12 tháng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>{plan}, {cadence}.</source>
         <translation>{plan}, thanh toán {cadence}.</translation>
     </message>
@@ -11110,6 +11135,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>monthly</source>
+        <translation>hằng tháng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>yearly</source>
+        <translation>hằng năm</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Switches to {plan}, {cadence}, on {date}.</source>
         <translation>Chuyển sang {plan}, thanh toán {cadence}, vào {date}.</translation>
     </message>
@@ -11117,6 +11152,16 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Next payment: {amount} on {date}</source>
         <translation>Thanh toán tiếp theo: {amount} vào {date}</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} a month</source>
+        <translation>{price} mỗi tháng</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} a year</source>
+        <translation>{price} mỗi năm</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -11142,6 +11187,16 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Renews at {price} on {date}. Cancel any time.</source>
         <translation>Gia hạn với giá {price} vào {date}. Có thể hủy bất cứ lúc nào.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} for the first year</source>
+        <translation>{price} cho năm đầu tiên</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} for the first month</source>
+        <translation>{price} cho tháng đầu tiên</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -11305,12 +11360,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
-        <source>A daily free allowance: about 20 minutes of listening.*
-*Available while capacity allows. The amount can vary and may be less at busy times.</source>
-        <translation type="unfinished">Hạn mức miễn phí hằng ngày: khoảng 20 phút nghe.* *Có sẵn khi dung lượng cho phép. Thời lượng có thể thay đổi và có thể ít hơn vào giờ cao điểm.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Done. Your plan is updating.</source>
         <translation>Xong. Gói của bạn đang được cập nhật.</translation>
     </message>
@@ -11388,114 +11437,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Scan the QR code to pay on your phone.</source>
         <translation>Quét mã QR để thanh toán trên điện thoại.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Monthly</source>
-        <translation>Hằng tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">Mỗi {months} tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">Mỗi {months} tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Yearly</source>
-        <translation>Hằng năm</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>1-month pass</source>
-        <translation>Vé 1 tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>3-month pass</source>
-        <translation>Vé 3 tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>6-month pass</source>
-        <translation>Vé 6 tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>12-month pass</source>
-        <translation>Vé 12 tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>monthly</source>
-        <translation>hằng tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">mỗi {months} tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">mỗi {months} tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>yearly</source>
-        <translation>hằng năm</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} a month</source>
-        <translation>{price} mỗi tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">{price} mỗi {months} tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">{price} mỗi {months} tháng</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} a year</source>
-        <translation>{price} mỗi năm</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first month</source>
-        <translation>{price} cho tháng đầu tiên</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">{price} cho {months} tháng đầu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">{price} cho {months} tháng đầu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first year</source>
-        <translation>{price} cho năm đầu tiên</translation>
     </message>
 </context>
 <context>
@@ -11896,6 +11837,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
         <source>Ignored</source>
         <translation>Bỏ qua</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
+        <source>Add your note</source>
+        <translation type="unfinished">Thêm ghi chú của bạn</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>

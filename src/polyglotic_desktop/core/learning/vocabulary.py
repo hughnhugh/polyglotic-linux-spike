@@ -638,13 +638,6 @@ class Vocabulary:
         """Saved sentences whose durable line belongs to one session."""
         return [s for s in self.sentences if s.session_id == session_id]
 
-    def sentence_saved_at(
-        self, session_id: str, line_number: int
-    ) -> SavedSentence | None:
-        """A saved History occurrence, without loading every saved sentence."""
-        stored = self._store.saved_sentence_at(session_id, line_number)
-        return _sentence(stored) if stored is not None else None
-
     def words_first_saved_between(
         self, started_at: datetime, ended_at: datetime
     ) -> list[SavedWord]:
@@ -1335,20 +1328,13 @@ class Vocabulary:
             raise ValueError(f"no category {category_id!r}")
         if not original.strip() and not translation.strip():
             raise ValueError("an empty sentence")
-        saved_at = self._clock()
-        newest = max(
-            (sentence.saved_at for sentence in self._sentences().sentences()),
-            default=None,
-        )
-        if newest is not None and saved_at <= newest:
-            saved_at = newest + timedelta(microseconds=1)
         sentence = SavedSentence(
             uuid.uuid4().hex,
             original,
             translation,
             tuple(parts),
             category_id,
-            saved_at,
+            self._clock(),
             translation_language,
             session_id,
             line_number,

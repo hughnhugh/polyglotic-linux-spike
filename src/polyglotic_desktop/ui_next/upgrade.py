@@ -64,18 +64,16 @@ OFFER_COLUMNS = tunable(
 
 
 SUBSCRIPTIONS = ("lite", "plus")
-"""Plans that renew, in the order their cards show."""
+"""Plans that renew (month, year), in the order their cards show."""
 PASSES = ("standard", "premium")
 """Plans bought as passes that end by themselves."""
 _PERIODS = {
     "month": 0,
-    "quarter": 1,
-    "half": 2,
-    "year": 3,
-    "pass_1": 4,
-    "pass_3": 5,
-    "pass_6": 6,
-    "pass_12": 7,
+    "year": 1,
+    "pass_1": 2,
+    "pass_3": 3,
+    "pass_6": 4,
+    "pass_12": 5,
 }
 CURRENCY_SIGNS = {
     "AUD": "A$",
@@ -144,27 +142,14 @@ def _date(moment: datetime) -> str:
 
 
 def _period(period: str) -> str:
-    from polyglotic_desktop.ui_next.upgrade_terms import period_label
-
-    return period_label(period)
-
-
-def _cadence(period: str | None) -> str:
-    from polyglotic_desktop.ui_next.upgrade_terms import cadence
-
-    return cadence(period)
-
-
-def _recurring_rate(period: str, price: str) -> str:
-    from polyglotic_desktop.ui_next.upgrade_terms import recurring_rate
-
-    return recurring_rate(period, price)
-
-
-def _introductory_price(period: str, price: str) -> str:
-    from polyglotic_desktop.ui_next.upgrade_terms import introductory_price
-
-    return introductory_price(period, price)
+    return {
+        "month": lambda: _tr("Monthly"),
+        "year": lambda: _tr("Yearly"),
+        "pass_1": lambda: _tr("1-month pass"),
+        "pass_3": lambda: _tr("3-month pass"),
+        "pass_6": lambda: _tr("6-month pass"),
+        "pass_12": lambda: _tr("12-month pass"),
+    }[period]()
 
 
 def billing_line(account: Account) -> str:
@@ -205,12 +190,7 @@ def billing_line(account: Account) -> str:
         )
         if price and at:
             event += " " + _next_charge(price, at)
-    elif scheduled is not None and scheduled.period in (
-        "month",
-        "quarter",
-        "half",
-        "year",
-    ):
+    elif scheduled is not None and scheduled.period in ("month", "year"):
         event = _scheduled_switch_line(
             scheduled.plan, scheduled.period, scheduled.effective_at
         )
@@ -229,6 +209,10 @@ def billing_line(account: Account) -> str:
     return f"{title} {event}"
 
 
+def _cadence(period: str | None) -> str:
+    return {"month": _tr("monthly"), "year": _tr("yearly")}.get(period or "", "")
+
+
 def _scheduled_switch_line(plan: str, period: str, at: datetime) -> str:
     return _tr("Switches to {plan}, {cadence}, on {date}.").format(
         plan=plan_name(plan), cadence=_cadence(period), date=_date(at)
@@ -243,9 +227,11 @@ def _next_charge(price: Money, at: datetime) -> str:
 
 def _switch_disclosure(offer: Offer, ending: bool) -> str:
     if offer.change_mode == "next_period" and offer.renewal_at is not None:
-        cadence = _recurring_rate(offer.period, money(offer.price))
+        cadence = (
+            _tr("{price} a month") if offer.period == "month" else _tr("{price} a year")
+        )
         text = _tr("{rate} from {date}.").format(
-            rate=cadence, date=_date(offer.renewal_at)
+            rate=cadence.format(price=money(offer.price)), date=_date(offer.renewal_at)
         )
     else:
         text = _tr("Review the price and start date.")
@@ -269,9 +255,7 @@ def _sellable(offer: Offer) -> bool:
     """An option the page can show honestly: a subscription only with its
     renewal terms, a pass only for a period it can name."""
     if offer.plan in SUBSCRIPTIONS:
-        return offer.period in ("month", "quarter", "half", "year") and bool(
-            _disclosure(offer)
-        )
+        return offer.period in ("month", "year") and bool(_disclosure(offer))
     return (
         offer.plan in PASSES
         and offer.period.startswith("pass_")
@@ -282,7 +266,9 @@ def _sellable(offer: Offer) -> bool:
 def _price_line(offer: Offer) -> str:
     price = money(offer.price)
     if offer.plan in SUBSCRIPTIONS and offer.first_period_differs:
-        return _introductory_price(offer.period, price)
+        if offer.period == "year":
+            return _tr("{price} for the first year").format(price=price)
+        return _tr("{price} for the first month").format(price=price)
     return price
 
 
@@ -431,9 +417,6 @@ class UpgradePage(Page):
         self.content.addWidget(self.renewal)
         self.benefits = label("", wrap=True)
         self.content.addWidget(self.benefits)
-        self.free_allowance = label("", "Dim", wrap=True)
-        self.free_allowance.setTextFormat(Qt.TextFormat.PlainText)
-        self.content.addWidget(self.free_allowance)
         self.terms = page_button(_tr("Terms"), TERMS, "upgrade.terms")
         self.auto_renewal = page_button(
             _tr("Auto-renewal terms"), AUTO_RENEWAL_TERMS, "upgrade.auto_renewal"
@@ -575,15 +558,6 @@ class UpgradePage(Page):
         self._account_ready = account is not None
         self.current_plan.setText(
             billing_line(account) if account else _tr("Sign in to see your plan.")
-        )
-        self.free_allowance.setText(
-            _tr(
-                "A daily free allowance: about 20 minutes of listening.*\n"
-                "*Available while capacity allows. The amount can vary and may be "
-                "less at busy times."
-            )
-            if account is not None and account.plan == "beta_free"
-            else ""
         )
         if self._pending_change is not None:
             preview, before = self._pending_change

@@ -8,6 +8,7 @@ the contract useful when the display lane replaces today's card stack.
 import gc
 import os
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from typing import NamedTuple, cast
 
@@ -20,7 +21,7 @@ from hypothesis.stateful import (
     run_state_machine_as_test,
 )
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QKeyEvent, QMouseEvent
+from PySide6.QtGui import QCursor, QKeyEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from tests.ui_next.made_up import OTHER_APP, SEPARATE, finished_updates, live_update
@@ -125,6 +126,20 @@ class FollowMachine(RuleBasedStateMachine):
     def target(self) -> CaptionWindow:
         columns = self.columns()
         return columns[self.focus % len(columns)]
+
+    def join(self) -> None:
+        """Join every source into one window that reads the model's pointer,
+        never the real cursor wherever an earlier test left it (1860)."""
+        self.windows.join("source-0")
+        self.use_fake_pointer()
+
+    def use_fake_pointer(self) -> None:
+        """The joined window and `CaptionWindows` read `pointer_pos`, as
+        each separate window already does."""
+        self.windows.pointer = lambda: self.pointer_pos
+        joined = self.windows.joined_window
+        assert joined is not None
+        joined.pointer = lambda: self.pointer_pos
 
     def add(self, *, partial: bool = False, long: bool = False) -> None:
         held = self._held_columns()
@@ -368,10 +383,9 @@ class FollowMachine(RuleBasedStateMachine):
     def join_or_separate_and_filter_source(self) -> None:
         self.post_live.clear()
         if self.windows.joined_window is None:
-            self.windows.join("source-0")
+            self.join()
             joined = self.windows.joined_window
             assert joined is not None
-            joined.pointer = lambda: self.pointer_pos
             joined.toggle_side_panel()
         else:
             self.windows.separate()
@@ -381,10 +395,9 @@ class FollowMachine(RuleBasedStateMachine):
     def space_in_transcript_find_box_types(self) -> None:
         if self.windows.joined_window is None:
             self.post_live.clear()
-            self.windows.join("source-0")
+            self.join()
         joined = self.windows.joined_window
         assert joined is not None
-        joined.pointer = lambda: self.pointer_pos
         if joined.side_panel is None:
             joined.toggle_side_panel()
         assert joined.side_panel is not None
@@ -533,6 +546,36 @@ def test_mouse_model_control_catches_the_pre_1399_rehold(
         machine.teardown()
 
 
+def _founder_path(
+    machine: FollowMachine,
+    *,
+    joined: bool,
+    after_join: Callable[[FollowMachine], None] = lambda _machine: None,
+) -> None:
+    """The founder's steps: hold the second column on its words, let six
+    captions arrive, return with the hotkey, move again, six more."""
+    for _ in range(18):
+        machine.add()
+    if joined:
+        machine.join()
+        _settle(machine)
+        after_join(machine)
+    machine.focus = 1
+    target = machine.target()
+    words = machine._words(target)
+    assert words is not None
+    machine._move(target, words)
+    for _ in range(6):
+        machine.add()
+    assert not target.pill.isHidden()
+
+    machine.global_hotkey_command()
+    machine._move(target, words + QPointF(2, 1))
+    for _ in range(6):
+        machine.add()
+    assert target.view.scroll.following and target.pill.isHidden()
+
+
 @pytest.mark.parametrize("joined", (False, True), ids=("two-windows", "joined"))
 def test_founder_path_in_second_window_or_joined_column(
     qapp: QApplication, joined: bool
@@ -540,24 +583,48 @@ def test_founder_path_in_second_window_or_joined_column(
     FollowMachine.qapp = qapp
     machine = FollowMachine()
     try:
-        for _ in range(18):
-            machine.add()
-        if joined:
-            machine.windows.join("source-0")
-            _settle(machine)
-        machine.focus = 1
-        target = machine.target()
-        words = machine._words(target)
-        assert words is not None
-        machine._move(target, words)
-        for _ in range(6):
-            machine.add()
-        assert not target.pill.isHidden()
-
-        machine.global_hotkey_command()
-        machine._move(target, words + QPointF(2, 1))
-        for _ in range(6):
-            machine.add()
-        assert target.view.scroll.following and target.pill.isHidden()
+        _founder_path(machine, joined=joined)
     finally:
+        machine.teardown()
+
+
+def _park_real_cursor_off_the_joined_window(machine: FollowMachine) -> None:
+    """Leave the real cursor where an earlier test could - beside the joined
+    window - and let a slow runner's `STILL_OVER_MS` (250 ms) pass between
+    the founder's Back to live and their next move. Reading the real cursor,
+    the joined window's still-over check sees the mouse gone, lets its
+    columns go, and the founder's jitter holds again (1722 FINDINGS item 1:
+    `assert window.pill.isHidden()` in `add`)."""
+    joined = machine.windows.joined_window
+    assert joined is not None
+    beside = joined.geometry().topLeft() - QPoint(40, 50)
+    QCursor.setPos(beside)
+    machine.qapp.processEvents()
+    assert QCursor.pos() == beside
+    # The slow step falls where CI's did: not before Back to live, but after.
+    joined._still_over.setInterval(24 * 60 * 60 * 1000)
+    back_to_live = machine.global_hotkey_command
+
+    def back_to_live_then_a_slow_step() -> None:
+        back_to_live()
+        assert joined._still_over.isActive()  # the founder's mouse is over it
+        joined._still_over.timeout.emit()  # STILL_OVER_MS passes
+        machine.qapp.processEvents()
+
+    machine.global_hotkey_command = back_to_live_then_a_slow_step  # type: ignore[method-assign]
+
+
+def test_founder_path_ignores_a_real_cursor_parked_in_the_joined_column(
+    qapp: QApplication,
+) -> None:
+    """The joined founder path reads the model's pointer, not the real one."""
+    FollowMachine.qapp = qapp
+    machine = FollowMachine()
+    before = QCursor.pos()
+    try:
+        _founder_path(
+            machine, joined=True, after_join=_park_real_cursor_off_the_joined_window
+        )
+    finally:
+        QCursor.setPos(before)
         machine.teardown()

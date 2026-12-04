@@ -102,7 +102,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import (
-    QCoreApplication,
     QEvent,
     QObject,
     QPoint,
@@ -4547,8 +4546,6 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
         # whether it is present at all.
         self.labels = Labels(language_once=True)
         self._saved_occurrences: SavedLines = {}
-        self._unsaved_occurrences: set[tuple[int, str, int]] = set()
-        """Durable caption references checked since Learning last changed."""
         self.side_panel: SidePanel | None = None
         self._panel_caption_geometry: QRect | None = None
         self._panel_window_geometry: QRect | None = None
@@ -7320,8 +7317,6 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
         marks showing are drawn again - nothing is laid out. A sentence
         unsaved elsewhere (the Words page, the transcript): its caption's
         bookmark empty again."""
-        if what == Changed.SENTENCES.value:
-            self._unsaved_occurrences.clear()
         if what == Changed.SENTENCES.value and forget_unsaved(self._saved_occurrences):
             self._draw_line_action_glyphs()
         if what == Changed.SENTENCES.value:
@@ -9756,10 +9751,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             if line is not None:
                 self._copy([line])
         elif action is LineActionKey.SHOW_IN_TRANSCRIPT:
-            line = self._line_by_key(key)
-            self.transcript_line_wanted.emit(
-                self._transcript_key(line) if line is not None else key
-            )
+            self.transcript_line_wanted.emit(key)
         elif action is LineActionKey.SAVE:
             self.save_line(key)
 
@@ -10360,11 +10352,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         self._copy(self._finished_lines())
 
     def copy_line(self, key: int) -> None:
-        """Copy one card's original rows, without its heading."""
-        copy_line_by_key(self, self.view, key)
-
-    def copy_line_with_translation(self, key: int) -> None:
-        """Copy one card's words and translations, without its heading."""
+        """Copy one caption's words and translation, without its heading."""
         copy_line_with_translations(
             self,
             self.view,
@@ -10379,13 +10367,9 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         self._copy([line for line in self._finished_lines() if line.key == key])
 
     def line_menu(self, line: Line) -> QMenu:
-        """The three deliberately distinct right-click copy forms."""
+        """The two deliberately distinct right-click copy forms."""
         menu = QMenu(self)
         menu.addAction(_tr("Copy"), lambda: self.copy_line(line.key))
-        menu.addAction(
-            _tr("Copy with translation"),
-            lambda: self.copy_line_with_translation(line.key),
-        )
         menu.addAction(
             _tr("Copy with time and language"),
             lambda: self.copy_line_with_heading(line.key),
@@ -10396,7 +10380,8 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         return next((line for line in self.view.lines if line.key == key), None)
 
     def copy_caption_text(self, line: Line) -> str:
-        """The unheaded card text for hover Copy and Ctrl+C."""
+        """What the hover Copy (and Ctrl+C on a hovered caption) copies: the
+        caption's own words and nothing else."""
         return caption_line_text(self.view, line)
 
     def copy_hovered_line(self, *, at: QPoint | None = None) -> bool:
@@ -10407,12 +10392,9 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         self.copy_hovered_line()
 
     def _show_hovered_line_in_transcript(self) -> None:
-        """Open the transcript anchored at the card's first caption."""
+        """Open the transcript anchored at the caption under the pointer."""
         if self._hovered_line is not None:
-            line = self._line_by_key(self._hovered_line)
-            self.transcript_line_wanted.emit(
-                self._transcript_key(line) if line is not None else self._hovered_line
-            )
+            self.transcript_line_wanted.emit(self._hovered_line)
 
     def _listen_hovered_line(self) -> None:
         line = (
@@ -10454,12 +10436,6 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         found = selected_sentence(pieces, self._speaker, self.view.caption)
         if found is None:
             return False
-        caption_ids = self._card_caption_ids(line)
-        if caption_ids:
-            found = replace(
-                found,
-                captions=tuple((line.source, caption_id) for caption_id in caption_ids),
-            )
         vocabulary = learner.of(found.language).vocabulary
         # taken out first: unsaving publishes the change `learning_changed`
         # follows, while this runs
@@ -10488,9 +10464,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         if category is None:
             return False
         try:
-            reference = self.line_for(
-                caption_ids[0] if caption_ids else line.caption_id
-            )
+            reference = self.line_for(line.caption_id)
             sentence = vocabulary.save_sentence(
                 found.parts,
                 found.original,
@@ -10504,15 +10478,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             self._saved_occurrences[key] = (vocabulary, sentence.id)
         except ValueError:
             return False
-        show_toast(
-            "{saved} — {open}".format(
-                saved=saved_feedback(),
-                open=QCoreApplication.translate("SidePanel", "Open in Polyglotic"),
-            ),
-            self,
-            at,
-            action=self.saved_sentences_wanted.emit,
-        )
+        show_toast(saved_feedback(), self, at)
         self._draw_line_action_glyphs()
         self._refresh_side_panel()
         return True
@@ -10528,59 +10494,14 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         return self._undo_unsave.undo()
 
     def _saved_line(self, key: int) -> bool:
-        """Whether caption `key` is in Saved sentences.
-
-        Current saves stay in the occurrence map.  A card rebuilt around a
-        sentence saved by an older version is recovered once from its durable
-        History reference, then kept in that same map.
-        """
-        if key in self._saved_occurrences:
-            return True
-        line = self._line_by_key(key)
-        if line is None or self.learner is None:
-            return False
-        original = next(
-            (row for row in line.rows if row.kind is RowKind.ORIGINAL), None
-        )
-        vocabulary = self.learner.of(
-            str(original.language) if original is not None else None
-        ).vocabulary
-        references = {
-            reference
-            for caption_id in self._card_caption_ids(line)
-            if (reference := self.line_for(caption_id)) is not None
-        }
-        for reference in references:
-            occurrence = (id(vocabulary), reference.session_id, reference.line_number)
-            if occurrence in self._unsaved_occurrences:
-                continue
-            sentence = vocabulary.sentence_saved_at(
-                reference.session_id, reference.line_number
-            )
-            if sentence is not None:
-                self._saved_occurrences[key] = (vocabulary, sentence.id)
-                return True
-            self._unsaved_occurrences.add(occurrence)
-        return False
+        """Whether caption `key` is in Saved sentences: one look in its
+        lines' map, which the vocabulary's change events keep up to date
+        (`learning_changed`) - never a pass over every saved sentence."""
+        return key in self._saved_occurrences
 
     def _save_hovered_line(self) -> None:
         if self._hovered_line is not None:
             self.save_line(self._hovered_line)
-
-    def _card_caption_ids(self, line: Line) -> tuple[CaptionId, ...]:
-        """A card's underlying server captions, or its ordinary caption."""
-        if self.deck is not None and line.caption_id.startswith(CARD):
-            return self.deck.caption_ids(line.caption_id)
-        return (line.caption_id,)
-
-    def _transcript_key(self, line: Line) -> int:
-        """The transcript key for a card's first underlying caption."""
-        caption_ids = self._card_caption_ids(line)
-        if not caption_ids:
-            return line.key
-        first = caption_ids[0]
-        reference = self.line_for(first)
-        return reference.line_number if reference is not None else line.key
 
     def _copy(self, lines: Sequence[Line]) -> None:
         """`lines` to the clipboard - nowhere else: caption text is never

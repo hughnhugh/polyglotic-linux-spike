@@ -1,19 +1,18 @@
-"""Qt for the new interface's tests: one offscreen application and a
-neutral cursor at the start of each test."""
+"""Qt for the new interface's tests: one application, offscreen, so no
+window appears (locally or in CI). The views' own tests don't use it."""
 
 import gc
 import os
 import weakref
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint
-from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtWidgets import QApplication, QWidget
 
 from polyglotic_desktop.ui.interface_language import install
 
@@ -28,18 +27,42 @@ def qapp() -> Iterator[QApplication]:
     yield app
 
 
-@pytest.fixture
-def neutral_cursor_position(qapp: QApplication) -> QPoint:
-    """The primary screen's top-right pixel, away from the caption windows."""
-    screen = qapp.primaryScreen()
-    assert screen is not None
-    return screen.geometry().topRight()
-
-
 @pytest.fixture(autouse=True)
-def park_cursor(neutral_cursor_position: QPoint) -> None:
-    """Start each test away from any pointer position left by its predecessor."""
-    QCursor.setPos(neutral_cursor_position)
+def close_the_tests_windows(
+    retained_module_windows: list[Callable[[], Iterable[QWidget]]],
+) -> Iterator[None]:
+    """Destroy windows made by one test without touching broader fixtures."""
+    app = QApplication.instance()
+    before = (
+        [weakref.ref(widget) for widget in app.allWidgets()]
+        if isinstance(app, QApplication)
+        else []
+    )
+    yield
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        return
+    retained = {
+        widget
+        for windows in retained_module_windows
+        for widget in windows()
+        if shiboken6.isValid(widget)
+    }
+    for widget in app.topLevelWidgets():
+        if (
+            shiboken6.isValid(widget)
+            and widget not in retained
+            and not any(ref() is widget for ref in before)
+        ):
+            widget.close()
+            widget.deleteLater()
+    _finish_deferred_deletes(app)
+
+
+@pytest.fixture(scope="module")
+def retained_module_windows() -> list[Callable[[], Iterable[QWidget]]]:
+    """Providers for windows created lazily but owned by module fixtures."""
+    return []
 
 
 @pytest.fixture(scope="module", autouse=True)

@@ -670,7 +670,6 @@ def remove_saved_words_with_undo(
     *,
     keep_focus: bool = True,
     before_restore: Callable[[], None] | None = None,
-    after_restore: Callable[[], None] | None = None,
 ) -> None:
     """Unsave `entries` as one undoable group and offer an Undo toast."""
     removed = [w for e in entries if (w := vocabulary.saved_word(e)) is not None]
@@ -698,8 +697,6 @@ def remove_saved_words_with_undo(
         select_table_rows(
             table, [i for i, e in enumerate(items_fn()) if e in ids], focus=True
         )
-        if after_restore is not None:
-            after_restore()
 
     entry = undo.push(restore)
 

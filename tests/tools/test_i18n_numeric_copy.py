@@ -13,14 +13,7 @@ FIXED_NUMBERS = {
     "ProblemReport": ("Kept for 30 days to fix the problem",),
     "SignInDialog": ("16 letters and digits", "7KQM-X2PD-9VHT-C4RA"),
     # These durations are the fixed pass SKUs in the checkout contract.
-    "Upgrade": (
-        "1-month pass",
-        "3-month pass",
-        "6-month pass",
-        "12-month pass",
-        # The approximate free allowance is server policy, not a UI tunable.
-        "about 20 minutes",
-    ),
+    "Upgrade": ("1-month pass", "3-month pass", "6-month pass", "12-month pass"),
     # OS versions and the documented Anki file column positions.
     "Help": (
         "Windows 11",

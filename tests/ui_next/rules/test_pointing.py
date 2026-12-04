@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QCursor, QMouseEvent
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from tests.ui_next.test_lookup_card import (
@@ -22,7 +22,6 @@ from tests.ui_next.test_lookup_card import (
     windows,
 )
 from tests.ui_next.test_select_captions import SAID, drag, last_two, point
-from tools.scene_replay import drive, plants, properties, streams
 from tools.scene_replay.rulebook import breaks, pins
 
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow
@@ -267,35 +266,6 @@ def test_every_gesture_restores_pointer_hit_testing(
     bottom_right = QPoint(shown.width() - 1, shown.height() - 1)
     QTest.mouseMove(shown, bottom_right)
     assert shown.cursor().shape() == CURSORS[Edge.RIGHT | Edge.BOTTOM]
-
-
-@breaks("movement.words-never-fall")
-def test_joined_narrow_replay_isolated_from_preceding_test_state(
-    neutral_cursor_position: QPoint, windows: CaptionWindows
-) -> None:
-    """A parked cursor lets the joined replay see the planted fall."""
-    assert QCursor.pos() == neutral_cursor_position
-    test_every_gesture_restores_pointer_hit_testing(windows, "closed", "move")
-    QCursor.setPos(neutral_cursor_position)
-
-    clean = list(
-        drive.play(
-            streams.load("rules/revised-shorter"),
-            drive.Setup.named("joined+narrow"),
-        )
-    )
-    assert properties.never_fall(clean) == []
-
-    with plants.planted("fall"):
-        planted = list(
-            drive.play(
-                streams.load("rules/revised-shorter"),
-                drive.Setup.named("joined+narrow"),
-            )
-        )
-    broken = properties.never_fall(planted)
-    assert broken, "a planted 3 px fall after a pointer move went unseen"
-    assert "fell" in broken[0].what
 
 
 @breaks("pointing.completed-gestures-restore-the-pointer")

@@ -48,17 +48,11 @@ from polyglotic_desktop.core.listening.display import (
     caption_rows,
     with_link_classes,
 )
-from polyglotic_desktop.core.listening.history import (
-    Caption,
-    CaptionHistory,
-    Change,
-    join_text,
-)
+from polyglotic_desktop.core.listening.history import Caption, CaptionHistory, Change
 from polyglotic_desktop.core.listening.sources import SourceId, SourceLabel
 from polyglotic_desktop.core.listening.timing import CaptionId
 from polyglotic_desktop.ports.word_breaks import WordBreaks
 from polyglotic_desktop.ports.word_classes import ClassEvidenceFor
-from polyglotic_desktop.ui_next.views.cards import CARD
 from polyglotic_desktop.ui_next.views.pour import matching_cuts
 from polyglotic_desktop.ui_next.views.scroll import Scroll
 
@@ -165,11 +159,7 @@ def original_utterance(line: Line) -> tuple[str, str] | None:
         return None
     parts = [row.text for row in originals]
     parts[-1] = parts[-1].removesuffix(LIVE_TRAIL)
-    # A deck card deliberately keeps each server caption as a clipboard row.
-    # Ordinary captions can also have several clauses, but those are one
-    # utterance and must not acquire visual line breaks when copied or spoken.
-    text = "\n".join(parts) if line.caption_id.startswith(CARD) else join_text(parts)
-    return text, str(originals[0].language or "")
+    return "\n".join(parts), str(originals[0].language or "")
 
 
 @dataclass(frozen=True)

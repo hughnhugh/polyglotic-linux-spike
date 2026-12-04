@@ -756,9 +756,7 @@ class CaptionWindows(QObject):
             lambda line: self.transcript_wanted.emit(window.key, line)
         )
         window.line_speaker = self.line_speaker
-        # History is wired after the interface is built.  Resolve through the
-        # manager so a window made during that build sees the later wiring.
-        window.line_for = lambda caption_id: self.line_for(caption_id)
+        window.line_for = self.line_for
         if self.line_speaker is not None:
             self.line_speaker.changed.connect(window.sync_line_listen)
         window.join_wanted.connect(lambda: self.join(window.key))

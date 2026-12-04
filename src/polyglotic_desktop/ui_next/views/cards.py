@@ -944,13 +944,6 @@ class Deck:
     def card_id(self, card: Card) -> CaptionId:
         return CaptionId(f"{CARD}{self._prefix}{card.number}")
 
-    def caption_ids(self, card_id: CaptionId) -> tuple[CaptionId, ...]:
-        """The server captions which make up ``card_id``, in reading order."""
-        for card in reversed(self.cards):
-            if self.card_id(card) == card_id:
-                return tuple(dict.fromkeys(caption for caption, _word in card.words))
-        return ()
-
     def _as_caption(self, card: Card, cause: CaptionUpdate) -> CaptionUpdate | None:
         """`card` as a caption update: one clause - its words and their
         share of the translation - for each caption on it (one, but for a

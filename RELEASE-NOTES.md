@@ -48,7 +48,7 @@ Use Have a code? in Upgrade to apply a discount to your first payment.
 Before you confirm a plan or pass change, see today's charge, the next
 charge and its date. If you change down, you'll see when the change starts.
 If you add another pass, you'll see when it ends. Passes are for 3, 6 or
-12 months. Plus also comes in 3- and 6-month plans.
+12 months.
 
 Fixed
 
@@ -62,19 +62,6 @@ change is being confirmed.
 ### Better
 
 ### Fixed
-
-## 0.1.16 - 2026-12-04
-
-### New
-
-- New versions now show up within the hour, without restarting.
-
-### Better
-
-- A caption's actions now cover the whole card when its lines are grouped together.
-- Copy in a caption's menu now copies the original line; Copy with translation copies both.
-- Saving a line now confirms it, with a link to open it in Polyglotic.
-- Undo in Words keeps your selection and your place in the list.
 
 ## 0.1.15 - 2026-12-03
 

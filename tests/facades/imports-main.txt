@@ -1,5 +1,5 @@
 # Regenerate with python -m tools.import_set --update --reason "..."
-# Reason: Saved sentence row and guarded viewport behavior were split into typed UI components (project 1515)
+# Reason: 1424: add caption_copy, list_keys, and views.list_selection startup modules
 PySide6
 __feature__
 polyglotic_desktop
@@ -254,8 +254,6 @@ polyglotic_desktop.ui_next.preview_pin
 polyglotic_desktop.ui_next.reading_lines
 polyglotic_desktop.ui_next.resize_handle
 polyglotic_desktop.ui_next.save_folder
-polyglotic_desktop.ui_next.saved_sentence_row
-polyglotic_desktop.ui_next.saved_sentence_view
 polyglotic_desktop.ui_next.saved_sentences
 polyglotic_desktop.ui_next.selection_reading
 polyglotic_desktop.ui_next.sentence_card

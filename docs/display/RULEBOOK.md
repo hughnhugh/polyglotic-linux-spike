@@ -492,7 +492,6 @@ first conflict by not moving a word that is already shown to another line.
 - Test: `tests/ui_next/rules/test_movement.py::test_words_never_fall`
 - Test: `tests/ui_next/rules/test_movement.py::test_words_never_fall_in_video_when_a_subtitle_is_revised`
 - Planted break: `tests/ui_next/rules/test_movement.py::test_a_one_frame_fall_is_seen`
-- Planted break: `tests/ui_next/rules/test_pointing.py::test_joined_narrow_replay_isolated_from_preceding_test_state`
 
 </details>
 

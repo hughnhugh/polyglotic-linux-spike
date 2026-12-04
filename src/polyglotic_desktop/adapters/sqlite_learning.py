@@ -110,8 +110,6 @@ Tables:
 - version 13: `saved_sentence_lines`, the durable History line behind a saved
   sentence (1160). It is a side table so the version-9 sentence table remains
   readable by an older app which uses positional inserts.
-- version 14: an index on a sentence's durable History location, so restoring a
-  caption bookmark does not read the learner's whole saved vocabulary (1451).
 """
 
 from __future__ import annotations
@@ -342,12 +340,6 @@ _MIGRATIONS: tuple[tuple[str, ...], ...] = (
             "session_id TEXT NOT NULL, line_number INTEGER NOT NULL)"
         ),
     ),
-    (  # version 14: find a saved occurrence from a caption bookmark (1451)
-        (
-            "CREATE INDEX saved_sentence_location ON saved_sentence_lines "
-            "(session_id, line_number)"
-        ),
-    ),
 )
 VERSION = len(_MIGRATIONS)
 _TABLES = tuple(
@@ -376,7 +368,6 @@ _MIGRATION_DIGEST_COLUMNS: tuple[Mapping[str, Sequence[str]], ...] = (
         "daily_exposures": ("day", "entry_id", "count"),
         "exposures": ("entry_id", "heard", "first_heard"),
     },
-    {},
     {},
     {},
 )
@@ -810,7 +801,7 @@ class SqliteLearningStore:
             "category_id, saved_at, saved_sentence_lines.session_id, "
             "saved_sentence_lines.line_number FROM saved_sentences LEFT JOIN "
             "saved_sentence_lines ON saved_sentence_lines.sentence_id="
-            "saved_sentences.id ORDER BY saved_at DESC, saved_sentences.id DESC"
+            "saved_sentences.id"
         ):
             try:
                 kept.append(_sentence(row))
@@ -835,27 +826,6 @@ class SqliteLearningStore:
                 (session_id,),
             )
         )
-
-    def saved_sentence_at(
-        self, session_id: str, line_number: int
-    ) -> StoredSentence | None:
-        """Read one saved occurrence without materialising the vocabulary."""
-        row = self._db.execute(
-            "SELECT saved_sentences.id, original, translation, parts, "
-            "translation_language, category_id, saved_at, "
-            "saved_sentence_lines.session_id, saved_sentence_lines.line_number "
-            "FROM saved_sentence_lines JOIN saved_sentences ON "
-            "saved_sentences.id=saved_sentence_lines.sentence_id "
-            "WHERE saved_sentence_lines.session_id=? AND "
-            "saved_sentence_lines.line_number=? LIMIT 1",
-            (session_id, line_number),
-        ).fetchone()
-        if row is None:
-            return None
-        try:
-            return _sentence(row)
-        except (ValueError, TypeError):
-            return None
 
     # -- writing ----------------------------------------------------------------------
 

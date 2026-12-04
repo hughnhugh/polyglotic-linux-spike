@@ -14,7 +14,6 @@ from collections.abc import Iterator
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF
-from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QApplication
 from tests.ui_next.test_caption_window import _mouse, window_of
 from tests.ui_next.test_joined_window import THREE, areas, joined, mouse
@@ -86,18 +85,3 @@ def test_a_joined_window_shows_its_bands_on_a_move_over_a_column(
     window._still_over.timeout.emit()  # left, unheard
     window._band_out.timeout.emit()
     assert not window.band_shown and not any(c.hovered for c in window.columns)
-
-
-# Keep these consecutive so the second test observes the fixture boundary.
-def test_cursor_can_move_into_a_caption_window(
-    neutral_cursor_position: QPoint, window: CaptionWindow
-) -> None:
-    center = window.screen().geometry().center()
-    window.move(center - window.rect().center())
-    assert not window.frameGeometry().contains(neutral_cursor_position)
-    QCursor.setPos(center)
-    assert QCursor.pos() == center
-
-
-def test_next_test_starts_with_cursor_parked(neutral_cursor_position: QPoint) -> None:
-    assert QCursor.pos() == neutral_cursor_position

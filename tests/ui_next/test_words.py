@@ -415,6 +415,7 @@ def act(page: WordsPage, table_name: str, column: Column, entry_id: EntryId) -> 
     settle()
 
 
+@pytest.mark.row(104)
 def test_a_saved_word_note_is_edited_in_words_kept_and_escape_cancels(
     qapp: QApplication, tmp_path: Path
 ) -> None:

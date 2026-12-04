@@ -39,6 +39,15 @@ from polyglotic_desktop.core.listening.hotkeys import (
 )
 from polyglotic_desktop.core.listening.sources import SourceId
 from polyglotic_desktop.core.listening.timing import CaptionId
+from polyglotic_desktop.core.listening.window_actions import (
+    WindowAction,
+)
+from polyglotic_desktop.core.listening.window_actions import (
+    assignments as window_action_assignments,
+)
+from polyglotic_desktop.core.listening.window_actions import (
+    resolve as resolve_window_action,
+)
 from polyglotic_desktop.ui.settings import AppSettings
 
 
@@ -102,6 +111,122 @@ def test_the_learner_s_keys_cleared_ones_and_ones_read_wrong() -> None:
     assert found[Hotkey.PAUSE] == key("ctrl+alt+p")  # unreadable: its default
     assert found[Hotkey.COPY] is None
     assert list(found) == list(ORDER)
+
+
+def test_window_actions_are_editable_and_never_register_globally() -> None:
+    """1621: editable commands remain an in-window, text-safe contract."""
+    rebound = window_action_assignments(
+        {"find": "ctrl+g", "back": "ctrl+left", "rename": "r"}
+    )
+
+    # The former defaults cease to act after assignment.
+    for old in ("ctrl+f", "alt+left", "f2"):
+        assert resolve_window_action(key(old), rebound, eligible_window=True) is None
+
+    assert (
+        resolve_window_action(key("ctrl+g"), rebound, eligible_window=True)
+        is WindowAction.FIND
+    )
+    assert (
+        resolve_window_action(key("ctrl+left"), rebound, eligible_window=True)
+        is WindowAction.BACK
+    )
+    assert (
+        resolve_window_action(key("r"), rebound, eligible_window=True)
+        is WindowAction.RENAME
+    )
+    assert resolve_window_action(key("ctrl+g"), rebound, eligible_window=False) is None
+
+    # A bare editable binding types normally while an editor owns the focus.
+    assert (
+        resolve_window_action(key("r"), rebound, eligible_window=True, editing=True)
+        is None
+    )
+    assert (
+        resolve_window_action(
+            key("ctrl+g"), rebound, eligible_window=True, editing=True
+        )
+        is WindowAction.FIND
+    )
+
+    # The settings-to-registration boundary accepts only global Hotkey IDs.
+    planted = AppSettings.from_stored(
+        {
+            "hotkeys": {
+                action.value: str(binding) for action, binding in rebound.items()
+            },
+            "hotkey_scopes": {
+                action.value: HotkeyScope.EVERYWHERE.value for action in WindowAction
+            },
+        }
+    )
+    registered = keys(planted.hotkeys)
+    registered_scopes = scopes(registered, planted.hotkey_scopes)
+    global_names = {
+        action.value
+        for action, binding in registered.items()
+        if binding is not None and registered_scopes[action] is HotkeyScope.EVERYWHERE
+    }
+    assert not global_names.intersection(action.value for action in WindowAction)
+
+
+@pytest.mark.parametrize(
+    "chord", ["ctrl+v", "ctrl+z", "ctrl+a", "ctrl+backspace", "ctrl+left"]
+)
+def test_a_saved_editing_chord_never_takes_the_key_from_a_text_field(
+    chord: str,
+) -> None:
+    """1801-1 (1850 M9): Find saved as a text field's own edit gives way to
+    the field while it has the focus, and still finds outside it."""
+    saved = window_action_assignments({"find": chord})
+
+    assert (
+        resolve_window_action(key(chord), saved, eligible_window=True, editing=True)
+        is None
+    )
+    assert (
+        resolve_window_action(key(chord), saved, eligible_window=True)
+        is WindowAction.FIND
+    )
+
+
+def test_default_window_keys_still_work_while_editing() -> None:
+    """1801-1: the defaults (Ctrl+F, Alt+Left, F2) aren't editing chords, so
+    they act with a text field focused."""
+    assigned = window_action_assignments({})
+
+    for pressed, action in (
+        ("ctrl+f", WindowAction.FIND),
+        ("alt+left", WindowAction.BACK),
+        ("f2", WindowAction.RENAME),
+    ):
+        assert (
+            resolve_window_action(
+                key(pressed), assigned, eligible_window=True, editing=True
+            )
+            is action
+        )
+
+
+def test_macos_back_uses_command_left_bracket_and_option_left_edits() -> None:
+    mac = window_action_assignments({}, Platform.MAC)
+
+    assert (
+        resolve_window_action(
+            key("win+bracket_left"), mac, eligible_window=True, editing=True
+        )
+        is WindowAction.BACK
+    )
+    assert (
+        resolve_window_action(key("alt+left"), mac, eligible_window=True, editing=True)
+        is None
+    )
+    for platform in (Platform.WINDOWS, Platform.LINUX):
+        assigned = window_action_assignments({}, platform)
+        assert (
+            resolve_window_action(key("alt+left"), assigned, eligible_window=True)
+            is WindowAction.BACK
+        )
 
 
 @pytest.mark.parametrize(

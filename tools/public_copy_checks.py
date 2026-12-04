@@ -18,10 +18,11 @@ the `light` runner (768 MiB, one CPU), so it only sends and waits:
    tree that goes public).
 2. One commit of it on the copy's newest base snapshot of main
    (remote_test.py's `remote-test/base-*`, so the push carries only what
-   differs), pushed to three scratch branches.
+   differs), pushed to a scratch branch per lane.
 3. The copy's `remote-test.yml` started on each: ordinary tests cut into
-   contiguous slices, timing tests alone on one worker, and the static checks
-   (`STATIC`), one command each.
+   contiguous slices, the static checks (`STATIC`), one command each, and
+   on main and the train's pull request (`times_budgets`) timing tests
+   alone on one worker.
 4. Waits, brings the JUnit reports back, prints the failures and the
    totals, deletes the branches and the reports, and exits 0 when
    everything passed, 1 when a check failed or a report is missing, 2 when
@@ -111,6 +112,9 @@ failed, as remote_test.py lists it: the train's own runners judge the
 budgets (the UI lab, Checks (Windows)). Searched in the failure's message
 and, as pytest shortens that to about 500 characters, in its E lines
 (polyglotic-hq 1004)."""
+TRAIN = "train"
+"""The label of the train's pull request, which keeps the timing lane, as
+it starts Checks (Windows) (ci.yml, decision 0167)."""
 LONG_FILE_S = 60.0
 """A test file this long or longer keeps its tests' times, to cut it in parts."""
 STATE = ROOT / "build" / "public-copy"
@@ -169,8 +173,8 @@ def make_plan(
     """The whole suite in `slices` contiguous runs in pytest's order, cut
     where the running time (a file's time from earlier runs, else its size)
     reaches each slice's share; `processes` slices to a machine. A file
-    longer than a slice whose tests' times are known is cut by its tests
-    (`--deselect`). remote_test.py's make_plan, for the whole suite."""
+    longer than half a slice whose tests' times are known is cut by its
+    tests (`--deselect`) into pieces of at most half a slice. remote_test.py's make_plan, for the whole suite."""
     items: list[tuple[str, float]] = []
     for name in test_files(root):
         weight = times.get(name)
@@ -184,7 +188,9 @@ def make_plan(
         split: list[tuple[str, float]] = []
         for name, weight in items:
             known = nodes.get(name) or []
-            pieces = min(len(known), int(-(-weight // (total / slices))))
+            # over half a share, a whole file would push its slice past
+            # about 1.25 shares: cut it into pieces of at most half a share
+            pieces = min(len(known), int(-(-weight // (total / slices / 2))))
             if pieces < 2:
                 split.append((name, weight))
                 continue
@@ -623,6 +629,89 @@ def missing_reports(plan: Plan, reports: list[Path]) -> list[str]:
     return [name for name in expected if name not in have]
 
 
+def diagnose_missing_reports(
+    github: GitHub, runs: dict[str, int], missing: Sequence[str]
+) -> None:
+    """Describe public jobs that produced no JUnit without echoing their logs.
+
+    Job logs may contain arbitrary workflow input, so only fixed metadata and an
+    allowlisted process exit marker are emitted. The run link remains useful when
+    GitHub refuses the optional diagnostic calls.
+    """
+    for item in missing:
+        kind, _, shard = item.partition(" ")
+        run_id = runs.get(kind)
+        if run_id is None:
+            continue
+        run_link = link(run_id)
+        print(f"NO REPORT {item}: {run_link}")
+        try:
+            answer = github.read(
+                f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
+            )
+            jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
+            shard_number = shard.split("-", 1)[0]
+            job = next(
+                (
+                    candidate
+                    for candidate in jobs
+                    if isinstance(candidate, dict)
+                    and re.search(
+                        rf"(?:^|\s){re.escape(shard_number)}$",
+                        str(candidate.get("name", "")),
+                    )
+                ),
+                next(
+                    (
+                        candidate
+                        for candidate in jobs
+                        if isinstance(candidate, dict)
+                        and candidate.get("conclusion") == "failure"
+                    ),
+                    None,
+                ),
+            )
+            if not job:
+                continue
+            job_name = str(job.get("name") or "public job")[:120]
+            job_link = str(job.get("html_url") or run_link)
+            failed_step = next(
+                (
+                    str(step.get("name"))[:120]
+                    for step in job.get("steps", [])
+                    if isinstance(step, dict) and step.get("conclusion") == "failure"
+                ),
+                "unknown step",
+            )
+            print(f"  {job_name}: failed step {failed_step} ({job_link})")
+            job_id = job.get("id")
+            if not isinstance(job_id, int):
+                continue
+            raw = github.call("GET", f"/repos/{PUBLIC}/actions/jobs/{job_id}/logs")
+            location = raw.get("location") if isinstance(raw, dict) else None
+            if isinstance(location, str) and location:
+                raw = urllib.request.urlopen(location, timeout=60).read()
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", "replace")
+            if not isinstance(raw, str):
+                continue
+            exits = re.findall(
+                r"(?i)(?:process completed with )?exit code\s+([0-9]{1,3})", raw
+            )
+            for code in exits[-5:]:
+                print(f"  diagnostic: process exit code {code}")
+        except (
+            urllib.error.URLError,
+            urllib.error.HTTPError,
+            TimeoutError,
+            ValueError,
+            TypeError,
+            AttributeError,
+        ):
+            # Missing JUnit is already a failure; diagnostics must never mask it.
+            continue
+
+
 # --- the results ------------------------------------------------------------------
 
 
@@ -784,6 +873,25 @@ def author(github: GitHub) -> tuple[str, str]:
     return login, f"{number}+{login}@users.noreply.github.com"
 
 
+def times_budgets() -> bool:
+    """Whether this run has the timing lane: not on an ordinary pull
+    request, where GitHub's machines missed the same caption budgets in
+    88 % of runs and proved nothing (polyglotic-hq 1722 F2.3), and the
+    train's Windows runners judge the budgets anyway (RULES #4). A push
+    (main), a run by hand and the pull request labelled `TRAIN` keep it,
+    as they get Checks (Windows). From Actions' own `GITHUB_EVENT_NAME`
+    and `GITHUB_EVENT_PATH` (the event's payload)."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        return True
+    pull = load(Path(os.environ.get("GITHUB_EVENT_PATH") or ROOT / "-")).get(
+        "pull_request"
+    )
+    labels = pull.get("labels") if isinstance(pull, dict) else None
+    return isinstance(labels, list) and any(
+        isinstance(label, dict) and label.get("name") == TRAIN for label in labels
+    )
+
+
 def save_state(state: dict[str, Any]) -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     (STATE / "state.json").write_text(json.dumps(state), encoding="utf-8")
@@ -830,15 +938,17 @@ def check(
         r"[^A-Za-z0-9._-]+", "-", os.environ.get("PUBLIC_COPY_LABEL", "local")
     )[:40]
     stamp = f"{os.environ.get('GITHUB_RUN_ID', int(time.time()))}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
-    branches = {
-        kind: f"remote-test/ci-{label}-{head[:8]}-{stamp}-{kind}"
-        for kind in ("tests", "timing", "static")
-    }
+    timed = times_budgets()
     state: dict[str, Any] = {"branches": [], "runs": {}}
     times_path, nodes_path = STATE / "times-linux.json", STATE / "nodes-linux.json"
     plans = {
         **test_plans(root, load(times_path), load(nodes_path)),
         "static": static_plan(),
+    }
+    if not timed:
+        del plans["timing"]  # its tests stay out of the ordinary plan
+    branches = {
+        kind: f"remote-test/ci-{label}-{head[:8]}-{stamp}-{kind}" for kind in plans
     }
     try:
         with tempfile.TemporaryDirectory(prefix="public-copy-") as scratch:
@@ -868,21 +978,23 @@ def check(
             state["runs"][kind] = start(github, branch, plans[kind])
             save_state(state)
             print(f"  {kind}: {link(state['runs'][kind])}", flush=True)
-        print(f"::notice title=Checks (Linux) on the public copy::tests {link(state['runs']['tests'])} "
-              f"timing {link(state['runs']['timing'])} static {link(state['runs']['static'])}")  # fmt: skip
+        print("::notice title=Checks (Linux) on the public copy::"
+              + " ".join(f"{kind} {link(run_id)}" for kind, run_id in state["runs"].items()))  # fmt: skip
         wait(github, state["runs"])
         results, missing = Results(), []
         for kind, run_id in state["runs"].items():
             reports = fetch_reports(github, run_id, STATE / str(run_id))
             missing += [f"{kind} {m}" for m in missing_reports(plans[kind], reports)]
             read_reports(reports, results)
+        diagnose_missing_reports(github, state["runs"], missing)
         remember(results, times_path, nodes_path)
         code = report(results, missing)
         write_summary([
             f"**Checks (Linux) on the public copy:** {'passed' if code == 0 else 'failed'} - {summary(results, missing)}",
             "",
             f"- The tests: {link(state['runs']['tests'])}",
-            f"- The timing budgets (one worker): {link(state['runs']['timing'])}",
+            f"- The timing budgets (one worker): {link(state['runs']['timing'])}" if timed
+            else "- The timing budgets: not run on this pull request - the timing lane runs on trains and main",
             f"- The static checks: {link(state['runs']['static'])}",
             *[f"- FAILED `{nid}` - {message}" for nid, message, _ in results.failed[:30]],
         ])  # fmt: skip

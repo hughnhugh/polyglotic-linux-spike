@@ -27,7 +27,7 @@ from polyglotic_desktop.ports.speaker import Voice
 from polyglotic_desktop.ui.interface_language import ENGLISH, OFFERED
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui_next import audio_clips, style
-from polyglotic_desktop.ui_next import saved_sentence_row as saved_sentence_row_module
+from polyglotic_desktop.ui_next import saved_sentences as saved_sentences_module
 from polyglotic_desktop.ui_next.history_page import HistoryPage
 from polyglotic_desktop.ui_next.line_actions import (
     LineActionKey,
@@ -358,7 +358,7 @@ def test_edit_and_edited_mark_use_the_shared_declaration(
     declared = actions(saved=True, has_line=False)
     shared_edit = "Shared edit sentinel"
     monkeypatch.setattr(
-        saved_sentence_row_module,
+        saved_sentences_module,
         "declared_line_actions",
         lambda **_state: tuple(
             replace(action, name=shared_edit)
@@ -368,7 +368,7 @@ def test_edit_and_edited_mark_use_the_shared_declaration(
         ),
     )
     shared_mark = "Shared edited sentinel"
-    monkeypatch.setattr(saved_sentence_row_module, "edited_mark", lambda: shared_mark)
+    monkeypatch.setattr(saved_sentences_module, "edited_mark", lambda: shared_mark)
     save(tools, "原来的一句", "The original sentence")
     kept = tools.vocabulary.sentences[0]
     tools.vocabulary.edit_sentence(kept.id, "改好的一句", "The corrected sentence")
@@ -577,118 +577,6 @@ def test_newest_first_is_the_default(page: WordsPage, tools: LearningTools) -> N
     settle()
     assert page.first.sentences.sort.currentData() == "newest"
     assert originals(page) == ["第二句", "第一句"]
-
-
-@pytest.mark.parametrize("selected", [False, True])
-def test_sentence_row_highlight_reaches_margin_without_moving_contents(
-    page: WordsPage, tools: LearningTools, selected: bool
-) -> None:
-    """1515: row ink reaches into the card margin, while the text and the
-    trailing action stay on the heading/search edges in either visual state."""
-    save(tools, "第一句", "First")
-    page.resize(900, 700)
-    page.show()
-    settle()
-    card = page.first.sentences
-    row = rows(page)[0]
-    if selected:
-        row.set_selected(True)
-    settle()
-
-    assert row.mapTo(card, row.rect().topLeft()).x() == card.search.x()
-    assert (
-        row.original.mapTo(card, row.original.rect().topLeft()).x() == card.search.x()
-    )
-    assert (
-        row.show_in_transcript.mapTo(card, row.show_in_transcript.rect().topRight()).x()
-        == card.sort.geometry().right()
-    )
-
-
-def test_saved_selection_wash_extends_into_the_margin(
-    page: WordsPage, tools: LearningTools
-) -> None:
-    """1515: the selected paint, not merely selected state, covers old padding."""
-    save(tools, "第一句", "First")
-    page.setStyleSheet(style.stylesheet(style.current()))  # the app's real paint
-    page.resize(900, 700)
-    page.show()
-    settle()
-    card = page.first.sentences
-    row = rows(page)[0]
-
-    row.set_selected(False)
-    settle()
-    plain = row.grab().toImage()
-    row.set_selected(True)
-    settle()
-    selected = row.grab().toImage()
-
-    # Four pixels in is the former horizontal padding: deliberately outside
-    # the text and buttons, but inside the row's rounded selection wash.
-    sample_x, sample_y = 4, row.height() // 2
-    assert plain.pixelColor(sample_x, sample_y) != selected.pixelColor(
-        sample_x, sample_y
-    )
-    assert row.mapTo(card, row.rect().topLeft()).x() == card.search.x()
-    assert (
-        row.original.mapTo(card, row.original.rect().topLeft()).x() == card.search.x()
-    )
-    assert (
-        row.show_in_transcript.mapTo(card, row.show_in_transcript.rect().topRight()).x()
-        == card.sort.geometry().right()
-    )
-
-
-@pytest.mark.parametrize("sort", ["newest", "oldest"])
-def test_open_saved_selects_and_reveals_the_most_recent_save(
-    page: WordsPage, tools: LearningTools, sort: str
-) -> None:
-    """The shared destination used by every caption-window entry point."""
-    for n in range(SHOWN + 8):
-        save(tools, f"第{n}句", f"Sentence {n}")
-    card = page.first.sentences
-    card.sort.setCurrentIndex(card.sort.findData(sort))
-    card.search.setText("not present")  # an old filter must not hide the save
-    page.resize(760, 480)
-    page.show()
-    settle()
-
-    newest = tools.vocabulary.sentences[0]
-    row = card.select_newest()
-    assert row is not None
-    settle()
-    page.ensureWidgetVisible(row)
-    settle()
-
-    assert [sentence.id for sentence in card.selected_sentences()] == [newest.id]
-    top = row.mapTo(page.viewport(), row.rect().topLeft()).y()
-    assert top < page.viewport().height()
-    assert top + row.height() > 0
-
-
-def test_open_saved_with_no_sentences_has_no_selection(
-    page: WordsPage,
-) -> None:
-    assert page.first.sentences.select_newest() is None
-    assert page.first.sentences.selected_sentences() == []
-
-
-def test_open_saved_uses_save_order_when_times_are_equal(
-    page: WordsPage, tools: LearningTools
-) -> None:
-    for original in ("第一句", "第二句", "第三句"):
-        tools.vocabulary.save_sentence(
-            (SentencePart(original, "", (), "Discord"),),
-            original,
-            "",
-            "saved",
-            "en",
-        )
-    newest = tools.vocabulary.sentences[0]
-    page.first.sentences.select_newest()
-    assert newest.original == "第三句"
-    assert page.first.sentences.selected_sentences() == [newest]
 
 
 def test_oldest_first_sort(page: WordsPage, tools: LearningTools) -> None:
