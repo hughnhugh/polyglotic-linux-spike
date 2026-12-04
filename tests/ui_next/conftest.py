@@ -1,0 +1,111 @@
+"""Qt for the new interface's tests: one application, offscreen, so no
+window appears (locally or in CI). The views' own tests don't use it."""
+
+import gc
+import os
+import weakref
+from collections.abc import Callable, Iterable, Iterator
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import shiboken6
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtWidgets import QApplication, QWidget
+
+from polyglotic_desktop.ui.interface_language import install
+
+
+@pytest.fixture(scope="session")
+def qapp() -> Iterator[QApplication]:
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    if not app.property("interface_language"):  # as the app starts (decision 0034):
+        app.setProperty("interface_language", "en")  # English's counts, numbers
+        install(app, "en")
+    yield app
+
+
+@pytest.fixture(autouse=True)
+def close_the_tests_windows(
+    retained_module_windows: list[Callable[[], Iterable[QWidget]]],
+) -> Iterator[None]:
+    """Destroy windows made by one test without touching broader fixtures."""
+    app = QApplication.instance()
+    before = (
+        [weakref.ref(widget) for widget in app.allWidgets()]
+        if isinstance(app, QApplication)
+        else []
+    )
+    yield
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        return
+    retained = {
+        widget
+        for windows in retained_module_windows
+        for widget in windows()
+        if shiboken6.isValid(widget)
+    }
+    for widget in app.topLevelWidgets():
+        if (
+            shiboken6.isValid(widget)
+            and widget not in retained
+            and not any(ref() is widget for ref in before)
+        ):
+            widget.close()
+            widget.deleteLater()
+    _finish_deferred_deletes(app)
+
+
+@pytest.fixture(scope="module")
+def retained_module_windows() -> list[Callable[[], Iterable[QWidget]]]:
+    """Providers for windows created lazily but owned by module fixtures."""
+    return []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def close_the_files_windows() -> Iterator[None]:
+    """A UI test file destroys its widgets before another file pumps events."""
+    app = QApplication.instance()
+    before = (
+        {id(widget) for widget in app.allWidgets()}
+        if isinstance(app, QApplication)
+        else set()
+    )
+    yield
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        return
+    _destroy_module_widgets(app, before)
+
+
+def _destroy_module_widgets(app: QApplication, before: set[int]) -> None:
+    """Destroy and prove gone the caption widgets made after ``before``."""
+    made = [widget for widget in app.allWidgets() if id(widget) not in before]
+    watched = [
+        weakref.ref(widget)
+        for widget in made
+        if type(widget).__name__ in {"CaptionWindow", "LookupCard"}
+    ]
+    owned_top_levels = [
+        widget for widget in app.topLevelWidgets() if id(widget) not in before
+    ]
+    for widget in owned_top_levels:
+        widget.close()
+        widget.deleteLater()
+    owned_top_levels.clear()
+    _finish_deferred_deletes(app)
+    made.clear()
+    gc.collect()
+    alive = [ref() for ref in watched]
+    assert not [widget for widget in alive if widget and shiboken6.isValid(widget)]
+
+
+def _finish_deferred_deletes(app: QApplication) -> None:
+    """Deliver deletion and callbacks while the module that made them owns them."""
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    # A callback delivered above may itself have requested deletion.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
