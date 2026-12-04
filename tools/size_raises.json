@@ -1,0 +1,89 @@
+[
+  {
+    "date": "2026-12-01",
+    "file": "src/polyglotic_desktop/ui_next/caption_window.py",
+    "new_ceiling": 10990,
+    "reason": "1300 (2026-12-01): the side panel's host geometry - the bar, word hits, Save/Copy and the live zone mapped into a canvas a left panel shifts, and the caption's own rectangle tracked, saved and sized - fixes for bugs learners hit in 0.1.15-preview.5. Follow-up: move the panel-hosting code into its own module under 763's SPLIT-PLAN."
+  },
+  {
+    "date": "2026-12-01",
+    "file": "src/polyglotic_desktop/ui_next/joined_window.py",
+    "new_ceiling": 1016,
+    "reason": "1300 (2026-12-01): the joined window's side panel - the caption rectangle tracked through move, resize and close, the panel's close button connected, dividers and the bar on the caption surface, Wayland placement - fixes for bugs learners hit in 0.1.15-preview.5. Follow-up: move the panel-hosting code into its own module under 763's SPLIT-PLAN."
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "physical_lines",
+    "new_ceiling": 167812,
+    "prior_ceiling": 167720,
+    "reason": "release/0.2.0 already holds #1522 (1621: the app window shortcut policy, a new 89-line module) and #1351 (1093: Canada off, +3), merged before 1669's total guard took its ceiling; recorded by Claude 2026-12-04"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "files",
+    "new_ceiling": 447,
+    "prior_ceiling": 446,
+    "reason": "release/0.2.0 already holds #1522 (1621: the app window shortcut policy, a new 89-line module) and #1351 (1093: Canada off, +3), merged before 1669's total guard took its ceiling; recorded by Claude 2026-12-04"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "physical_lines",
+    "new_ceiling": 168012,
+    "prior_ceiling": 167720,
+    "reason": "1671: carry the History line playback adapter"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "files",
+    "new_ceiling": 448,
+    "prior_ceiling": 446,
+    "reason": "1671: add the History line playback adapter"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "physical_lines",
+    "new_ceiling": 168044,
+    "prior_ceiling": 168012,
+    "reason": "1801-1 names a text field's editing chords so a saved window shortcut gives way to them while editing"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "physical_lines",
+    "new_ceiling": 168067,
+    "prior_ceiling": 168044,
+    "reason": "1873: sidebar order (row 41)"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "physical_lines",
+    "new_ceiling": 168095,
+    "prior_ceiling": 168067,
+    "reason": "1905: a plan message reads the account, one Plus-is-on notice, the QR when the browser won't open"
+  },
+  {
+    "date": "2026-12-04",
+    "file": "src/polyglotic_desktop/ui_next/word_table.py",
+    "new_ceiling": 844,
+    "reason": "1903: a saved word's meaning cell invites a note or shows it with the Edited mark (rows 103, 105)"
+  },
+  {
+    "date": "2026-12-04",
+    "file": "src/polyglotic_desktop/ui_next/words_page.py",
+    "new_ceiling": 1862,
+    "reason": "1903: the note editor at the row, Ctrl+Enter saves (row 104)"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "physical_lines",
+    "new_ceiling": 168138,
+    "prior_ceiling": 168067,
+    "reason": "1903: saved word notes on their rows"
+  },
+  {
+    "date": "2026-12-04",
+    "dimension": "physical_lines",
+    "new_ceiling": 168173,
+    "prior_ceiling": 168138,
+    "reason": "1905 (merged over 1903's raise): a plan message reads the account, one Plus-is-on notice only while the main window is shown and never for an unnamed plan, the QR when the browser won't open"
+  }
+]
