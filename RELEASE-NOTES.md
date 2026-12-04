@@ -61,6 +61,8 @@ change is being confirmed.
 
 ### Better
 
+- Steady and Calm's older lines now scroll up flat, without turning away.
+
 ### Fixed
 
 ## 0.1.16 - 2026-12-04

@@ -46,7 +46,6 @@ SITES = {
     "polyglotic_desktop.ui_next.caption_window.QGuiApplication",
     "polyglotic_desktop.ui_next.caption_window._tr",
     "polyglotic_desktop.ui_next.caption_window.copies_exactly",
-    "polyglotic_desktop.ui_next.caption_window.drum",
     "polyglotic_desktop.ui_next.caption_window.on_a_mac",
     "polyglotic_desktop.ui_next.caption_window.panel_picture",
     "polyglotic_desktop.ui_next.caption_window.reduced_motion",

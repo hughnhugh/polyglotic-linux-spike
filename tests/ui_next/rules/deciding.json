@@ -65,27 +65,15 @@
    "name": "LivePill._refit.needs"
   },
   {
-   "choices": 4,
+   "choices": 1,
    "file": "ui_next/caption_window.py",
    "in_paint": true,
    "kinds": [
-    "what",
     "where",
     "ink",
     "when"
    ],
    "name": "paint_loading"
-  },
-  {
-   "choices": 2,
-   "file": "ui_next/caption_window.py",
-   "in_paint": true,
-   "kinds": [
-    "where",
-    "ink",
-    "when"
-   ],
-   "name": "paint_bar"
   },
   {
    "choices": 1,
@@ -95,27 +83,6 @@
     "ink"
    ],
    "name": "dot_inks"
-  },
-  {
-   "choices": 1,
-   "file": "ui_next/caption_window.py",
-   "in_paint": true,
-   "kinds": [
-    "what",
-    "where",
-    "ink"
-   ],
-   "name": "paint_ellipsis"
-  },
-  {
-   "choices": 2,
-   "file": "ui_next/caption_window.py",
-   "in_paint": true,
-   "kinds": [
-    "ink",
-    "when"
-   ],
-   "name": "mark_lit"
   },
   {
    "choices": 1,
@@ -359,16 +326,6 @@
    "file": "ui_next/caption_window.py",
    "in_paint": true,
    "kinds": [
-    "what",
-    "where"
-   ],
-   "name": "Canvas._rolled"
-  },
-  {
-   "choices": 2,
-   "file": "ui_next/caption_window.py",
-   "in_paint": true,
-   "kinds": [
     "where"
    ],
    "name": "Canvas._height"
@@ -537,7 +494,7 @@
    "name": "Canvas._list_positions"
   },
   {
-   "choices": 114,
+   "choices": 109,
    "file": "ui_next/caption_window.py",
    "in_paint": true,
    "kinds": [
@@ -872,7 +829,7 @@
    "name": "Canvas._paint_empty"
   },
   {
-   "choices": 3,
+   "choices": 2,
    "file": "ui_next/caption_window.py",
    "in_paint": true,
    "kinds": [
@@ -2088,7 +2045,7 @@
    "name": "CaptionWindow.load_changed"
   },
   {
-   "choices": 5,
+   "choices": 6,
    "file": "ui_next/caption_window.py",
    "in_paint": false,
    "kinds": [
@@ -2685,7 +2642,7 @@
    "name": "CaptionWindow._refresh_side_panel"
   },
   {
-   "choices": 9,
+   "choices": 10,
    "file": "ui_next/caption_window.py",
    "in_paint": false,
    "kinds": [
@@ -2907,7 +2864,7 @@
    "name": "CaptionWindow._line_at"
   },
   {
-   "choices": 1,
+   "choices": 2,
    "file": "ui_next/caption_window.py",
    "in_paint": false,
    "kinds": [
@@ -2925,11 +2882,38 @@
    "name": "CaptionWindow._listen_hovered_line"
   },
   {
+   "choices": 8,
+   "file": "ui_next/caption_window.py",
+   "in_paint": false,
+   "kinds": [
+    "what"
+   ],
+   "name": "CaptionWindow._saved_line"
+  },
+  {
    "choices": 1,
    "file": "ui_next/caption_window.py",
    "in_paint": false,
    "kinds": [],
    "name": "CaptionWindow._save_hovered_line"
+  },
+  {
+   "choices": 2,
+   "file": "ui_next/caption_window.py",
+   "in_paint": false,
+   "kinds": [
+    "what"
+   ],
+   "name": "CaptionWindow._card_caption_ids"
+  },
+  {
+   "choices": 2,
+   "file": "ui_next/caption_window.py",
+   "in_paint": false,
+   "kinds": [
+    "what"
+   ],
+   "name": "CaptionWindow._transcript_key"
   },
   {
    "choices": 5,
@@ -6077,7 +6061,7 @@
    "name": "stepped"
   },
   {
-   "choices": 3,
+   "choices": 4,
    "file": "ui_next/views/captions.py",
    "in_paint": false,
    "kinds": [
@@ -6605,6 +6589,15 @@
    "name": "Deck._changes"
   },
   {
+   "choices": 1,
+   "file": "ui_next/views/cards.py",
+   "in_paint": false,
+   "kinds": [
+    "what"
+   ],
+   "name": "Deck.caption_ids"
+  },
+  {
    "choices": 36,
    "file": "ui_next/views/cards.py",
    "in_paint": false,
@@ -6633,25 +6626,6 @@
     "when"
    ],
    "name": "Glide.to"
-  },
-  {
-   "choices": 8,
-   "file": "ui_next/views/cards.py",
-   "in_paint": false,
-   "kinds": [
-    "where",
-    "ink"
-   ],
-   "name": "drum"
-  },
-  {
-   "choices": 2,
-   "file": "ui_next/views/cards.py",
-   "in_paint": false,
-   "kinds": [
-    "where"
-   ],
-   "name": "drum.turned"
   },
   {
    "choices": 2,
@@ -6721,13 +6695,6 @@
    "in_paint": false,
    "kinds": [],
    "name": "_between"
-  },
-  {
-   "choices": 1,
-   "file": "ui_next/views/cards.py",
-   "in_paint": false,
-   "kinds": [],
-   "name": "drum_room"
   },
   {
    "choices": 1,
@@ -7337,7 +7304,7 @@
    "name": "CaptionLab.to_stored"
   },
   {
-   "choices": 19,
+   "choices": 18,
    "file": "ui_next/views/lab.py",
    "in_paint": false,
    "kinds": [
@@ -8607,9 +8574,9 @@
   },
   "ui_next/caption_window.py": {
    "aside": 125,
-   "choosing": 435,
-   "functions": 576,
-   "lines": 10960
+   "choosing": 434,
+   "functions": 574,
+   "lines": 10918
   },
   "ui_next/joined_window.py": {
    "aside": 16,
@@ -8651,7 +8618,7 @@
    "aside": 0,
    "choosing": 19,
    "functions": 33,
-   "lines": 789
+   "lines": 799
   },
   "ui_next/views/card_window_defaults.py": {
    "aside": 0,
@@ -8661,9 +8628,9 @@
   },
   "ui_next/views/cards.py": {
    "aside": 0,
-   "choosing": 49,
-   "functions": 64,
-   "lines": 1336
+   "choosing": 47,
+   "functions": 62,
+   "lines": 1288
   },
   "ui_next/views/dwell.py": {
    "aside": 0,
@@ -8687,7 +8654,7 @@
    "aside": 0,
    "choosing": 14,
    "functions": 16,
-   "lines": 560
+   "lines": 542
   },
   "ui_next/views/links.py": {
    "aside": 0,

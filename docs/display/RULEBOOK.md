@@ -404,7 +404,7 @@ that comes while they are gliding joins the same glide.
 
 **When.** A new caption arrives, or a caption on screen gains a row.
 
-**Where.** In caption windows (Everyday, Conversation, Learning), the joined window. Not in Steady's transcript and live zone: a caption moving from the live zone to the transcript above steps into place. Not in Steady's card stack: the card stack turns and steps in its own way. Not in Video, Instant: subtitles lift in their own steps. Not in Video, Scrolling: subtitles lift in their own steps. Not in the transcript window: the transcript does not glide: a new line moves the page in one step.
+**Where.** In caption windows (Everyday, Conversation, Learning), the joined window. Not in Steady's transcript and live zone: a caption moving from the live zone to the transcript above steps into place. Not in Steady's card stack: the card stack moves a card at a time on its own glide; its older cards scroll flat (the founder, 2026-11-29: the turn away is gone). Not in Video, Instant: subtitles lift in their own steps. Not in Video, Scrolling: subtitles lift in their own steps. Not in the transcript window: the transcript does not glide: a new line moves the page in one step.
 
 **Conflicts with.**
 
@@ -431,7 +431,7 @@ share this glide is yours to rule on when those families are written.
 - Decided in `ui_next/caption_window.py::CaptionWindow._note_arrivals` (outside the paint) - turns a change in the rows into a glide
 - Decided in `ui_next/caption_window.py::Canvas._list_positions` (inside the paint) - reads how far the glide has got on every paint
 - Decided in `ui_next/caption_window.py::CaptionWindow._settle_burst` (outside the paint) - more than the window's height at once: put in place with no glide
-- Shaped by: 552 and 583: the card stack's glide and its top speed; 830: the glide for every growth of the stack, and the motion replay; desktop #1237 (969)
+- Shaped by: 552 and 583: the card stack's glide and its top speed; 830: the glide for every growth of the stack, and the motion replay; desktop #1237 (969); 1070: the founder, 2026-11-29, "remove this weird 3d flip thing on older captions in calm and steady": the cards' drum is gone (desktop decision 0307)
 - Test: `tests/ui_next/rules/test_movement.py::test_the_glides_top_speed_is_the_one_the_rulebook_states`
 - Test: `tests/ui_next/rules/test_movement.py::test_rows_glide_and_never_jump`
 - Test: `tests/ui_next/rules/test_movement.py::test_rows_glide_when_a_word_moves_to_the_next_row`

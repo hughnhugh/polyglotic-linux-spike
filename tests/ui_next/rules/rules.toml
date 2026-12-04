@@ -265,6 +265,7 @@ shaped_by = [
     "552 and 583: the card stack's glide and its top speed",
     "830: the glide for every growth of the stack, and the motion replay",
     "desktop #1237 (969)",
+    "1070: the founder, 2026-11-29, \"remove this weird 3d flip thing on older captions in calm and steady\": the cards' drum is gone (desktop decision 0307)",
 ]
 said_before = [
     "827's SPEC, rule 6: \"One motion rule. The stack only grows, by whole pairs. Every growth, whatever its cause, is one glide ... never faster than 300 px/s, keeping its speed when another change comes mid-glide.\"",
@@ -281,7 +282,7 @@ share this glide is yours to rule on when those families are written.
 
 [rule.not_here]
 zones = "a caption moving from the live zone to the transcript above steps into place."
-cards = "the card stack turns and steps in its own way."
+cards = "the card stack moves a card at a time on its own glide; its older cards scroll flat (the founder, 2026-11-29: the turn away is gone)."
 video-instant = "subtitles lift in their own steps."
 video-scrolling = "subtitles lift in their own steps."
 transcript = "the transcript does not glide: a new line moves the page in one step."

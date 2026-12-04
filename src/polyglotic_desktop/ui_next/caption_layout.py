@@ -1988,7 +1988,7 @@ def _edge(
 
 def _whole_pixels(painter: QPainter) -> tuple[float, float]:
     """How many of the screen's pixels one of the painter's is, across and
-    down (the screen's scale, and a card's squash on the drum)."""
+    down (the screen's scale)."""
     to_device = painter.deviceTransform()
     return abs(to_device.m11()) or 1.0, abs(to_device.m22()) or 1.0
 
