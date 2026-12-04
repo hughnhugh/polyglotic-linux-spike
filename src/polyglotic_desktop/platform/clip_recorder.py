@@ -1,0 +1,404 @@
+"""One optional tap on the caption capture. Only the serial worker touches samples or disk."""
+
+import io
+import sqlite3
+import threading
+import time
+import uuid
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+
+import numpy as np
+import soundfile as sf
+
+from polyglotic_desktop.core.listening.clip_limits import (
+    BACKLOG_BYTES,
+    BLOCK_SECONDS,
+    HISTORY_MIB,
+    MARGIN,
+    RECENT_SECONDS,
+)
+from polyglotic_desktop.core.listening.timing import VAD_SAMPLE_RATE as RATE
+from polyglotic_desktop.platform.clip_store import ClipStore, flac
+from polyglotic_desktop.ports.clips import CaptionRefs, ClipMode, Recording
+
+
+class _Ring:
+    """Absolute capture sample indices; a missing packet reads back as silence."""
+
+    def __init__(self, seconds: int) -> None:
+        self.pcm = np.zeros(seconds * RATE, dtype=np.int16)
+        self.first = self.end = 0
+
+    def write(self, at: int, pcm: np.ndarray) -> None:
+        size = len(self.pcm)
+        end = at + len(pcm)
+        if self.end and end <= self.end:
+            return
+        if not self.end:
+            self.first = at
+        elif at - self.end >= size:
+            self.pcm.fill(0)
+        elif at > self.end:
+            self._put(self.end, np.zeros(at - self.end, dtype=np.int16))
+        if self.end > at:
+            pcm = pcm[self.end - at :]
+            at = self.end
+        self._put(max(at, end - size), pcm[-size:])
+        self.end = end
+        self.first = max(self.first, end - size)
+
+    def _put(self, at: int, pcm: np.ndarray) -> None:
+        start = at % len(self.pcm)
+        n = min(len(pcm), len(self.pcm) - start)
+        self.pcm[start : start + n] = pcm[:n]
+        self.pcm[: len(pcm) - n] = pcm[n:]
+
+    def read(self, start: int, end: int) -> np.ndarray:
+        start, end = max(self.first, start), min(self.end, end)
+        n = max(0, end - start)
+        at = start % len(self.pcm)
+        first = self.pcm[at : at + n]
+        return np.concatenate((first, self.pcm[: n - len(first)]))
+
+
+@dataclass
+class _Caption:
+    start: int
+    end: int
+    audio: bytes = b""
+
+
+class _Holding:
+    def __init__(self, info: Recording, since: float) -> None:
+        self.info = info
+        self.since = round(since * RATE)
+        self.history_bytes = 0
+        self.ring = _Ring(RECENT_SECONDS)
+        self.captions: dict[str, _Caption] = {}
+        self.pending: set[str] = set()
+        self.written: int | None = None
+
+    def frame(
+        self,
+        at: int,
+        samples: np.ndarray,
+        store: ClipStore,
+        protected: set[str],
+    ) -> None:
+        if at < self.since:
+            samples = samples[self.since - at :]
+            at = self.since
+        if not len(samples):
+            return
+        # FLAC PCM16 is the working format too. All conversion runs off capture.
+        pcm = np.rint(np.clip(samples, -1, 32767 / 32768) * 32768).astype(np.int16)
+        if self.info.mode == ClipMode.SESSION:
+            if self.written is None:
+                self.written = at
+            block = BLOCK_SECONDS.value * RATE
+            if self.ring.end and at - self.ring.end >= block:
+                self.flush(store)
+                self.written = at
+            # Small gaps between packets stay in the current block.
+            for offset in range(0, len(pcm), block):
+                self.ring.write(at + offset, pcm[offset : offset + block])
+                if self.ring.end - self.written >= block:
+                    self.flush(store)
+        else:
+            self.ring.write(at, pcm)
+            for key in tuple(self.pending):
+                if self.captions[key].end <= self.ring.end:
+                    self.freeze(key, protected)
+
+    def mark(self, key: str, start: int, end: int) -> None:
+        if start < self.ring.first or end <= start or not self.ring.end:
+            return
+        margin = round(MARGIN.value * RATE)
+        old = self.captions.get(key)
+        if old is not None:
+            self.history_bytes -= len(old.audio)
+        self.captions[key] = _Caption(
+            max(self.ring.first, start - margin), end + margin
+        )
+        self.pending.add(key)
+        if end + margin <= self.ring.end:
+            self.freeze(key)
+
+    def freeze(self, key: str, protected: set[str] | None = None) -> None:
+        caption = self.captions[key]
+        caption.end = min(caption.end, self.ring.end)
+        pcm = self.ring.read(caption.start, caption.end)
+        if len(pcm):
+            caption.audio = flac(pcm)
+            self.history_bytes += len(caption.audio)
+            self._evict(protected or set())
+        self.pending.discard(key)
+
+    def _evict(self, protected: set[str]) -> None:
+        limit = HISTORY_MIB.value * 1024**2
+        for key in tuple(self.captions):
+            if self.history_bytes <= limit:
+                break
+            caption = self.captions[key]
+            if key in protected or key in self.pending or not caption.audio:
+                continue
+            self.history_bytes -= len(caption.audio)
+            del self.captions[key]
+
+    def flush(self, store: ClipStore) -> None:
+        if self.written is not None and self.written < self.ring.end:
+            pcm = self.ring.read(self.written, self.ring.end)
+            store.append(self.info, [(self.written, flac(pcm))])
+            self.written = self.ring.end
+
+
+class ClipRecorder:
+    def __init__(
+        self,
+        store: ClipStore,
+        failed: Callable[[], None] = lambda: None,
+        *,
+        clock: Callable[[], float] = time.perf_counter,
+    ) -> None:
+        self.clock = clock
+        self._waiting: dict[str, Sequence[tuple[_Holding, str]]] = {}
+        self.store = store
+        self._failed = failed
+        self._worker = ThreadPoolExecutor(1, thread_name_prefix="local-clips")
+        self._lock = threading.RLock()
+        self._active: dict[str, _Holding] = {}
+        self._marked_removed: set[str] = set()
+        self._session = uuid.uuid4().hex
+        self._queued = 0
+
+    def _submit(self, work: Callable[[], None]) -> None:
+        def run() -> None:
+            try:
+                work()
+            except (OSError, sqlite3.Error, sf.LibsndfileError, ValueError):
+                self._waiting.clear()
+                with self._lock:
+                    self._active.clear()
+                self._failed()
+
+        self._worker.submit(run)
+
+    def mode(self, source: str) -> str | None:
+        held = self._active.get(source)
+        return held.info.mode if held else None
+
+    def start(self, source: str, label: str, mode: ClipMode) -> None:
+        with self._lock:
+            self.stop(source)
+            info = Recording(
+                uuid.uuid4().hex, self._session, time.time(), mode, label, 0
+            )
+            self._active[source] = _Holding(info, self.clock())
+
+    def stop(self, source: str) -> None:
+        with self._lock:
+            held = self._active.pop(source, None)
+            if held is not None:
+
+                def finish() -> None:
+                    held.flush(self.store)
+                    for caption in tuple(held.pending):
+                        held.freeze(caption, self._protected(held))
+                    self._finish_saves()
+
+                self._submit(finish)
+
+    def frame(self, source: str, start: float, samples: np.ndarray) -> None:
+        held = self._active.get(source)
+        if held is None or not len(samples):
+            return
+        size = samples.nbytes
+        with self._lock:
+            if self._active.get(source) is not held:
+                return
+            if self._queued + size > BACKLOG_BYTES.value:
+                self.stop(source)
+                self._failed()
+                return
+            self._queued += size
+
+            def feed() -> None:
+                try:
+                    held.frame(
+                        round(start * RATE),
+                        samples,
+                        self.store,
+                        self._protected(held),
+                    )
+                    if self._waiting:
+                        self._finish_saves()
+                finally:
+                    with self._lock:
+                        self._queued -= size
+
+            self._submit(feed)
+
+    def _protected(self, held: _Holding) -> set[str]:
+        return {
+            caption
+            for parts in self._waiting.values()
+            for part, caption in parts
+            if part is held
+        }
+
+    def mark(self, source: str, key: str, start: float, end: float) -> None:
+        with self._lock:
+            held = self._active.get(source)
+            if held and held.info.mode == ClipMode.SENTENCE:
+                self._submit(
+                    lambda: held.mark(key, round(start * RATE), round(end * RATE))
+                )
+
+    def clip_recent(self, source: str) -> None:
+        with self._lock:
+            held = self._active.get(source)
+            if held and held.info.mode == ClipMode.RECENT:
+                info = Recording(
+                    uuid.uuid4().hex,
+                    self._session,
+                    time.time(),
+                    ClipMode.RECENT,
+                    held.info.source,
+                    0,
+                )
+
+                requested = round(self.clock() * RATE)
+
+                def save() -> None:
+                    if not held.ring.end:
+                        return
+                    until = max(requested, held.ring.end)
+                    start = max(held.ring.first, until - RECENT_SECONDS * RATE)
+                    pcm = held.ring.read(start, until)
+                    silence = until - start - len(pcm)
+                    if silence:
+                        pcm = np.pad(pcm, (0, silence))
+                    self.store.append(info, [(0, flac(pcm))])
+
+                self._submit(save)
+
+    def save_sentence(self, key: str, captions: CaptionRefs) -> None:
+        with self._lock:
+            parts = [
+                (held, caption)
+                for source, caption in dict.fromkeys(captions)
+                if (held := self._active.get(source))
+                and held.info.mode == ClipMode.SENTENCE
+            ]
+            if parts and len(parts) == len(dict.fromkeys(captions)):
+                self._submit(lambda: self._save(key, parts))
+
+    def _save(self, key: str, parts: Sequence[tuple[_Holding, str]]) -> None:
+        if any(caption in held.pending for held, caption in parts):
+            self._waiting[key] = parts
+            return
+        blocks = []
+        at = 0
+        previous: _Holding | None = None
+        end = 0
+        for held, caption_id in parts:
+            caption = held.captions.get(caption_id)
+            if caption is None:
+                return
+            if not caption.audio:
+                return
+            data = caption.audio
+            overlap = max(0, end - caption.start) if previous is held else 0
+            count = caption.end - caption.start - overlap
+            if count <= 0:
+                continue
+            if overlap:
+                pcm, _ = sf.read(io.BytesIO(data), dtype="int16")
+                data = flac(pcm[overlap:])
+            blocks.append((at, data))
+            at += count
+            previous, end = held, caption.end
+        source = parts[0][0].info
+        self.store.append(
+            Recording(
+                key, source.session, time.time(), ClipMode.SENTENCE, source.source, 0
+            ),
+            blocks,
+        )
+        with self._lock:
+            marked = key in self._marked_removed
+        if marked:
+            self.store.mark_removed(key)
+
+    def _finish_saves(self) -> None:
+        waiting, self._waiting = self._waiting, {}
+        for key, parts in waiting.items():
+            self._save(key, parts)
+
+    def has(self, key: str) -> bool:
+        """Whether saved sentence `key` has its own clip, kept or still being
+        saved: Listen plays it first (1128)."""
+        with self._lock:
+            if key in self._marked_removed:
+                return False
+            waiting = key in self._waiting
+        return waiting or self.store.has(key)
+
+    def playback(self, key: str) -> Iterator[tuple[bytes, int]]:
+        self.drain()
+        return self.store.playback(key)
+
+    def mark_sentence_removed(self, key: str) -> None:
+        def mark() -> None:
+            self.store.mark_removed(key)
+
+        with self._lock:
+            self._marked_removed.add(key)
+            self._submit(mark)
+
+    def restore_sentence_clip(self, key: str) -> None:
+        def unmark() -> None:
+            self.store.unmark_removed(key)
+
+        with self._lock:
+            self._marked_removed.discard(key)
+            self._submit(unmark)
+
+    def delete_sentence(self, key: str) -> None:
+        def remove() -> None:
+            self._waiting.pop(key, None)
+            self.store.delete(sentence=key)
+
+        with self._lock:
+            self._marked_removed.discard(key)
+            self._submit(remove)
+
+    def end_session(self) -> None:
+        with self._lock:
+            for source in tuple(self._active):
+                self.stop(source)
+            self._session = uuid.uuid4().hex
+
+    def delete(
+        self,
+        session: str | None = None,
+        finished: Callable[[], None] = lambda: None,
+    ) -> None:
+        with self._lock:
+            if session is None or session == self._session:
+                self.end_session()
+
+            def remove() -> None:
+                self.store.delete(session=session)
+                finished()
+
+            self._submit(remove)
+
+    def drain(self) -> None:
+        self._worker.submit(lambda: None).result()
+
+    def close(self) -> None:
+        self.end_session()
+        self._worker.shutdown()
