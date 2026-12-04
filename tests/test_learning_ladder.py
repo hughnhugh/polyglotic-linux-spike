@@ -1,0 +1,294 @@
+"""The learning store's ladder (933's learning-1; `tools/rebuild_fixtures/
+ladder.py`): a recorded store at every schema version, each upgraded by
+today's app to what was recorded - its rows, the ones it can't read among
+them, and its level - and nothing lost on the way.
+
+Each rung's SQL is checked in, so an edited old migration shows as a
+changed rung, and a new version fails here until its rung is recorded
+(`uv run python -m tools.rebuild_fixtures.record`)."""
+
+import shutil
+import sqlite3
+from pathlib import Path
+
+import pytest
+from PySide6.QtWidgets import QApplication
+from tests import budget_judge
+from tools.rebuild_fixtures import ladder
+from tools.rebuild_fixtures.learning import DEFAULT_OUT
+from tools.rebuild_fixtures.store_dump import dump, materialise
+
+from polyglotic_desktop.adapters.sqlite_learning import (
+    _MIGRATION_DIGEST_COLUMNS,
+    VERSION,
+    LearningStoreMigrationError,
+    SqliteLearningStore,
+    _migration_digest,
+    _stored_columns,
+    level_file,
+)
+from polyglotic_desktop.perf.budgets import Budget
+
+LADDER = DEFAULT_OUT / "ladder"
+VERSIONS = range(1, VERSION + 1)
+
+# An upgrade runs this check once for each version it crosses. At 30,000 words,
+# each check's valid range is 0 through this many milliseconds; the 150 ms cap
+# preserves learner data without charging ordinary starts that do not migrate.
+MIGRATION_DIGEST_BUDGET_MS = 150.0
+MIGRATION_DIGEST_WORDS = 30_000
+MIGRATION_DIGEST_RUNS = 9
+MIGRATION_DIGEST_BUDGET = Budget(
+    "migration_digest",
+    MIGRATION_DIGEST_BUDGET_MS,
+    "one upgrade rung's two SQL digests over 30,000 words",
+)
+
+
+def _rung(version: int) -> str:
+    return (LADDER / f"v{version:02d}.sql").read_text(encoding="utf-8")
+
+
+def _recorded(name: str) -> str:
+    return (LADDER / name).read_text(encoding="utf-8")
+
+
+def _opened_once(version: int, folder: Path) -> Path:
+    path = materialise(_rung(version), folder / "learning.sqlite")
+    SqliteLearningStore(path).close()
+    return path
+
+
+def test_there_is_a_rung_for_every_version() -> None:
+    assert sorted(p.name for p in LADDER.iterdir()) == sorted(
+        [f"v{v:02d}.{kind}" for v in VERSIONS for kind in ("sql", "json")]
+        + ["started-again.json"]
+    )
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_each_rung_is_what_its_migrations_make(version: int) -> None:
+    """The first N migrations, seeded: an old migration edited shows here."""
+    assert ladder.rung(version) == _rung(version)
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_each_rung_seeds_every_table_with_rows_it_cant_read(
+    version: int, tmp_path: Path
+) -> None:
+    path = materialise(_rung(version), tmp_path / "learning.sqlite")
+    tables = dump(path)["tables"]
+    assert sorted(tables) == sorted(ladder.tables_of(version))
+    assert all(tables[name]["rows"] for name in tables)
+    # every table but the level's one row and the days handed over (whose
+    # text the app never parses) has a row the app can't read
+    assert set(tables) - set(ladder.UNREADABLE) <= {"level", "handed_over_days"}
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_each_rung_upgrades_to_what_was_recorded(version: int, tmp_path: Path) -> None:
+    """Every migration it lacks, and today's readers: the rows read, every
+    row the file then holds (by SQL alone) and the level's copy."""
+    found = ladder.upgraded(_rung(version), tmp_path)
+    assert found["file"]["user_version"] == VERSION
+    assert ladder._text(found) == _recorded(f"v{version:02d}.json")
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_each_rung_keeps_the_digest_of_every_old_column(
+    version: int, tmp_path: Path
+) -> None:
+    path = materialise(_rung(version), tmp_path / "learning.sqlite")
+    db = sqlite3.connect(path)
+    columns = _stored_columns(db)
+    before = _migration_digest(db, columns)
+    db.close()
+    SqliteLearningStore(path).close()
+    db = sqlite3.connect(path)
+    assert _migration_digest(db, columns) == before
+    db.close()
+
+
+def test_version_11_declares_only_the_old_columns_its_sql_uses() -> None:
+    """The narrow check is sound: every old column named by v11 SQL is covered;
+    an untouched value is excluded and the recorded-rung test proves it stays put.
+    """
+    assert _MIGRATION_DIGEST_COLUMNS[10] == {
+        "daily_exposures": ("day", "entry_id", "count"),
+        "exposures": ("entry_id", "heard", "first_heard"),
+    }
+    assert "heard_by_you" not in _MIGRATION_DIGEST_COLUMNS[10]["exposures"]
+
+
+def test_a_partial_replace_refuses_the_whole_migration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = materialise(_rung(10), tmp_path / "learning.sqlite")
+    before = dump(path)
+    partial_replace = (
+        "INSERT OR REPLACE INTO exposures "
+        "(entry_id, heard, heard_by_you, heard_in_deck) "
+        "SELECT entry_id, heard, heard_by_you, heard_in_deck FROM exposures"
+    )
+    migrations = (
+        *ladder.sqlite_learning._MIGRATIONS[:10],
+        (*ladder.sqlite_learning._MIGRATIONS[10], partial_replace),
+        *ladder.sqlite_learning._MIGRATIONS[11:],
+    )
+    monkeypatch.setattr(ladder.sqlite_learning, "_MIGRATIONS", migrations)
+
+    with pytest.raises(LearningStoreMigrationError, match="upgrade was refused"):
+        SqliteLearningStore(path)
+
+    assert dump(path) == before
+    assert caplog.messages == [
+        "the learning data upgrade was refused: LearningStoreMigrationError"
+    ]
+
+
+def test_the_ladder_digest_catches_a_migration_that_drops_a_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise an actual rung, rather than merely inspecting migration SQL."""
+    path = materialise(_rung(10), tmp_path / "learning.sqlite")
+    migrations = (
+        *ladder.sqlite_learning._MIGRATIONS[:10],
+        (
+            *ladder.sqlite_learning._MIGRATIONS[10],
+            (
+                "DELETE FROM exposures WHERE entry_id = "
+                "(SELECT entry_id FROM exposures LIMIT 1)"
+            ),
+        ),
+        *ladder.sqlite_learning._MIGRATIONS[11:],
+    )
+    monkeypatch.setattr(ladder.sqlite_learning, "_MIGRATIONS", migrations)
+
+    with pytest.raises(LearningStoreMigrationError):
+        SqliteLearningStore(path)
+
+
+def test_a_digest_check_at_30000_words_is_within_one_upgrades_budget(
+    tmp_path: Path,
+) -> None:
+    """The budget judge holds the median of nine complete before/after checks."""
+    qapp = QApplication.instance() or QApplication([])
+    assert isinstance(qapp, QApplication)
+    source = materialise(_rung(10), tmp_path / "source.sqlite")
+    db = sqlite3.connect(source)
+    db.execute("DELETE FROM exposures")
+    db.executemany(
+        "INSERT INTO exposures "
+        "(entry_id, heard, heard_by_you, heard_in_deck, first_heard) "
+        "VALUES (?, 1, 0, 0, '2026-01-01')",
+        ((f"made-up:{number}",) for number in range(MIGRATION_DIGEST_WORDS)),
+    )
+    db.commit()
+    db.close()
+
+    db = sqlite3.connect(source)
+    columns = _MIGRATION_DIGEST_COLUMNS[10]
+
+    def check() -> None:
+        before = _migration_digest(db, columns)
+        assert _migration_digest(db, columns) == before
+
+    try:
+        budget_judge.within(
+            MIGRATION_DIGEST_BUDGET,
+            lambda: budget_judge.sampled(
+                qapp, [check] * MIGRATION_DIGEST_RUNS, warm=False
+            ),
+        )
+    finally:
+        db.close()
+
+
+def _as_dumped(value: object) -> object:
+    return {"blob": value.hex()} if isinstance(value, bytes) else value
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_the_rows_it_cant_read_stay_in_the_file(version: int, tmp_path: Path) -> None:
+    """Each garbled row is still there after the upgrade, as it was (but
+    for the days a word was heard on, which version 11 fills in)."""
+    rung = dump(materialise(_rung(version), tmp_path / "rung.sqlite"))["tables"]
+    upgraded = dump(_opened_once(version, tmp_path))["tables"]
+    for table, garbled in ladder.UNREADABLE.items():
+        if table not in rung:
+            continue
+        columns = upgraded[table]["columns"]
+        rows = [dict(zip(columns, row, strict=True)) for row in upgraded[table]["rows"]]
+        for seed in garbled:
+            wanted = {
+                column: _as_dumped(value)
+                for column, value in seed.items()
+                if column in rung[table]["columns"]
+                and column not in {"days_heard", "last_heard"}
+            }
+            assert any(all(row[c] == v for c, v in wanted.items()) for row in rows), (
+                table,
+                seed,
+            )
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_a_second_start_changes_nothing(version: int, tmp_path: Path) -> None:
+    path = _opened_once(version, tmp_path)
+    before, copy = dump(path), level_file(path).read_bytes()
+    SqliteLearningStore(path).close()
+    assert dump(path) == before
+    assert level_file(path).read_bytes() == copy
+
+
+def _with_entry_ids(path: Path) -> dict[str, int]:
+    db = sqlite3.connect(path)
+    try:
+        return {
+            table: db.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE entry_id = ?", (ladder.FORGOTTEN,)
+            ).fetchone()[0]
+            for (table,) in db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+            if "entry_id"
+            in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+        }
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_a_forgotten_entry_is_left_only_where_it_is_kept(
+    version: int, tmp_path: Path
+) -> None:
+    """`forget_entry` (an entry merged into another) takes the entry out of
+    every table that has entries - a table added later too - but the daily
+    counts and the status history."""
+    path = _opened_once(version, tmp_path)
+    before = _with_entry_ids(path)
+    # in every table with entries that the rung's version had, to start with
+    assert all(before[t] for t in ladder.tables_of(version) if t in before), before
+    store = SqliteLearningStore(path)
+    store.forget_entry(ladder.FORGOTTEN)
+    store.close()
+    after = _with_entry_ids(path)
+    kept = {t: n for t, n in before.items() if n and t in ladder.KEPT_WHEN_FORGOTTEN}
+    assert {t: n for t, n in after.items() if n} == kept
+
+
+def test_a_store_started_again_takes_the_level_from_its_copy(tmp_path: Path) -> None:
+    found = ladder.started_again(_rung(VERSION), tmp_path)
+    assert found["reads"]["load"]["level"] == {"scheme": "hsk-2025", "midpoint": 2.5}
+    assert ladder._text(found) == _recorded("started-again.json")
+
+
+def test_the_recorded_profile_is_unchanged_by_opening_it(tmp_path: Path) -> None:
+    """The round trip: open the v11 profile, do nothing, close."""
+    path = tmp_path / "profile-v11.sqlite"
+    shutil.copyfile(DEFAULT_OUT / "profile-v11.sqlite", path)
+    shutil.copyfile(DEFAULT_OUT / "profile-v11-level.json", level_file(path))
+    before, copy = dump(path), level_file(path).read_bytes()
+    SqliteLearningStore(path).close()
+    assert dump(path) == before
+    assert level_file(path).read_bytes() == copy
