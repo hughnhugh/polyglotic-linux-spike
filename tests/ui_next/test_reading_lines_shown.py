@@ -49,7 +49,7 @@ from polyglotic_desktop.ui.recorded_captions import (
     finished,
 )
 from polyglotic_desktop.ui.settings import AppSettings, Settings
-from polyglotic_desktop.ui_next import style
+from polyglotic_desktop.ui_next import reading_lines, style
 from polyglotic_desktop.ui_next.caption_layout import (
     CaptionLayout,
     CaptionStyle,
@@ -91,6 +91,33 @@ def deleted() -> Iterator[None]:
 
 
 # -- drawn -----------------------------------------------------------------------------
+
+
+def test_pinyin_draw_identity_cache_stays_at_its_limit(
+    qapp: QApplication,
+) -> None:
+    previous = reading_lines._DRAWN.copy()
+    reading_lines._DRAWN.clear()
+    try:
+        rows = tuple(
+            (reading_lines.Placed(8.0, 12.0, "pinyin"),)
+            for _ in range(reading_lines.DRAWN_KEPT + 1)
+        )
+        assert all(row == rows[0] and row is not rows[0] for row in rows[1:])
+
+        current = None
+        for n, row in enumerate(rows, start=1):
+            current = reading_lines._drawn(row, qapp.font())
+            assert len(reading_lines._DRAWN) <= reading_lines.DRAWN_KEPT
+            if n == reading_lines.DRAWN_KEPT:
+                assert len(reading_lines._DRAWN) == reading_lines.DRAWN_KEPT
+
+        assert current is not None
+        assert reading_lines._drawn(rows[-1], qapp.font()) is current
+        assert len(reading_lines._DRAWN) <= reading_lines.DRAWN_KEPT
+    finally:
+        reading_lines._DRAWN.clear()
+        reading_lines._DRAWN.update(previous)
 
 
 @pytest.mark.parametrize(

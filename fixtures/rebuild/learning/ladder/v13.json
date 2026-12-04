@@ -660,7 +660,7 @@
         "sql": "CREATE TABLE statuses (\n            entry_id TEXT PRIMARY KEY,\n            status TEXT NOT NULL,\n            source TEXT NOT NULL,\n            at TEXT NOT NULL\n        ) WITHOUT ROWID"
       }
     },
-    "user_version": 14
+    "user_version": 13
   },
   "from_version": 13,
   "level_copy": {
@@ -999,5 +999,5 @@
       }
     ]
   },
-  "to_version": 14
+  "to_version": 13
 }

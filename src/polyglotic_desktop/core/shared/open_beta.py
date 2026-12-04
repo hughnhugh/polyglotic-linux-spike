@@ -44,8 +44,6 @@ a Standard pass) refills each billing month."""
 
 PERIOD_MONTHS = {
     "month": 1,
-    "quarter": 3,
-    "half": 6,
     "year": 12,
     "pass_1": 1,
     "pass_3": 3,

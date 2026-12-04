@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import ast
 import sys
 from collections.abc import Iterator
 from importlib import import_module
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from tests.facades import patch_guard
@@ -69,40 +70,19 @@ SITES = {
 def patch_sites(tests: Path = TESTS) -> Iterator[tuple[str, str, str]]:
     """(test file, module, name) for each `monkeypatch.setattr` on a split
     module, by alias (`setattr(main, "X", ...)`) or by string."""
-    for path in sorted(tests.rglob("*.py")):
-        tree = ast.parse(path.read_bytes(), filename=str(path))
-        aliases: dict[str, str] = {}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for item in node.names:
-                    if item.name in SPLITS:
-                        aliases[item.asname or item.name] = item.name
-            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-                for item in node.names:
-                    if f"{node.module}.{item.name}" in SPLITS:
-                        aliases[item.asname or item.name] = f"{node.module}.{item.name}"
-        for node in ast.walk(tree):
-            if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "setattr"
-                and node.args
-            ):
-                continue
-            first = node.args[0]
-            where = path.relative_to(tests).as_posix()
-            if (
-                isinstance(first, ast.Name)
-                and first.id in aliases
-                and len(node.args) > 1
-                and isinstance(node.args[1], ast.Constant)
-                and isinstance(node.args[1].value, str)
-            ):
-                yield where, aliases[first.id], node.args[1].value
-            elif isinstance(first, ast.Constant) and isinstance(first.value, str):
-                module, _, name = first.value.rpartition(".")
-                if module in SPLITS:
-                    yield where, module, name
+    for where, _test, module, name in patch_guard.patch_sites(SPLITS, tests):
+        yield where, module, name
+
+
+def test_the_baseline_lists_exactly_todays_dead_patches() -> None:
+    """Every app module's dead patches today, each with its tests: a new one
+    fails, and so does a fixed one still listed, so the list only shrinks
+    (rewrite it with `patch_guard.COMMAND`)."""
+    listed = patch_guard.baseline()
+    assert patch_guard.judged_here(listed) == patch_guard.dead_patches(), (
+        f"the dead patches changed: run {patch_guard.COMMAND}"
+    )
+    assert all(patch.startswith("polyglotic_desktop.") for patch in listed)
 
 
 def test_today_s_patch_sites_are_listed_and_pass() -> None:
@@ -161,3 +141,51 @@ def test_a_planted_facade_patch_fails_naming_the_owner(moved: None) -> None:
         assert facade.caller() == 2
     finally:
         guarded.undo()
+
+
+@pytest.fixture
+def app_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """A fake app module outside `SPLITS`, `polyglotic_desktop.fakeguard`,
+    that re-exports `helper` from `polyglotic_desktop.fakeguard_parts`
+    without reading it, and reads its own `LIMIT`."""
+    sources = {
+        "fakeguard_parts": "def helper():\n    return 1\n\n\ndef caller():\n"
+        "    return helper()\n",
+        "fakeguard": "from polyglotic_desktop.fakeguard_parts import caller, helper\n\n"
+        "LIMIT = 3\n\n\ndef own():\n    return LIMIT\n",
+    }
+    for short, source in sources.items():
+        name = f"polyglotic_desktop.{short}"
+        assert name not in SPLITS
+        path = tmp_path / f"{short}.py"
+        path.write_text(source, encoding="utf-8")
+        spec = spec_from_file_location(name, path)
+        assert spec and spec.loader
+        module = module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, name, module)
+        spec.loader.exec_module(module)
+    return sys.modules["polyglotic_desktop.fakeguard"]
+
+
+def test_a_new_dead_patch_on_any_app_module_fails(
+    app_module: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The suite's own `monkeypatch`, on an app module that isn't split."""
+    with pytest.raises(
+        patch_guard.FacadePatch,
+        match="patch polyglotic_desktop.fakeguard_parts.helper instead",
+    ):
+        monkeypatch.setattr(app_module, "helper", lambda: 2)
+    with pytest.raises(patch_guard.FacadePatch):
+        monkeypatch.setattr("polyglotic_desktop.fakeguard.helper", lambda: 2)
+    monkeypatch.setattr(app_module, "LIMIT", 4)  # its own code reads it
+    assert app_module.own() == 4
+
+
+def test_a_listed_dead_patch_still_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Today's offenders pass until they're fixed (and leave the list)."""
+    for patch in patch_guard.judged_here(patch_guard.baseline()):
+        module, _, name = patch.rpartition(".")
+        monkeypatch.setattr(
+            import_module(module), name, getattr(import_module(module), name)
+        )

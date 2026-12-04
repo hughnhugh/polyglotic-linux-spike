@@ -81,6 +81,7 @@ def never_code(typed: str) -> None:
 # -- Step 1 widget: languages, keyboard, screen reader, translation note ----------
 
 
+@pytest.mark.row(81)
 def test_each_first_run_screen_names_its_step(qapp: QApplication) -> None:
     language = LanguagePicker(interface_language.picker(), "en")
     data = ConsentDialog()
@@ -218,6 +219,7 @@ def test_closing_step_1_quits_without_saving(
     assert built.closed == [False]
 
 
+@pytest.mark.row(81)
 def test_choosing_another_language_saves_progress_and_resumes_at_step_2(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:

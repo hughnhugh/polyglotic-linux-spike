@@ -229,11 +229,7 @@ class SentenceSearch:
 
     def sentences(self) -> list[SavedSentence]:
         """Every sentence, newest first."""
-        return sorted(
-            self._all.values(),
-            key=lambda s: (s.saved_at, s.id),
-            reverse=True,
-        )
+        return sorted(self._all.values(), key=lambda s: s.saved_at, reverse=True)
 
     def add(self, sentence: SavedSentence) -> None:
         """Adds or replaces it."""
@@ -264,7 +260,7 @@ class SentenceSearch:
         phrase = normalized(query)
         needed = (len(words) + 1) // 2
         forms = _forms(word) if word is not None else ()
-        found: list[tuple[int, bool, datetime, SentenceId, Found]] = []
+        found: list[tuple[int, bool, datetime, Found]] = []
         for each in self._prepared.values():
             sentence = each.sentence
             if category is not None and sentence.category_id != category:
@@ -286,12 +282,11 @@ class SentenceSearch:
                     matched,
                     whole,
                     sentence.saved_at,
-                    sentence.id,
                     Found(sentence, matched, len(words)),
                 )
             )
-        found.sort(key=lambda f: (f[0], f[1], f[2], f[3]), reverse=True)
-        return [f[4] for f in found]
+        found.sort(key=lambda f: (f[0], f[1], f[2]), reverse=True)
+        return [f[3] for f in found]
 
 
 def _prepare(sentence: SavedSentence) -> _Prepared:

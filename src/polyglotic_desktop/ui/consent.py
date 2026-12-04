@@ -69,10 +69,13 @@ CI's wider Noto metrics; it is capped again at 90 % of the screen and keeps
 the four concise blocks readable at Windows' 110 % scale."""
 WIDEN_STEP = 20
 
-USAGE_DEFAULT_COUNTRIES = frozenset({"AU", "CA", "NZ", "US"})
-"""Countries where content-free usage statistics start on (RULES #29).
+USAGE_DEFAULT_COUNTRIES = frozenset({"AU", "NZ", "US"})
+"""Countries where content-free usage statistics and word gaps start on (RULES #29).
 
 Every other country, including the EU, EEA, UK and Switzerland, starts off.
+Canada starts off too: Quebec's privacy-by-default rule (CQLR c P-39.1 s 9.1)
+asks for the most private settings without the learner acting, and the OS
+region names the country, not the province (polyglotic-hq 1093, DECISIONS #271).
 The country is the OS region on a fresh first run; an existing choice always
 wins instead.
 """
@@ -203,9 +206,9 @@ class ConsentDialog(TextDialog):
             self.tr("Usage statistics"),
             self.tr(
                 "How you use the app: how long you listen, how quickly captions "
-                "appear, how many words you look up, and which well-known app you "
-                "listen to most (like Chrome, Spotify or Steam). Never the words "
-                "themselves, never audio, never the name of any other app."
+                "appear, how many words you look up, and the kind of app you "
+                "listen to (a browser, a video, a game or music). Never the words "
+                "themselves, never audio, never an app's name."
             ),
             layout,
         )

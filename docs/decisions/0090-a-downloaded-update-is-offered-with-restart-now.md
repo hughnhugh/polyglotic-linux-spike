@@ -39,7 +39,7 @@ about what it found.
   (`wait_exit_then_apply_updates(restart=True)`) and starts the new
   version. The port's `apply_at_exit` gains `restart`.
 - **Later** hides Home's card until the next start (`RestartOffer`). The
-  hourly looks don't bring it back, even for a newer version. The
+  looks every 6 hours don't bring it back, even for a newer version. The
   tray's line stays, because it asks nothing. The next start installs
   the update anyway (0017).
 - **Settings says what the last look found** (`Found`): up to date; ready,
@@ -48,9 +48,6 @@ about what it found.
   port names its failures (`FeedUnreachable`, `DownloadFailed`).
 - "Update required" is unchanged: it still goes straight to the updater
   (0017).
-- **Update looks run every hour** so a new version appears without a restart,
-  as requested by the founder on 2026-12-03; each look reads only the small
-  feed index.
 
 ## Why
 

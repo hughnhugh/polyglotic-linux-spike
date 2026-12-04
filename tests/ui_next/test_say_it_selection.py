@@ -9,7 +9,7 @@ from tests.ui_next import test_lookup_card as cards
 from tests.ui_next.test_caption_window import _LineSpeakerFake
 from tests.ui_next.test_lookup_card import mouse, window
 
-from polyglotic_desktop.core.listening.display import RowKind
+from polyglotic_desktop.core.listening.display import LIVE_TRAIL, RowKind
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.line_actions import LineSpeaker
 
@@ -28,9 +28,11 @@ def test_hover_say_it_reads_only_the_spoken_language(
     line = shown.view.lines[-1]
     originals = [row for row in line.rows if row.kind is RowKind.ORIGINAL]
     original = originals[0]
-    # This fixture wraps one source caption into two display rows. Listen uses
-    # the spoken utterance, not the presentation line break.
-    whole = "这个游戏的画面很漂亮，但是操作有点难。"
+    # Independent of the UI's own joiner: every original row, the live
+    # marker stripped only from the last one.
+    parts = [row.text for row in originals]
+    parts[-1] = parts[-1].removesuffix(LIVE_TRAIL)
+    whole = "\n".join(parts)
     translation = next(row for row in line.rows if row.kind is RowKind.TRANSLATION)
 
     shown.canvas.repaint()

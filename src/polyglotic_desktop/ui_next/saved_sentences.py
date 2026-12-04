@@ -17,6 +17,8 @@ sentences are read when first wanted). Holds caption text: never log it.
 """
 
 from collections.abc import Callable, Sequence
+from datetime import datetime
+from html import escape
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFocusEvent, QKeyEvent
@@ -26,10 +28,10 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QMenu,
     QPushButton,
-    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -39,6 +41,8 @@ from polyglotic_desktop.core.learning.saved_words import CategoryId
 from polyglotic_desktop.core.learning.sentences import SavedSentence, SentenceId
 from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.listening.caption_model import Words
+from polyglotic_desktop.core.listening.display import RowKind
+from polyglotic_desktop.core.listening.read_aloud import Stretch
 from polyglotic_desktop.core.shared import EntryId
 from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ui_next import style
@@ -47,20 +51,25 @@ from polyglotic_desktop.ui_next.line_actions import (
     LineActionKey,
     LineSpeaker,
     by_key,
+    edited_mark,
+    tool_button,
 )
 from polyglotic_desktop.ui_next.line_actions import (
     actions as declared_line_actions,
 )
 from polyglotic_desktop.ui_next.list_keys import (
+    ListSelection,
     UndoStack,
     apply_row_selection,
+    attach_row_clicks,
+    capture_selection,
     copy_sentences_to_clipboard,
     handle_sentence_list_key,
     remove_sentence_rows_with_undo,
+    set_widget_selected,
 )
-from polyglotic_desktop.ui_next.saved_sentence_row import SentenceRow, saved_when
-from polyglotic_desktop.ui_next.saved_sentence_view import SavedSentenceView
-from polyglotic_desktop.ui_next.selection_reading import SelectionReading
+from polyglotic_desktop.ui_next.selection_reading import SAID_NOW, SelectionReading
+from polyglotic_desktop.ui_next.views.sentences import SideAloud
 from polyglotic_desktop.ui_next.word_speech import WordSpeech
 
 SHOWN = 20
@@ -82,6 +91,152 @@ def found_said(found: int, total: int, searching: bool) -> str:
     if searching:
         return _trn("{found} of %Ln saved sentence(s)", total).format(found=found)
     return _trn("%Ln saved sentence(s)", total)
+
+
+class SentenceRow(QWidget):
+    """One sentence: what was said, its translation, and its category, who
+    said it and when - with Move to… and Remove."""
+
+    def __init__(
+        self,
+        sentence: SavedSentence,
+        category: str,
+        colour: str,
+        when: str,
+        parent: QWidget,
+        speech: WordSpeech | None = None,
+        language: str = "",
+    ) -> None:
+        super().__init__(parent)
+        self.setObjectName("words.sentence")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._selected = False
+        self.setProperty("selected", False)
+        self.on_click: Callable[[SentenceRow, bool, bool], None] | None = None
+        self.sentence = sentence
+        self.sentence_id = sentence.id
+        self.speech = speech
+        self.language = language
+        self.side = SideAloud(
+            RowKind.ORIGINAL,
+            language,
+            (Stretch(sentence.original, 0),),
+            ((0, Words(RowKind.ORIGINAL, 0, 0, len(sentence.original))),),
+        )
+        column = QVBoxLayout(self)
+        column.setContentsMargins(6, 5, 6, 5)
+        column.setSpacing(2)
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        self.original = label(sentence.original, wrap=True)
+        self.original.setObjectName("words.sentence_original")
+        line.addWidget(self.original, 1)
+        self.edited = label(edited_mark(), "Faint")
+        self.edited.setObjectName("words.sentence_edited")
+        self.edited.setVisible(sentence.edited)
+        line.addWidget(self.edited, 0, Qt.AlignmentFlag.AlignTop)
+        self.play = QPushButton(_tr("Play"))
+        self.play.setObjectName("words.sentence_play")
+        self.play.setProperty("kind", "ghost")
+        self.play.setAccessibleName(_tr("Play saved sentence aloud"))
+        self.move_to = QPushButton(_tr("Move to…"))
+        self.move_to.setObjectName("words.sentence_move")
+        self.move_to.setProperty("kind", "ghost")
+        self.remove = QPushButton(_tr("Remove"))
+        self.remove.setObjectName("words.sentence_remove")
+        self.remove.setProperty("kind", "ghost")
+        self.edit = QPushButton()
+        self.edit.setObjectName("words.sentence_edit")
+        self.edit.setProperty("kind", "ghost")
+        for button in (self.play, self.edit, self.move_to, self.remove):
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            line.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        declared = declared_line_actions(
+            saved=True,
+            has_line=sentence.session_id is not None
+            and sentence.line_number is not None,
+            from_current_session=False,
+        )
+        self.play.setText(by_key(declared, LineActionKey.LISTEN).name)
+        self.play.setToolTip(by_key(declared, LineActionKey.LISTEN).tooltip)
+        self.edit.setText(by_key(declared, LineActionKey.EDIT).name)
+        self.edit.setToolTip(by_key(declared, LineActionKey.EDIT).tooltip)
+        self.remove.setText(by_key(declared, LineActionKey.SAVE).name)
+        self.remove.setToolTip(by_key(declared, LineActionKey.SAVE).tooltip)
+        self.copy = tool_button(
+            by_key(declared, LineActionKey.COPY),
+            self,
+            self._copy_sentence,
+            object_prefix="words.sentence",
+        )
+        self.show_in_transcript = tool_button(
+            by_key(declared, LineActionKey.SHOW_IN_TRANSCRIPT),
+            self,
+            lambda: None,
+            object_prefix="words.sentence",
+        )
+        for tool in (self.copy, self.show_in_transcript):
+            line.addWidget(tool, 0, Qt.AlignmentFlag.AlignTop)
+        column.addLayout(line)
+        self.translation: QLabel | None = None
+        if sentence.translation:
+            self.translation = label(sentence.translation, "Dim", wrap=True)
+            self.translation.setObjectName("words.sentence_translation")
+            column.addWidget(self.translation)
+        self.heard = label(
+            _tr("As heard: {sentence}").format(sentence=sentence.heard_original),
+            "Faint",
+            wrap=True,
+        )
+        self.heard.setObjectName("words.sentence_heard")
+        self.heard.setVisible(sentence.edited)
+        column.addWidget(self.heard)
+        about_line = QHBoxLayout()
+        about = " · ".join(p for p in (category, *sentence.speakers, when) if p)
+        self.about = label(about, "Faint", wrap=True)
+        self.about.setObjectName("words.sentence_about")
+        self.about.setStyleSheet(f"QLabel {{ border-left: 3px solid {colour}; padding-left: 6px; }}")  # fmt: skip
+        about_line.addWidget(self.about, 1)
+        column.addLayout(about_line)
+        self._click_filter = attach_row_clicks(
+            self,
+            (self.original, self.edited, self.translation, self.heard, self.about),
+            lambda shift, ctrl: (
+                self.on_click(self, shift, ctrl) if self.on_click is not None else None
+            ),
+        )
+
+    @property
+    def selected(self) -> bool:
+        return self._selected
+
+    def set_selected(self, on: bool) -> None:
+        self._selected = on
+        set_widget_selected(self, on)
+
+    def _copy_sentence(self) -> None:
+        copy_sentences_to_clipboard(self, (self.sentence,))
+
+    def light(self, words: dict[int, list[Words]]) -> None:
+        """Light the characters Say it reports as being spoken now."""
+        spans = sorted(
+            (word.start, word.end)
+            for places in words.values()
+            for word in places
+            if word.side is RowKind.ORIGINAL
+        )
+        if not spans:
+            self.original.setText(self.sentence.original)
+            return
+        start, end = min(a for a, _ in spans), max(b for _, b in spans)
+        text = self.sentence.original
+        colour = SAID_NOW.name()
+        self.original.setText(
+            escape(text[:start])
+            + f'<span style="background-color:{colour}">{escape(text[start:end])}</span>'
+            + escape(text[end:])
+        )
 
 
 class _Filter(Combo):
@@ -214,9 +369,10 @@ class SavedSentences(Card):
         self.menu: QMenu | None = None
         self._opened_word: EntryId | None = None
         self._row_list: list[SentenceRow] = []
-        self._view = SavedSentenceView()
-        self._selection = self._view.selection
+        self._selection = ListSelection()
         self._undo = UndoStack()
+        self._pending_select_ids: list[SentenceId] | None = None
+        self._pending_focus = False
         self.on_before_restore: Callable[[], None] | None = None
         self.on_refreshed: Callable[[], None] | None = None
 
@@ -226,41 +382,11 @@ class SavedSentences(Card):
 
     def selected_sentences(self) -> list[SavedSentence]:
         """Currently selected sentences in display order."""
-        return self._view.selected(self._row_list)
-
-    def reveal_after_layout(self, area: QScrollArea, row: SentenceRow) -> None:
-        """Reveal a current row after queued layouts, never a replaced surface."""
-        self._view.reveal_after_layout(area, row)
-
-    def select_newest(self) -> SentenceRow | None:
-        """Select the newest save, wherever the learner's sort puts it.
-
-        Opening Saved sentences is an explicit destination, so filters that
-        could hide the save are cleared.  The chosen sort is kept.
-        """
-        vocabulary = self.vocabulary()
-        newest = vocabulary.sentences[0] if vocabulary.sentences else None
-        if newest is None:
-            self._set_pending_selection([], False)
-            self.refresh()
-            return None
-        self._opened_word = None
-        self.search.clear()
-        self._searching.stop()
-        for combo in (self.category, self.word):
-            combo.blockSignals(True)
-            combo.setCurrentIndex(0)
-            combo.blockSignals(False)
-        found = vocabulary.find_sentences()
-        if self.sort.currentData() == "oldest":
-            found.reverse()
-        at = next(i for i, item in enumerate(found) if item.sentence.id == newest.id)
-        self.shown = max(self.shown, at + 1)
-        self._set_pending_selection([newest.id], True)
-        self.refresh()
-        return next(
-            (row for row in self._row_list if row.sentence_id == newest.id), None
-        )
+        return [
+            self._row_list[i].sentence
+            for i in self._selection.ordered()
+            if i < len(self._row_list)
+        ]
 
     def copy_selected(self) -> bool:
         """Copy selected sentences to the clipboard with a themed toast."""
@@ -326,7 +452,6 @@ class SavedSentences(Card):
             row.set_selected(on)
 
     def _row_clicked(self, row: SentenceRow, shift: bool, ctrl: bool) -> None:
-        self._view.cancel_queued_reveal()
         try:
             index = self._row_list.index(row)
         except ValueError:
@@ -458,7 +583,15 @@ class SavedSentences(Card):
                 self.on_refreshed()
 
     def _list(self, sentences: Sequence[SavedSentence], vocabulary: Vocabulary) -> None:
-        snap = self._view.snapshot(self._row_list)
+        snap = capture_selection(
+            self._row_list,
+            self._selection,
+            lambda r: r.sentence_id if isinstance(r, SentenceRow) else "",
+            self._pending_select_ids,
+            self._pending_focus,
+        )
+        self._pending_select_ids = None
+        self._pending_focus = False
         if self.reading is not None:
             for old in self._rows():
                 self.reading.stop_for(old)
@@ -477,7 +610,7 @@ class SavedSentences(Card):
                 sentence,
                 category.name if category else "",
                 category.color if category else style.current()["BORDER"],
-                saved_when(sentence.saved_at),
+                _when(sentence.saved_at),
                 self.rows,
                 self.speech,
                 self.language,
@@ -599,7 +732,8 @@ class SavedSentences(Card):
             owner.light(words)
 
     def _set_pending_selection(self, ids: list[SentenceId], focus: bool) -> None:
-        self._view.request(ids, focus)
+        self._pending_select_ids = ids
+        self._pending_focus = focus
 
     def _remove(self, row: SentenceRow) -> None:
         """Remove without moving the sentence that was directly below it."""
@@ -623,7 +757,7 @@ class SavedSentences(Card):
             lambda r: self.reading.stop_for(r) if self.reading is not None else None,
             lambda n: _trn("%Ln sentence(s) removed — Undo", n),
             self._set_pending_selection,
-            lambda: self._view.pending_ids is not None,
+            lambda: self._pending_select_ids is not None,
             self.refresh,
             focus_next=focus_next,
             before_restore=self.on_before_restore,
@@ -644,3 +778,8 @@ class SavedSentences(Card):
             menu.addAction(category.name, move)
         self.menu = menu
         menu.popup(row.move_to.mapToGlobal(row.move_to.rect().bottomLeft()))
+
+
+def _when(at: datetime) -> str:
+    """When it was saved in local time, in the tester-requested fixed form."""
+    return at.astimezone().strftime("%Y-%m-%d %H:%M")

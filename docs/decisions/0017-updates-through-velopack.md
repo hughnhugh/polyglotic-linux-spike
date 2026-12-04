@@ -29,7 +29,7 @@ download, apply). The server's `welcome` names the channel to follow, and
   the installer behind a port (`ports/updates.py`, `Updater`), implemented
   by `adapters/velopack_updates.py`:
   - look at start - before the interface is built, so a release that fails
-    later in start-up can still be replaced - and every hour; download
+    later in start-up can still be replaced - and every 6 hours; download
     quietly; nothing restarts the app while it runs;
   - `update_required` goes straight to the updater: download and restart
     now (no captions can come until it's updated, so nothing is
@@ -102,6 +102,6 @@ workflow's packing step - a few days with testing.
 - "Update required" downloads on any connection: without it there are no
   captions at all.
 - Not taken: asking again during the download as the packs do (Velopack's
-  download can't be paused). The former six-hour interval no longer holds:
-  the founder wants new versions seen within the hour without a restart, and
-  a look reads only the small feed index (2026-12-03).
+  download can't be paused); checking more often than every six hours for
+  the connection to change (the learner can Download anyway, and the next
+  start looks at once).

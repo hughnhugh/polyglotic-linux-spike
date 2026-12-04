@@ -715,7 +715,7 @@ def history_path(
     """The OS-local (not roaming) archive location."""
     platform, environ, home = (
         platform or sys.platform,
-        environ or os.environ,
+        os.environ if environ is None else environ,  # an empty one is still given
         home or Path.home(),
     )
     if platform == "win32":

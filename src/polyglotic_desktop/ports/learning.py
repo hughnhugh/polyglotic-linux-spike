@@ -369,12 +369,6 @@ class LearningStore(Protocol):
         """Distinct archived lines with a saved sentence, in transcript order."""
         ...
 
-    def saved_sentence_at(
-        self, session_id: str, line_number: int
-    ) -> StoredSentence | None:
-        """The sentence saved at one durable History line, if there is one."""
-        ...
-
     def save_sentence(self, sentence: StoredSentence) -> None:
         """Adds or replaces the saved sentence."""
         ...

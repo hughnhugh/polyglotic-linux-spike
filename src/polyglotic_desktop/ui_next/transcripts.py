@@ -478,9 +478,7 @@ class Transcripts(QObject):
         )
         shown.set_live_keys(self.live_keys)
         shown.list.line_speaker = self.line_speaker
-        # As for live caption windows, History can be wired after this window
-        # exists; do not retain the manager's start-up placeholder.
-        shown.list.line_for = lambda caption_id: self.windows.line_for(caption_id)
+        shown.list.line_for = self.windows.line_for
         # beside its caption window - or, joined, the joined window it's a column of
         joined = self.windows.joined_window
         anchor: QWidget | None = joined if joined is not None else window

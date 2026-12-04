@@ -147,6 +147,7 @@ def test_two_languages_contribute_to_each_tab_and_to_the_counts(
         assert all(getattr(words, surface).isVisible() for words in page.languages)
 
 
+@pytest.mark.row(39)
 def test_no_words_yet_still_shows_zero_count_tabs(qapp: QApplication) -> None:
     tools = tools_for(ChineseDictionary(chinese_sample()), "hsk-2025")
     page = shown([tools], OpenLanguages())

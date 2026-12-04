@@ -102,6 +102,7 @@ def test_quitting_stops_the_run() -> None:
 # -- the first run's screens -------------------------------------------------------------
 
 
+@pytest.mark.row(83)
 def test_back_on_every_screen_after_the_first_keeping_what_was_entered(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:

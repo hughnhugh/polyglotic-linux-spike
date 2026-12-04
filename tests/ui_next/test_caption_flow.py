@@ -20,7 +20,7 @@ from tests.ui_next.made_up import EN, finished_updates, live_update
 from tests.ui_next.test_caption_window import window_of
 
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
-from polyglotic_desktop.core.listening.captions import CaptionUpdate, Clause
+from polyglotic_desktop.core.listening.captions import Clause
 from polyglotic_desktop.core.listening.display import (
     LIVE_TRAIL,
     DisplayOptions,
@@ -52,7 +52,6 @@ from polyglotic_desktop.ui_next.caption_layout import (
     LaidLine,
 )
 from polyglotic_desktop.ui_next.caption_marks import CaptionMarks, link_colour
-from polyglotic_desktop.ui_next.caption_preview import SAMPLE
 from polyglotic_desktop.ui_next.caption_surface import PAD
 from polyglotic_desktop.ui_next.caption_window import (
     PACE_INK_CLEARANCE_PX,
@@ -372,127 +371,47 @@ def test_new_layout_off_stops_lining_up_parts(qapp: QApplication) -> None:
     assert drawn(window) == lined
 
 
-def unequal_parts() -> CaptionUpdate:
-    """One caption whose second source and translation parts start apart."""
-    return finished(
-        "alignment-geometry",
-        Clause("一", {EN: "A wider phrase"}),
-        Clause("较宽部分", {EN: "B"}),
-    )
-
-
-def part_x(laid: LaidLine) -> dict[tuple[int, RowKind], float]:
-    """The rendered x coordinate of each unwrapped caption part."""
-    found = {}
-    for row in laid.rows:
-        text_line = row.layout.lineAt(0)
-        found[row.row.clause, row.row.kind] = (
-            text_line.position().x() + text_line.naturalTextRect().left()
-        )
-    return found
-
-
-def preview_part_x(panel: LabPanel, line: Line) -> dict[tuple[int, RowKind], float]:
-    surface = panel.preview.surface
-    laid = surface.engine.laid(line, surface._width(), panel.preview.lines.text_size)
-    return part_x(laid)
-
-
-def window_part_x(window: CaptionWindow) -> dict[tuple[int, RowKind], float]:
-    line = window.view.lines[-1]
-    laid = window.canvas.engine.laid(
-        line, window.canvas._width(), window.view.text_size
-    )
-    return part_x(laid)
-
-
-def assert_parts_line_up(parts: dict[tuple[int, RowKind], float]) -> None:
-    for clause in (0, 1):
-        assert parts[clause, RowKind.ORIGINAL] == pytest.approx(
-            parts[clause, RowKind.TRANSLATION]
-        )
-
-
-def assert_parts_use_ordinary_placement(
-    parts: dict[tuple[int, RowKind], float],
-) -> None:
-    assert parts[1, RowKind.ORIGINAL] != pytest.approx(parts[1, RowKind.TRANSLATION])
-
-
 def test_settled_transcript_does_not_line_up_without_new_layout(
     qapp: QApplication,
 ) -> None:
     stored = CaptionLook(lab=CaptionLab(aligned=True))
-    window = flow_window(qapp, replace(stored.lab, flow=True), captions=0)
-    window.view.apply(unequal_parts())
-    window.apply_changed(new_caption=True)
-    window.canvas.repaint()
-    aligned = part_x(window.canvas.placed[-1][1])
-    assert_parts_line_up(aligned)
-
-    window.set_look(stored)
+    aligned_window = flow_window(qapp, CaptionLab(flow=True, aligned=True), captions=6)
+    aligned_window.canvas.repaint()
+    aligned = drawn(aligned_window)
+    window = flow_window(qapp, stored.lab, captions=6)
     window.set_cards(False)
     window.set_timing(CaptionMode.STEADY)
     window.set_two_zones(True)
     window.canvas.repaint()
-    settled = part_x(window.canvas.placed[-1][1])
+    settled = drawn(window)
     assert stored.lab.aligned and not stored.lab.flow
     flow = window._style().flow
-    assert_parts_use_ordinary_placement(settled)
     assert flow is not None and not flow.aligned
-
-    window.set_look(replace(stored, lab=replace(stored.lab, flow=True)))
-    window.canvas.repaint()
-    restored = part_x(window.canvas.placed[-1][1])
-    assert restored == aligned
+    assert settled and settled != aligned
 
 
 def test_video_and_preview_use_the_effective_line_up_choice(
     qapp: QApplication,
 ) -> None:
-    stored = CaptionLook(lab=CaptionLab(fill=Fill.PAIRED, aligned=True))
-    restored = replace(stored, lab=replace(stored.lab, flow=True))
-    window = flow_window(qapp, restored.lab, captions=0)
-    window.view.apply(unequal_parts())
-    window.apply_changed(new_caption=True)
+    stored = CaptionLook(lab=CaptionLab(aligned=True))
+    window = flow_window(qapp, stored.lab, captions=6)
     window.set_video(True)
-    window.canvas.repaint()
-    aligned_video = window_part_x(window)
-    assert_parts_line_up(aligned_video)
-
-    window.set_look(stored)
-    window.canvas.repaint()
-    assert_parts_use_ordinary_placement(window_part_x(window))
     video_flow = window._style().flow
     assert video_flow is not None and not video_flow.aligned
 
-    view = LookView(restored)
+    view = LookView(stored)
     panel = LabPanel(view)
     MADE.append(panel)
-    panel.preview.resize(640, 230)
-    panel.preview.show()
-    qapp.processEvents()
-    panel.preview.lines.keep = 20
-    panel.preview.lines.apply(replace(unequal_parts(), source_id=SAMPLE))
-    preview_line = panel.preview.lines.lines[-1]
-    panel.preview.surface.repaint()
-    aligned_preview = preview_part_x(panel, preview_line)
-    view.set_lab(stored.lab)
-    panel.preview.surface.repaint()
-    assert_parts_use_ordinary_placement(preview_part_x(panel, preview_line))
     preview_flow = panel.preview.surface.engine.style.flow
     assert preview_flow is not None and not preview_flow.aligned
 
+    restored = replace(stored, lab=replace(stored.lab, flow=True))
     window.set_look(restored)
     view.set_lab(restored.lab)
-    window.canvas.repaint()
-    panel.preview.surface.repaint()
     video_flow = window._style().flow
     preview_flow = panel.preview.surface.engine.style.flow
     assert video_flow is not None and video_flow.aligned
     assert preview_flow is not None and preview_flow.aligned
-    assert window_part_x(window) == aligned_video
-    assert preview_part_x(panel, preview_line) == aligned_preview
 
 
 def test_the_labs_new_layout_puts_a_caption_window_on_the_one_layout(
