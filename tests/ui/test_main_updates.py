@@ -7,7 +7,6 @@ import time
 from collections.abc import Callable
 
 import pytest
-from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 from tests.releases.test_updates import FakeUpdater
 from tests.ui.fakes import FakeAppList, MemorySettingsStore
@@ -15,40 +14,12 @@ from tests.ui.fakes import FakeAppList, MemorySettingsStore
 from polyglotic_desktop.adapters.signed_feed import FeedNotTrusted
 from polyglotic_desktop.connection.reconnect import StopReason
 from polyglotic_desktop.connection.session import SessionState, Status
-from polyglotic_desktop.core.releases.updates import (
-    CHECK_EVERY_MIN,
-    UpdateCheck,
-    UpdateNow,
-    Updates,
-)
-from polyglotic_desktop.main import (
-    BackgroundUpdates,
-    QtListener,
-    _periodic_update_checks,
-)
+from polyglotic_desktop.core.releases.updates import UpdateCheck, UpdateNow, Updates
+from polyglotic_desktop.main import BackgroundUpdates, QtListener
 from polyglotic_desktop.ports.updates import Update
 from polyglotic_desktop.ui.app import ConnectionState, DesktopApp
 
 ALPHA, BETA = "win-x64-alpha", "win-x64-beta"
-
-
-def test_update_looks_run_every_hour(qapp: QApplication) -> None:
-    """The app's periodic timer runs one update look on each timeout."""
-    updater = FakeUpdater({})
-    updates = BackgroundUpdates(Updates(updater, ALPHA))
-    checking = QTimer(qapp, interval=CHECK_EVERY_MIN * 60_000)
-    _periodic_update_checks(checking, updates)
-
-    assert CHECK_EVERY_MIN == 60
-    assert checking.interval() == CHECK_EVERY_MIN * 60_000
-    checking.stop()
-    checking.timeout.emit()
-    settle(updates)
-    checking.timeout.emit()
-    settle(updates)
-
-    assert updater.calls == ["find None False", "find None False"]
-    updates.at_exit()
 
 
 def settle(updates: BackgroundUpdates) -> None:

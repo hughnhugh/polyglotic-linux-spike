@@ -977,11 +977,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Copy with translation</source>
-        <translation type="unfinished">Kopírovat s překladem</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Copy with time and language</source>
         <translation type="unfinished">Kopírovat s časem a jazykem</translation>
     </message>
@@ -7420,8 +7415,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
-        <source>Learning</source>
-        <translation>Učení</translation>
+        <source>Languages</source>
+        <translation type="unfinished">Jazyky</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
@@ -9501,31 +9496,6 @@
 </context>
 <context>
     <name>SavedSentences</name>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play</source>
-        <translation type="unfinished">Přehrát</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play saved sentence aloud</source>
-        <translation type="unfinished">Přečíst uloženou větu nahlas</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Move to…</source>
-        <translation>Přesunout do…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Remove</source>
-        <translation>Odebrat</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>As heard: {sentence}</source>
-        <translation type="unfinished">Jak zaznělo: {sentence}</translation>
-    </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>{found} of %Ln saved sentence(s)</source>
@@ -9543,6 +9513,31 @@
             <numerusform>%Ln uložené věty</numerusform>
             <numerusform>%Ln uložených vět</numerusform>
         </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play</source>
+        <translation type="unfinished">Přehrát</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play saved sentence aloud</source>
+        <translation type="unfinished">Přečíst uloženou větu nahlas</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Move to…</source>
+        <translation>Přesunout do…</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Remove</source>
+        <translation>Odebrat</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>As heard: {sentence}</source>
+        <translation type="unfinished">Jak zaznělo: {sentence}</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
@@ -10528,11 +10523,6 @@
 <context>
     <name>SidePanel</name>
     <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Open in Polyglotic</source>
-        <translation type="unfinished">Otevřít v Polyglotic</translation>
-    </message>
-    <message>
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
         <source>This session</source>
         <translation type="unfinished">Tato relace</translation>
@@ -10541,6 +10531,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
         <source>Close panel</source>
         <translation type="unfinished">Zavřít panel</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Open in Polyglotic</source>
+        <translation type="unfinished">Otevřít v Polyglotic</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
@@ -11181,6 +11176,36 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Monthly</source>
+        <translation>Měsíční</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Yearly</source>
+        <translation>Roční</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>1-month pass</source>
+        <translation>Přístup na 1 měsíc</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>3-month pass</source>
+        <translation>Přístup na 3 měsíce</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>6-month pass</source>
+        <translation>Přístup na 6 měsíců</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>12-month pass</source>
+        <translation>Přístup na 12 měsíců</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>{plan}, {cadence}.</source>
         <translation>{plan}, platba {cadence}.</translation>
     </message>
@@ -11226,6 +11251,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>monthly</source>
+        <translation>měsíčně</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>yearly</source>
+        <translation>ročně</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Switches to {plan}, {cadence}, on {date}.</source>
         <translation>Dne {date} přejdete na {plan}, platba {cadence}.</translation>
     </message>
@@ -11233,6 +11268,16 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Next payment: {amount} on {date}</source>
         <translation>Další platba: {amount} dne {date}</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} a month</source>
+        <translation>{price} měsíčně</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} a year</source>
+        <translation>{price} ročně</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -11258,6 +11303,16 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Renews at {price} on {date}. Cancel any time.</source>
         <translation>Obnoví se {date} za {price}. Zrušení kdykoli.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} for the first year</source>
+        <translation>{price} za první rok</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} for the first month</source>
+        <translation>{price} za první měsíc</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -11421,12 +11476,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
-        <source>A daily free allowance: about 20 minutes of listening.*
-*Available while capacity allows. The amount can vary and may be less at busy times.</source>
-        <translation type="unfinished">Denní bezplatný příděl: přibližně 20 minut poslechu.* *K dispozici podle aktuální kapacity. Doba se může lišit a ve špičce může být kratší.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Done. Your plan is updating.</source>
         <translation>Hotovo. Váš tarif se aktualizuje.</translation>
     </message>
@@ -11504,114 +11553,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Scan the QR code to pay on your phone.</source>
         <translation>Naskenujte QR kód a zaplaťte na telefonu.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Monthly</source>
-        <translation>Měsíční</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">Každé {months} měsíce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">Každých {months} měsíců</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Yearly</source>
-        <translation>Roční</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>1-month pass</source>
-        <translation>Přístup na 1 měsíc</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>3-month pass</source>
-        <translation>Přístup na 3 měsíce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>6-month pass</source>
-        <translation>Přístup na 6 měsíců</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>12-month pass</source>
-        <translation>Přístup na 12 měsíců</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>monthly</source>
-        <translation>měsíčně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">každé {months} měsíce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">každých {months} měsíců</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>yearly</source>
-        <translation>ročně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} a month</source>
-        <translation>{price} měsíčně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">{price} každé {months} měsíce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">{price} každých {months} měsíců</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} a year</source>
-        <translation>{price} ročně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first month</source>
-        <translation>{price} za první měsíc</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">{price} za první {months} měsíce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">{price} za prvních {months} měsíců</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first year</source>
-        <translation>{price} za první rok</translation>
     </message>
 </context>
 <context>

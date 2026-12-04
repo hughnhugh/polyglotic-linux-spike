@@ -974,11 +974,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Copy with translation</source>
-        <translation type="unfinished">Copia con traduzione</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Copy with time and language</source>
         <translation type="unfinished">Copia con ora e lingua</translation>
     </message>
@@ -7381,8 +7376,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
-        <source>Learning</source>
-        <translation>Apprendimento</translation>
+        <source>Languages</source>
+        <translation type="unfinished">Lingue</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
@@ -9455,31 +9450,6 @@
 </context>
 <context>
     <name>SavedSentences</name>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play</source>
-        <translation type="unfinished">Riproduci</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play saved sentence aloud</source>
-        <translation type="unfinished">Leggi ad alta voce la frase salvata</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Move to…</source>
-        <translation>Sposta in…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Remove</source>
-        <translation>Rimuovi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>As heard: {sentence}</source>
-        <translation type="unfinished">Come sentito: {sentence}</translation>
-    </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
         <source>{found} of %Ln saved sentence(s)</source>
@@ -9495,6 +9465,31 @@
             <numerusform>%Ln frase salvata</numerusform>
             <numerusform>%Ln frasi salvate</numerusform>
         </translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play</source>
+        <translation type="unfinished">Riproduci</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Play saved sentence aloud</source>
+        <translation type="unfinished">Leggi ad alta voce la frase salvata</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Move to…</source>
+        <translation>Sposta in…</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Remove</source>
+        <translation>Rimuovi</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>As heard: {sentence}</source>
+        <translation type="unfinished">Come sentito: {sentence}</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
@@ -10475,11 +10470,6 @@
 <context>
     <name>SidePanel</name>
     <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Open in Polyglotic</source>
-        <translation type="unfinished">Apri in Polyglotic</translation>
-    </message>
-    <message>
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
         <source>This session</source>
         <translation type="unfinished">Questa sessione</translation>
@@ -10488,6 +10478,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
         <source>Close panel</source>
         <translation type="unfinished">Chiudi pannello</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
+        <source>Open in Polyglotic</source>
+        <translation type="unfinished">Apri in Polyglotic</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
@@ -11123,6 +11118,36 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Monthly</source>
+        <translation>Mensile</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>Yearly</source>
+        <translation>Annuale</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>1-month pass</source>
+        <translation>Pass da 1 mese</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>3-month pass</source>
+        <translation>Pass da 3 mesi</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>6-month pass</source>
+        <translation>Pass da 6 mesi</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>12-month pass</source>
+        <translation>Pass da 12 mesi</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>{plan}, {cadence}.</source>
         <translation>{plan}, {cadence}.</translation>
     </message>
@@ -11168,6 +11193,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>monthly</source>
+        <translation>mensile</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>yearly</source>
+        <translation>annuale</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Switches to {plan}, {cadence}, on {date}.</source>
         <translation>Passa a {plan}, {cadence}, il {date}.</translation>
     </message>
@@ -11175,6 +11210,16 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Next payment: {amount} on {date}</source>
         <translation>Prossimo pagamento: {amount} il {date}</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} a month</source>
+        <translation>{price} al mese</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} a year</source>
+        <translation>{price} all’anno</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -11200,6 +11245,16 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Renews at {price} on {date}. Cancel any time.</source>
         <translation>Si rinnova a {price} il {date}. Annulla quando vuoi.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} for the first year</source>
+        <translation>{price} per il primo anno</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
+        <source>{price} for the first month</source>
+        <translation>{price} per il primo mese</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -11363,12 +11418,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
-        <source>A daily free allowance: about 20 minutes of listening.*
-*Available while capacity allows. The amount can vary and may be less at busy times.</source>
-        <translation type="unfinished">Una quota gratuita giornaliera: circa 20 minuti di ascolto.* *Disponibile finché la capacità lo consente. La quantità può variare ed essere inferiore nei momenti di maggiore utilizzo.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Done. Your plan is updating.</source>
         <translation>Fatto. Il tuo piano si sta aggiornando.</translation>
     </message>
@@ -11446,114 +11495,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>Scan the QR code to pay on your phone.</source>
         <translation>Scansiona il codice QR per pagare dal telefono.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Monthly</source>
-        <translation>Mensile</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">Ogni {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">Ogni {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>Yearly</source>
-        <translation>Annuale</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>1-month pass</source>
-        <translation>Pass da 1 mese</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>3-month pass</source>
-        <translation>Pass da 3 mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>6-month pass</source>
-        <translation>Pass da 6 mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>12-month pass</source>
-        <translation>Pass da 12 mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>monthly</source>
-        <translation>mensile</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">ogni {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">ogni {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>yearly</source>
-        <translation>annuale</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} a month</source>
-        <translation>{price} al mese</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} every {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">{price} ogni {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} every {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">{price} ogni {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} a year</source>
-        <translation>{price} all’anno</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first month</source>
-        <translation>{price} per il primo mese</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first {months} months</source>
-        <comment>three-month term</comment>
-        <translation type="unfinished">{price} per i primi {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first {months} months</source>
-        <comment>six-month term</comment>
-        <translation type="unfinished">{price} per i primi {months} mesi</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/upgrade_terms.py"/>
-        <source>{price} for the first year</source>
-        <translation>{price} per il primo anno</translation>
     </message>
 </context>
 <context>

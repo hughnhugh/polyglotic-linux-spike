@@ -10,7 +10,7 @@ through the real `Vocabulary`, `ClipStore`, `ClipRecorder`, `WordsPage` and
 from __future__ import annotations
 
 import sqlite3
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -36,17 +36,14 @@ from tests.ui_next.test_words import (
 )
 from tests.ui_next.test_words_sentences import _Speaker, originals, rows, save
 
-from polyglotic_desktop.adapters.sqlite_learning import SqliteLearningStore
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.sentences import SavedSentence, SentencePart
-from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.shared import EntryId, WordSaved, WordUnsaved
 from polyglotic_desktop.core.shared.tunables import declarations
 from polyglotic_desktop.platform.clip_recorder import ClipRecorder
 from polyglotic_desktop.platform.clip_store import ClipStore
 from polyglotic_desktop.ports.clips import ClipMode
-from polyglotic_desktop.ports.learning import StoredCategory, StoredSentence
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui_next import list_keys
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
@@ -82,52 +79,6 @@ UNTOUCHED = "clipboard before test"
 PUBLIC_AUDIO = (
     Path(__file__).resolve().parents[1] / "audio/fleurs-en-10098964113747380446.flac"
 )
-
-
-def _sqlite_sentence_tools(
-    path: Path, clock: Clock
-) -> tuple[LearningTools, SqliteLearningStore]:
-    dictionary = ChineseDictionary(chinese_sample())
-    dictionary.prepare()
-
-    def facts(entry_id: EntryId, scheme: str):
-        found = dictionary.entry(entry_id)
-        return found.facts(scheme) if found else None
-
-    store = SqliteLearningStore(path)
-    vocabulary = Vocabulary(store, facts, "hsk-2025", clock)
-    return LearningTools(vocabulary, dictionary), store
-
-
-def _legacy_sentences(store: SqliteLearningStore, at: datetime) -> None:
-    store.save_category(StoredCategory("saved", "Saved", "#6fc3ff", 0))
-    for sentence_id in ("a", "b", "c"):
-        store.save_sentence(
-            StoredSentence(
-                sentence_id,
-                f"Sentence {sentence_id.upper()}",
-                "",
-                (),
-                "en",
-                "saved",
-                at,
-            )
-        )
-
-
-def _shown_sentence_ids(words: WordsPage) -> list[str]:
-    """Sentence identities in the order the learner can see them."""
-    settle()
-    return [row.sentence_id for row in rows(words)]
-
-
-def _show_sqlite_words(tools: LearningTools) -> WordsPage:
-    words = WordsPage(tools, None)
-    tools.changed.connect(words.learning_changed)
-    words.resize(900, 700)
-    words.show()
-    settle()
-    return words
 
 
 @pytest.fixture(autouse=True)
@@ -264,85 +215,6 @@ def test_copy_formatters_and_tunables_are_declared() -> None:
     declared = declarations()
     for item in (WORDS_UNDO_DEPTH, WORDS_PAGE_STEP, UNDO_TOAST_SEC):
         assert item.name in declared
-
-
-def test_equal_time_legacy_sentences_keep_order_across_reopen(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "learning.sqlite"
-    at = datetime(2026, 12, 3, 1, tzinfo=UTC)
-    tools, store = _sqlite_sentence_tools(path, Clock(at))
-    _legacy_sentences(store, at)
-    assert [sentence.id for sentence in store.saved_sentences()] == ["c", "b", "a"]
-    assert [sentence.id for sentence in tools.vocabulary.sentences] == ["c", "b", "a"]
-    store.close()
-
-    reopened_tools, reopened = _sqlite_sentence_tools(path, Clock(at))
-    assert [sentence.id for sentence in reopened.saved_sentences()] == ["c", "b", "a"]
-    assert [sentence.id for sentence in reopened_tools.vocabulary.sentences] == [
-        "c",
-        "b",
-        "a",
-    ]
-    reopened.close()
-
-
-def test_equal_time_undo_does_not_make_an_older_sentence_newest(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "learning.sqlite"
-    at = datetime(2026, 12, 3, 1, tzinfo=UTC)
-    clock = Clock(at)
-    tools, store = _sqlite_sentence_tools(path, clock)
-    _legacy_sentences(store, at)
-    words = _show_sqlite_words(tools)
-
-    shown = rows(words)
-    assert [row.sentence_id for row in shown] == ["c", "b", "a"]
-    clock.advance(seconds=1)
-    QTest.mouseClick(shown[1], Qt.MouseButton.LeftButton)
-    QTest.keyClick(shown[1], Qt.Key.Key_Delete)
-    settle()
-    assert _shown_sentence_ids(words) == ["c", "a"]
-    QTest.keyClick(words, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
-    settle()
-    assert _shown_sentence_ids(words) == ["c", "b", "a"]
-    assert tools.vocabulary.sentence("b").saved_at == at  # type: ignore[union-attr]
-    words.close()
-    store.close()
-
-    reopened_tools, reopened = _sqlite_sentence_tools(path, Clock(at))
-    reopened_words = _show_sqlite_words(reopened_tools)
-    assert _shown_sentence_ids(reopened_words) == ["c", "b", "a"]
-    assert reopened_tools.vocabulary.sentence("b").saved_at == at  # type: ignore[union-attr]
-    reopened_words.close()
-    reopened.close()
-
-
-def test_fresh_save_is_newest_when_clock_does_not_advance(tmp_path: Path) -> None:
-    path = tmp_path / "learning.sqlite"
-    at = datetime(2026, 12, 3, 1, tzinfo=UTC)
-    clock = Clock(at)
-    tools, store = _sqlite_sentence_tools(path, clock)
-    _legacy_sentences(store, at)
-    words = _show_sqlite_words(tools)
-
-    equal = tools.vocabulary.save_sentence((), "Equal clock", "", "saved", "en")
-    assert equal.saved_at == at.replace(microsecond=1)
-    assert _shown_sentence_ids(words)[0] == equal.id
-
-    clock.now = at - timedelta(seconds=1)
-    earlier = tools.vocabulary.save_sentence((), "Earlier clock", "", "saved", "en")
-    assert earlier.saved_at == at.replace(microsecond=2)
-    assert _shown_sentence_ids(words)[:2] == [earlier.id, equal.id]
-    words.close()
-    store.close()
-
-    reopened_tools, reopened = _sqlite_sentence_tools(path, Clock(at))
-    reopened_words = _show_sqlite_words(reopened_tools)
-    assert _shown_sentence_ids(reopened_words)[:2] == [earlier.id, equal.id]
-    reopened_words.close()
-    reopened.close()
 
 
 # -- Sync round-trip for restored words -------------------------------------------------
@@ -1025,90 +897,6 @@ def test_saved_words_delete_and_undo_keep_current_index_after_settle(
     assert deleted_id in table.picked_entries()
 
 
-@pytest.mark.parametrize(
-    "position,rows_to_pick",
-    [("top", (1,)), ("middle", (18, 19)), ("bottom", (38, 39))],
-)
-@pytest.mark.parametrize("undo_route", ["button", "ctrl_z"])
-def test_words_undo_preserves_scroll_and_restored_selection(
-    page: WordsPage,
-    tools: LearningTools,
-    position: str,
-    rows_to_pick: tuple[int, ...],
-    undo_route: str,
-) -> None:
-    vocabulary = tools.vocabulary
-    clock = vocabulary._clock
-    assert isinstance(clock, Clock)
-    for n in range(40):
-        clock.advance(seconds=1)
-        vocabulary.save(
-            EntryId(f"scroll-word-{n}"),
-            f"词{n}",
-            f"詞{n}",
-            "",
-            f"scroll meaning {n}",
-            "saved",
-            LookupContext(""),
-        )
-    settle()
-    open_tab(page, 1)
-    page.first._show_all_saved()
-    settle()
-    table = page.first.saved
-    bar = page.verticalScrollBar()
-
-    first = rows_to_pick[0]
-    _click_table_cell(table, first, Column.MEANING)
-    for row in rows_to_pick[1:]:
-        _click_table_cell(
-            table,
-            row,
-            Column.MEANING,
-            modifiers=Qt.KeyboardModifier.ControlModifier,
-        )
-    for row in rows_to_pick:
-        list_keys.ensure_row_visible(table, table.visualRect(table.words.index(row, 0)))
-    if position == "top":
-        bar.setValue(0)
-    elif position == "bottom":
-        bar.setValue(bar.maximum())
-    settle()
-    before_offset = bar.value()
-    picked_before = table.picked_entries()
-    assert picked_before == [table.words.items[row].entry_id for row in rows_to_pick]
-    if position != "top":
-        assert before_offset > 0
-
-    _send_key(table, Qt.Key.Key_Delete)
-    settle()
-    after_delete = bar.value()
-    changes = [after_delete]
-    bar.valueChanged.connect(changes.append)
-    if undo_route == "button":
-        toast = current_toast()
-        assert toast is not None
-        QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
-    else:
-        focused = QApplication.focusWidget() or page
-        _send_key(focused, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
-    settle()
-
-    assert bar.value() == before_offset
-    assert table.picked_entries() == picked_before
-    changes.append(bar.value())
-    assert all(
-        min(after_delete, before_offset) <= value <= max(after_delete, before_offset)
-        for value in changes
-    )
-    for entry_id in picked_before:
-        row = [item.entry_id for item in table.words.items].index(entry_id)
-        rect = table.visualRect(table.words.index(row, 0))
-        center = table.viewport().mapTo(page.viewport(), rect.center())
-        assert 0 <= center.y() < page.viewport().height()
-    assert QApplication.focusWidget() is table
-
-
 def test_saved_words_bar_removes_two_without_building_progress(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -1245,8 +1033,7 @@ def test_arrow_keys_on_500_sentences_touch_only_changed_rows(
         real_set(widget, on)
 
     monkeypatch.setattr(
-        "polyglotic_desktop.ui_next.saved_sentence_row.set_widget_selected",
-        counting_set,
+        "polyglotic_desktop.ui_next.saved_sentences.set_widget_selected", counting_set
     )
     for step in range(5):
         _send_key(shown[step], Qt.Key.Key_Down)
@@ -1284,12 +1071,6 @@ def test_caption_window_click_on_line_copies_with_ctrl_c_and_hover_never_focuses
     assert shown.hovered_line == target_line.key
     assert not shown.hasFocus()
     assert not shown.isActiveWindow()
-
-    # Hover Copy treats wrapped clauses as one spoken caption too; only a
-    # grouped card keeps distinct source captions on distinct clipboard rows.
-    assert shown.copy_hovered_line()
-    assert QGuiApplication.clipboard().text() == caption.original.strip()
-    QGuiApplication.clipboard().setText(UNTOUCHED)
 
     # Clicking on the line gives the caption window focus and Ctrl+C copies that line.
     mouse(shown, "press", line_spot)

@@ -151,8 +151,7 @@ def test_a_right_click_on_a_caption_offers_its_two_copies(
 ) -> None:
     """A right-click on a caption (333; polyglotic-hq 1010): its menu, at
     once - the press doesn't wait in it - with Copy (its words, no heading)
-    Copy with translation, and Copy with time and language, the last as the
-    transcript writes it."""
+    and Copy with time and language, that one as the transcript writes it."""
     window.canvas.repaint()
     qapp.processEvents()
     line, _, rect = window.canvas.placed[0]  # not the newest
@@ -167,10 +166,9 @@ def test_a_right_click_on_a_caption_offers_its_two_copies(
     (menu,) = [shown for shown in window.findChildren(QMenu) if shown.isVisible()]
     assert [action.text() for action in menu.actions()] == [
         "Copy",
-        "Copy with translation",
         "Copy with time and language",
     ]
-    menu.actions()[2].trigger()
+    menu.actions()[1].trigger()
     assert copied() == paragraph(window, line) + "\n"
     assert window.notice.text() == "Copied 1 caption"
     menu.close()

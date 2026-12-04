@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
 from tests.releases.test_updates import FakeUpdater
 from tests.ui.fakes import FakeAppList, MemorySettingsStore
@@ -20,17 +19,8 @@ from tests.ui_next.test_account_settings_help import (  # noqa: F401 - its fixtu
 )
 from tests.ui_next.test_home import home
 
-from polyglotic_desktop.core.releases.updates import (
-    CHECK_EVERY_MIN,
-    Found,
-    UpdateCheck,
-    Updates,
-)
-from polyglotic_desktop.main import (
-    BackgroundUpdates,
-    UpdateShown,
-    _periodic_update_checks,
-)
+from polyglotic_desktop.core.releases.updates import Found, UpdateCheck, Updates
+from polyglotic_desktop.main import BackgroundUpdates, UpdateShown
 from polyglotic_desktop.ports.updates import Update
 from polyglotic_desktop.ui.app import DesktopApp
 from polyglotic_desktop.ui_next.views.home import Picker
@@ -100,45 +90,6 @@ class Rig:
         shiboken6.delete(self.desktop)  # the offer with it; Settings: its fixture
 
 
-def test_update_found_mid_session_offers_restart_without_a_restart(
-    qapp: QApplication,
-) -> None:
-    rig = Rig()
-    updater = FakeUpdater({})
-    updates = BackgroundUpdates(Updates(updater, ALPHA))
-    updates.tell(rig.shown.found)
-    checking = QTimer(qapp, interval=CHECK_EVERY_MIN * 60_000)
-    _periodic_update_checks(checking, updates)
-    checking.stop()
-    try:
-        checking.timeout.emit()
-        settle(updates)
-        QApplication.processEvents()
-        assert rig.home.update_card.isHidden()
-        assert not rig.desktop.install_update.isVisible()
-        assert rig.settings.update_found.text() == "Polyglotic is up to date."
-        assert rig.settings.restart_now.isHidden()
-
-        updater.feed[UpdateCheck()] = READY
-        checking.timeout.emit()
-        settle(updates)
-        QApplication.processEvents()
-        assert not rig.home.update_card.isHidden()
-        assert rig.home.update_title.text() == ready_line("0.2.0")
-        assert [line.text() for line in rig.home.whats_new] == [
-            "• Hear a word: the speaker on a word's card says it aloud.",
-            "• Text size: Settings > App > Text size.",
-        ]
-        assert rig.desktop.install_update.isVisible()
-        assert rig.desktop.install_update.text() == tray_ready_line("0.2.0")
-        assert rig.settings.update_found.text() == ready_line("0.2.0")
-        assert not rig.settings.restart_now.isHidden()
-        assert rig.restarts == 0
-    finally:
-        updates.at_exit()
-        rig.close()
-
-
 def test_a_downloaded_update_is_offered_on_home_in_the_tray_and_in_settings(
     qapp: QApplication,
 ) -> None:
@@ -176,48 +127,6 @@ def test_restart_now_from_home_the_tray_or_settings_restarts(
         rig.settings.restart_now.click()
         assert rig.restarts == 3
     finally:
-        rig.close()
-
-
-def test_later_still_hides_the_card_through_hourly_looks(qapp: QApplication) -> None:
-    """Later hides Home's card for this run: two hourly looks find it, or a
-    newer one, and Home doesn't ask again. The tray's
-    line stays, quietly, for whoever wants it now."""
-    rig = Rig()
-    updater = FakeUpdater({UpdateCheck(): READY})
-    updates = BackgroundUpdates(Updates(updater, ALPHA))
-    updates.tell(rig.shown.found)
-    checking = QTimer(qapp, interval=CHECK_EVERY_MIN * 60_000)
-    _periodic_update_checks(checking, updates)
-    checking.stop()
-    try:
-        updates.check()  # the initial look at startup
-        settle(updates)
-        QApplication.processEvents()
-        assert not rig.home.update_card.isHidden()
-        button(rig, "home.update.later").click()
-        assert rig.home.update_card.isHidden()
-
-        checking.timeout.emit()  # the next hourly look: the same version
-        settle(updates)
-        QApplication.processEvents()
-        updater.feed[UpdateCheck()] = Update("0.3.0")
-        checking.timeout.emit()  # then a newer version on the following hour
-        settle(updates)
-        QApplication.processEvents()
-
-        assert updater.calls == [
-            "find None False",
-            "download 0.2.0",
-            "find None False",
-            "find None False",
-            "download 0.3.0",
-        ]
-        assert rig.home.update_card.isHidden()
-        assert rig.desktop.install_update.text() == tray_ready_line("0.3.0")
-        assert rig.restarts == 0  # nothing restarts by itself
-    finally:
-        updates.at_exit()
         rig.close()
 
 

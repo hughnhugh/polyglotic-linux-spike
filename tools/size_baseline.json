@@ -325,7 +325,7 @@
   "src/polyglotic_desktop/ui_next/caption_selection.py": 311,
   "src/polyglotic_desktop/ui_next/caption_set_up.py": 262,
   "src/polyglotic_desktop/ui_next/caption_surface.py": 120,
-  "src/polyglotic_desktop/ui_next/caption_window.py": 11074,
+  "src/polyglotic_desktop/ui_next/caption_window.py": 10990,
   "src/polyglotic_desktop/ui_next/caption_windows.py": 2303,
   "src/polyglotic_desktop/ui_next/capture_status.py": 69,
   "src/polyglotic_desktop/ui_next/colour_controls.py": 715,
@@ -439,5 +439,5 @@
   "src/polyglotic_desktop/ui_next/word_classes.py": 198,
   "src/polyglotic_desktop/ui_next/word_speech.py": 231,
   "src/polyglotic_desktop/ui_next/word_table.py": 741,
-  "src/polyglotic_desktop/ui_next/words_page.py": 1848
+  "src/polyglotic_desktop/ui_next/words_page.py": 1796
 }

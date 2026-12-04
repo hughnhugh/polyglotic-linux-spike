@@ -665,7 +665,7 @@ def _drawn(readings: Sequence[Placed], font: QFont) -> QTextLayout:
     kept = _DRAWN.get(id(readings))
     if kept is not None and kept[0] is readings and kept[1] == key:
         return kept[2]
-    if len(_DRAWN) > DRAWN_KEPT:
+    if len(_DRAWN) >= DRAWN_KEPT:
         _DRAWN.clear()
     layout = QTextLayout(_BREAK.join(reading.text for reading in readings), font)
     layout.setCacheEnabled(True)

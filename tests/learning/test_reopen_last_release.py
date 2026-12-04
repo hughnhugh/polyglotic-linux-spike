@@ -1,4 +1,4 @@
-"""Release 0.1.13's response to the current learning store."""
+"""Release 0.1.13's response to a version 13 learning store."""
 
 import hashlib
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from polyglotic_desktop.adapters.sqlite_learning import VERSION, SqliteLearningStore
+from polyglotic_desktop.adapters.sqlite_learning import SqliteLearningStore
 
 LAST_RELEASE = "29173f36f"
 
@@ -17,10 +17,10 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_last_release_refuses_newer_learning_store_and_leaves_it_unharmed(
+def test_last_release_refuses_version_13_cleanly_and_leaves_it_unharmed(
     tmp_path: Path,
 ) -> None:
-    """0.1.13 refuses the current store version without writing to the store."""
+    """0.1.13 cannot open v13: it reports the newer-data refusal without writing."""
     checkout = subprocess.run(
         ["git", "cat-file", "-e", f"{LAST_RELEASE}^{{commit}}"],
         capture_output=True,
@@ -64,6 +64,6 @@ else:
     outcome = json.loads(opened.stdout)
     assert outcome == {
         "type": "LearningStoreFormatError",
-        "message": f"learning data version {VERSION}; this app reads up to 11",
+        "message": "learning data version 13; this app reads up to 11",
     }
     assert _digest(path) == before

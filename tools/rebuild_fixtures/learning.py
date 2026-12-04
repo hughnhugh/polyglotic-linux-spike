@@ -658,12 +658,6 @@ def _record_into(out: Path) -> None:
     out.mkdir(parents=True)
     _write_dictionaries(out)
     _write_profile(out)
-    # profile-v11 is a captured production profile, not a sample to rewrite
-    # with today's schema.  Keep its historical writer version; the remaining
-    # recordings open disposable copies of it through today's migrations.
-    historical_profile = DEFAULT_OUT / "profile-v11.sqlite"
-    if out != DEFAULT_OUT and historical_profile.exists():
-        shutil.copyfile(historical_profile, out / historical_profile.name)
     _write_card_views(out)
     _write_cards_and_exports(out)
     _write_learning_answers(out)

@@ -120,9 +120,10 @@ from dataclasses import replace
 from functools import partial
 from time import perf_counter
 
+import shiboken6
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 
 from polyglotic_desktop.core.lexicon.entries import DictionaryEntry
 from polyglotic_desktop.core.listening.captions import (
@@ -569,6 +570,14 @@ class CaptionWindows(QObject):
                 deleted = True
                 delete()
 
+        cards: list[EndSessionCard] = []
+
+        def choose(discard: bool) -> None:
+            # One end, one choice: every window's card shows it (1889)
+            for each in cards:
+                if shiboken6.isValid(each) and each.isVisible():
+                    (EndSessionCard.dont_keep if discard else EndSessionCard.undo)(each)
+
         for window in self.windows.values():
             card = EndSessionCard(
                 window,
@@ -578,8 +587,15 @@ class CaptionWindows(QObject):
                 game_kept=game_kept,
                 never_keep_game=never_keep_game,
             )
+            card.dont_keep = partial(choose, True)  # type: ignore[method-assign]
+            card.undo = partial(choose, False)  # type: ignore[method-assign]
+            first = card.findChild(QPushButton, "caption.end_session.dont_keep")
+            if first is not None:  # made before the card was one of these
+                first.clicked.disconnect()
+                first.clicked.connect(card.dont_keep)
             card.show()
             card.raise_()
+            cards.append(card)
             self._end_cards.append(card)
 
     def set_captioned(self, captioned: Sequence[tuple[str, SourceId]]) -> None:
@@ -756,9 +772,7 @@ class CaptionWindows(QObject):
             lambda line: self.transcript_wanted.emit(window.key, line)
         )
         window.line_speaker = self.line_speaker
-        # History is wired after the interface is built.  Resolve through the
-        # manager so a window made during that build sees the later wiring.
-        window.line_for = lambda caption_id: self.line_for(caption_id)
+        window.line_for = self.line_for
         if self.line_speaker is not None:
             self.line_speaker.changed.connect(window.sync_line_listen)
         window.join_wanted.connect(lambda: self.join(window.key))

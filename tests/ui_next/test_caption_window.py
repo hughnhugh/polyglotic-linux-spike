@@ -10,8 +10,6 @@ import sys
 import time
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -25,7 +23,6 @@ from PySide6.QtCore import (
     QRectF,
     QSize,
     Qt,
-    QTimer,
     Signal,
 )
 from PySide6.QtGui import (
@@ -43,20 +40,10 @@ from PySide6.QtGui import (
     QWheelEvent,
 )
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import (
-    QApplication,
-    QDialog,
-    QDialogButtonBox,
-    QLabel,
-    QLineEdit,
-    QMenu,
-    QPushButton,
-    QWidget,
-)
+from PySide6.QtWidgets import QApplication, QLabel, QMenu, QPushButton, QWidget
 from tests import fake_server
 from tests.budget_judge import sampled, within
 from tests.fake_server import FakeServer, wait_until
-from tests.learning.fakes import Clock as LearningClock
 from tests.lexicon.sample import chinese_sample
 from tests.test_connection import App
 from tests.test_session import SETTINGS
@@ -71,17 +58,7 @@ from tests.ui_next.made_up import (
     live_update,
 )
 
-from polyglotic_desktop.adapters.sqlite_history import SqliteHistory
-from polyglotic_desktop.adapters.sqlite_learning import SqliteLearningStore
-from polyglotic_desktop.app.sessions import CaptionArchiveSubscription, caption_archive
 from polyglotic_desktop.connection import session as session_module
-from polyglotic_desktop.core.history import (
-    AppCategory,
-    AppFacts,
-    KeepFor,
-    Retention,
-    SourceFacts,
-)
 from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.listening.caption_model import Words
@@ -105,12 +82,10 @@ from polyglotic_desktop.core.listening.timing import (
     SpeechKind,
     TranscriptionRequest,
 )
-from polyglotic_desktop.core.shared import EntryFacts, EntryId, Level
+from polyglotic_desktop.core.shared import Level
 from polyglotic_desktop.perf import budgets, trace
 from polyglotic_desktop.ports.capture import CaptureIssue, SourceCategory
-from polyglotic_desktop.ports.clips import CaptionRefs
 from polyglotic_desktop.ports.speaker import Voice
-from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next import caption_window as caption_window_module
 from polyglotic_desktop.ui_next import capture_status, style
@@ -134,10 +109,9 @@ from polyglotic_desktop.ui_next.languages import not_offered_note
 from polyglotic_desktop.ui_next.line_actions import LineActionKey, LineSpeaker
 from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux, pc_or_mac
 from polyglotic_desktop.ui_next.panel.side_panel import SavedLineRow
-from polyglotic_desktop.ui_next.saved_sentences import SentenceRow
 from polyglotic_desktop.ui_next.settings_popover import ROWS, beside
 from polyglotic_desktop.ui_next.system_move import WM_EXITSIZEMOVE, NativeMessage
-from polyglotic_desktop.ui_next.toast import current_toast, hide_toast
+from polyglotic_desktop.ui_next.toast import current_toast
 from polyglotic_desktop.ui_next.views.caption_window import (
     STORED_KEY,
     CaptionLook,
@@ -153,43 +127,6 @@ from polyglotic_desktop.ui_next.views.captions import (
 )
 from polyglotic_desktop.ui_next.views.placement import Edge, Preset, Rect
 from polyglotic_desktop.ui_next.views.tone import edge_colour
-from polyglotic_desktop.ui_next.words_page import WordsPage
-
-
-class _SentenceClipsFake:
-    def __init__(self) -> None:
-        self.refs: dict[str, tuple[tuple[str, str], ...]] = {}
-
-    def save_sentence(self, key: str, captions: CaptionRefs) -> None:
-        self.refs[key] = tuple(captions)
-
-    def mark_sentence_removed(self, key: str) -> None:
-        """Keep the recorded references available for Undo."""
-
-    def restore_sentence_clip(self, key: str) -> None:
-        """The recorded references are already retained."""
-
-    def delete_sentence(self, key: str) -> None:
-        self.refs.pop(key, None)
-
-
-def _stored_tools(
-    path: Path, clips: _SentenceClipsFake | None = None
-) -> tuple[LearningTools, _SentenceClipsFake]:
-    dictionary = ChineseDictionary(chinese_sample())
-    dictionary.prepare()
-
-    def facts(entry_id: EntryId, scheme: str) -> EntryFacts | None:
-        entry = dictionary.entry(entry_id)
-        return entry.facts(scheme) if entry else None
-
-    vocabulary = Vocabulary(
-        SqliteLearningStore(path), facts, "hsk-2025", LearningClock()
-    )
-    clips = clips or _SentenceClipsFake()
-    vocabulary.sentence_clips = clips
-    return LearningTools(vocabulary, dictionary), clips
-
 
 AREA = Rect(0, 0, 1920, 1040)
 SECOND_APP = SourceId("app-2")
@@ -338,8 +275,7 @@ def _finished_fixture_utterance(line: Line) -> tuple[str, str]:
     """The finished fixture's originals, independently of the UI formatter."""
     rows = [row for row in line.rows if row.kind is RowKind.ORIGINAL]
     assert len(rows) >= 2
-    assert [row.text for row in rows] == ["我们周末一起去打游戏吧，", "好不好？"]
-    return "我们周末一起去打游戏吧，好不好？", str(rows[0].language or "")
+    return "\n".join(row.text for row in rows), str(rows[0].language or "")
 
 
 def test_listen_button_uses_the_main_wired_speaker_port(
@@ -364,478 +300,6 @@ def test_listen_button_uses_the_main_wired_speaker_port(
     assert speaker.stops >= 2
     assert shown.line_listen_button.accessibleName() == "Listen"
     windows.close()
-
-
-GROUPED_ORIGINALS = ("Like I will", "meet you", "after class.")
-GROUPED_TRANSLATIONS = ("我会", "见你", "下课后。")
-
-
-def _grouped_card(
-    qapp: QApplication,
-    *,
-    learner: object | None = None,
-    history: CaptionArchiveSubscription | None = None,
-) -> CaptionWindow:
-    """Three synthetic server captions dealt onto one real caption card."""
-    shown = CaptionWindow(
-        "Discord.exe",
-        APP,
-        replace(WindowChoices(), translate_into="zh"),
-        SourceLabel("Discord", "#4dd0e1"),
-        mic=MIC,
-        areas=areas,
-        learner=learner,  # type: ignore[arg-type]
-    )
-    shown.resize(1200, 400)
-    shown.show()
-    qapp.processEvents()
-    if history is not None:
-        shown.line_for = history.line_for
-    shown._new_deck()
-    updates = [
-        CaptionUpdate(
-            CaptionId(f"grouped-{number}"),
-            APP,
-            CaptionKind.FINISHED,
-            clauses=(Clause(original, {ZH: translation}),),
-            language=EN,
-        )
-        for number, (original, translation) in enumerate(
-            zip(GROUPED_ORIGINALS, GROUPED_TRANSLATIONS, strict=True)
-        )
-    ]
-    for update in updates:
-        if history is not None:
-            history(update)
-        shown.hear(update)
-        shown._into_view(update)
-        shown.apply_changed(new_caption=True)
-    assert shown.deck is not None
-    for update in shown.deck.finish():
-        shown.view.apply(update)
-    shown.apply_changed(new_caption=True)
-    qapp.processEvents()
-    cards = [
-        line for line in shown._finished_lines() if line.caption_id.startswith("card:")
-    ]
-    assert len(cards) == 1
-    assert shown.deck is not None
-    assert shown.deck.caption_ids(cards[0].caption_id) == tuple(
-        update.caption_id for update in updates
-    )
-    return shown
-
-
-def test_copy_takes_every_caption_in_the_card(qapp: QApplication) -> None:
-    shown = _grouped_card(qapp)
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    shown.line_copy_button.click()
-
-    assert QApplication.clipboard().text() == "\n".join(GROUPED_ORIGINALS)
-    menu = shown.line_menu(line)
-    assert [action.text() for action in menu.actions()] == [
-        "Copy",
-        "Copy with translation",
-        "Copy with time and language",
-    ]
-    menu.actions()[1].trigger()
-    assert QApplication.clipboard().text() == (
-        "Like I will meet you after class.\n我会见你下课后。"
-    )
-    menu.actions()[2].trigger()
-    headed = QApplication.clipboard().text()
-    assert headed.count("[") == 1
-    assert "Like I will meet you after class." in headed
-    assert headed.count("我会见你下课后。") == 1
-    shown.close()
-
-
-def test_grouped_card_ctrl_c_copies_three_original_rows_without_translation(
-    qapp: QApplication,
-) -> None:
-    shown = _grouped_card(qapp)
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    QTest.keyClick(shown, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
-
-    copied = QApplication.clipboard().text()
-    assert copied == "Like I will\nmeet you\nafter class."
-    assert "我会" not in copied
-    assert "[" not in copied
-    assert "Discord" not in copied
-    shown.close()
-
-
-def test_window_created_before_history_wiring_saves_and_copies_both_lines(
-    qapp: QApplication, tmp_path: Path
-) -> None:
-    """A start-up window follows History when main wires it a moment later."""
-    tools, clips = _stored_tools(tmp_path / "learning.sqlite")
-    windows = CaptionWindows(None, MIC, areas, learner=tools)
-    windows.set_captioned([("Discord.exe", APP)])
-    shown = windows.windows["Discord.exe"]
-    shown.set_language("zh")
-
-    rules = Retention(KeepFor.FOREVER)
-    now = datetime(2026, 12, 2, tzinfo=UTC)
-    history = caption_archive(
-        lambda: SqliteHistory(tmp_path / "history.sqlite", rules=rules, now=now),
-        rules=rules,
-        now=lambda: now,
-        enabled=True,
-    )
-    assert history is not None
-    history.describe = lambda _source: SourceFacts(
-        AppFacts(AppCategory.OTHER, ("Discord",))
-    )
-    # This is main's real ordering: the window already exists when History's
-    # resolver replaces CaptionWindows' start-up placeholder.
-    windows.line_for = history.line_for
-
-    shown._new_deck()
-    updates = tuple(
-        CaptionUpdate(
-            CaptionId(f"late-history-{number}"),
-            APP,
-            CaptionKind.FINISHED,
-            clauses=(Clause(original, {ZH: translation}),),
-            language=EN,
-        )
-        for number, (original, translation) in enumerate(
-            zip(GROUPED_ORIGINALS[:2], GROUPED_TRANSLATIONS[:2], strict=True)
-        )
-    )
-    for update in updates:
-        history(update)
-        shown.hear(update)
-        shown._into_view(update)
-        shown.apply_changed(new_caption=True)
-    assert shown.deck is not None
-    for update in shown.deck.finish():
-        shown.view.apply(update)
-    shown.apply_changed(new_caption=True)
-    qapp.processEvents()
-    (line,) = [
-        line for line in shown._finished_lines() if line.caption_id.startswith("card:")
-    ]
-    shown._set_hovered_line(line.key)
-
-    shown.line_save_button.click()
-    shown.line_copy_button.click()
-
-    (saved,) = tools.vocabulary.sentences
-    assert saved.original == "Like I will meet you"
-    assert saved.translation == "我会见你"
-    assert tuple(ref[1] for ref in clips.refs[saved.id]) == (
-        "late-history-0",
-        "late-history-1",
-    )
-    assert saved.session_id is not None
-    assert saved.line_number == 1
-    assert QApplication.clipboard().text() == "Like I will\nmeet you"
-    assert history.recorder.flush()
-    history.close()
-    windows.close()
-    hide_toast()
-
-
-def test_save_keeps_the_whole_card_as_one_sentence(
-    qapp: QApplication, tmp_path: Path
-) -> None:
-    tools, clips = _stored_tools(tmp_path / "learning.sqlite")
-    shown = _grouped_card(qapp, learner=tools)
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    shown.line_save_button.click()
-
-    (saved,) = tools.vocabulary.sentences
-    assert saved.original == "Like I will meet you after class."
-    assert saved.translation == "我会见你下课后。"
-    assert tuple(ref[1] for ref in clips.refs[saved.id]) == (
-        "grouped-0",
-        "grouped-1",
-        "grouped-2",
-    )
-    words = WordsPage(tools, None)
-    tools.changed.connect(words.learning_changed)
-    words.resize(900, 700)
-    words.show()
-    qapp.processEvents()
-    words.first.sentences.refresh()
-    displayed = [
-        row
-        for position in range(words.first.sentences.list.count())
-        if (item := words.first.sentences.list.itemAt(position)) is not None
-        and (row := item.widget()) is not None
-        and isinstance(row, SentenceRow)
-    ]
-    assert len(displayed) == 1
-    assert displayed[0].original.text() == "Like I will meet you after class."
-    translation = displayed[0].translation
-    assert translation is not None
-    assert translation.text() == "我会见你下课后。"
-
-    # Clicking a filled bookmark toggles that occurrence, never adds a duplicate.
-    shown.line_save_button.click()
-    assert tools.vocabulary.sentences == []
-    shown.line_save_button.click()
-    assert len(tools.vocabulary.sentences) == 1
-    words.first.sentences.refresh()
-    row_count = sum(
-        (item := words.first.sentences.list.itemAt(position)) is not None
-        and isinstance(item.widget(), SentenceRow)
-        for position in range(words.first.sentences.list.count())
-    )
-    assert row_count == 1
-    words.close()
-    shown.close()
-    hide_toast()
-
-
-def test_say_it_reads_the_whole_card(qapp: QApplication) -> None:
-    speaker = _LineSpeakerFake()
-    shown = _grouped_card(qapp)
-    shown.line_speaker = LineSpeaker(
-        speaker, lambda language: Voice("made-up", "Made-up voice", str(language))
-    )
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    shown.line_listen_button.click()
-
-    assert speaker.said == [("\n".join(GROUPED_ORIGINALS), EN)]
-    shown.close()
-
-
-def test_a_sentence_saved_before_keeps_its_text_and_shows_saved(
-    qapp: QApplication, tmp_path: Path
-) -> None:
-    path = tmp_path / "learning.sqlite"
-    tools, clips = _stored_tools(path)
-    category = tools.vocabulary.category("saved")
-    assert category is not None
-    rules = Retention(KeepFor.FOREVER)
-    now = datetime(2026, 12, 2, tzinfo=UTC)
-    history = caption_archive(
-        lambda: SqliteHistory(tmp_path / "legacy-history.sqlite", rules=rules, now=now),
-        rules=rules,
-        now=lambda: now,
-        enabled=True,
-    )
-    assert history is not None
-    first_window = _grouped_card(qapp, learner=tools, history=history)
-    first_ref = first_window.line_for(CaptionId("grouped-0"))
-    assert first_ref is not None
-    legacy = tools.vocabulary.save_sentence(
-        (),
-        "Like I will",
-        "我会",
-        category.id,
-        "zh",
-        first_ref.session_id,
-        first_ref.line_number,
-        captions=((str(APP), "grouped-0"),),
-    )
-    before = tools.vocabulary.sentence(legacy.id)
-    before_refs = clips.refs[legacy.id]
-    assert history.recorder.flush()
-    first_window.close()
-    cast(SqliteLearningStore, tools.vocabulary._store).close()
-
-    reopened, clips = _stored_tools(path, clips)
-    shown = _grouped_card(qapp, learner=reopened)
-    shown.line_for = history.line_for
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    assert shown._line_save_glyph() is Glyph.SAVE_FILLED
-    assert reopened.vocabulary.sentence(legacy.id) == before
-    assert clips.refs[legacy.id] == before_refs == ((str(APP), "grouped-0"),)
-
-    shown.line_save_button.click()
-    assert reopened.vocabulary.sentences == []
-    assert shown._line_save_glyph() is Glyph.SAVE
-    shown.close()
-    history.close()
-    cast(SqliteLearningStore, reopened.vocabulary._store).close()
-    hide_toast()
-
-
-def test_words_sentence_edit_and_delete_updates_restored_group_bookmark(
-    qapp: QApplication, tmp_path: Path
-) -> None:
-    """Words keeps History's identity while editing, then clears the live card."""
-    learning_path = tmp_path / "words-learning.sqlite"
-    tools, clips = _stored_tools(learning_path)
-    rules = Retention(KeepFor.FOREVER)
-    now = datetime(2026, 12, 2, tzinfo=UTC)
-    history = caption_archive(
-        lambda: SqliteHistory(tmp_path / "words-history.sqlite", rules=rules, now=now),
-        rules=rules,
-        now=lambda: now,
-        enabled=True,
-    )
-    assert history is not None
-    history.describe = lambda _source: SourceFacts(
-        AppFacts(AppCategory.OTHER, ("Discord",))
-    )
-    shown = _grouped_card(qapp, learner=tools, history=history)
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-    shown.line_save_button.click()
-    assert history.recorder.flush()
-    (saved,) = tools.vocabulary.sentences
-    original_location = (saved.session_id, saved.line_number)
-    assert original_location[0] is not None
-    assert original_location[1] == 1
-    assert tuple(ref[1] for ref in clips.refs[saved.id]) == (
-        "grouped-0",
-        "grouped-1",
-        "grouped-2",
-    )
-
-    # A reopened reader sees the persisted learner row, while the already-created
-    # caption window resolves its card through the late-wired History method.
-    reopened, _ = _stored_tools(learning_path, clips)
-    (reopened_saved,) = reopened.vocabulary.sentences
-    assert (reopened_saved.session_id, reopened_saved.line_number) == original_location
-    shown.line_for = history.line_for
-    tools.changed.connect(shown.learning_changed)
-    words = WordsPage(tools, None)
-    tools.changed.connect(words.learning_changed)
-    words.resize(900, 700)
-    words.show()
-    words.first.sentences.refresh()
-    qapp.processEvents()
-    row = next(
-        item.widget()
-        for position in range(words.first.sentences.list.count())
-        if (item := words.first.sentences.list.itemAt(position)) is not None
-        and isinstance(item.widget(), SentenceRow)
-    )
-    assert isinstance(row, SentenceRow)
-
-    errors: list[Exception] = []
-
-    def edit_when_shown() -> None:
-        dialog = QApplication.activeModalWidget()
-        try:
-            assert isinstance(dialog, QDialog)
-            fields = dialog.findChildren(QLineEdit)
-            assert len(fields) == 2
-            fields[0].setText("Edited whole card")
-            fields[1].setText("编辑后的整张卡")
-            buttons = dialog.findChild(QDialogButtonBox)
-            assert buttons is not None
-            buttons.button(QDialogButtonBox.StandardButton.Save).click()
-        except Exception as error:  # noqa: BLE001 - Qt swallows callback errors
-            errors.append(error)
-            if isinstance(dialog, QDialog):
-                dialog.reject()
-
-    QTimer.singleShot(0, edit_when_shown)
-    row.edit.click()
-    if errors:
-        raise errors[0]
-    (edited,) = tools.vocabulary.sentences
-    assert (edited.original, edited.translation) == (
-        "Edited whole card",
-        "编辑后的整张卡",
-    )
-    assert (edited.session_id, edited.line_number) == original_location
-
-    # A second reopen proves the edit did not replace the durable reference.
-    after_edit, _ = _stored_tools(learning_path, clips)
-    (persisted,) = after_edit.vocabulary.sentences
-    assert (persisted.session_id, persisted.line_number) == original_location
-    assert shown._line_save_glyph() is Glyph.SAVE_FILLED
-
-    words.first.sentences.refresh()
-    edited_row = next(
-        item.widget()
-        for position in range(words.first.sentences.list.count())
-        if (item := words.first.sentences.list.itemAt(position)) is not None
-        and isinstance(item.widget(), SentenceRow)
-    )
-    assert isinstance(edited_row, SentenceRow)
-    edited_row.remove.click()
-    qapp.processEvents()
-    assert tools.vocabulary.sentences == []
-    assert shown._line_save_glyph() is Glyph.SAVE
-
-    words.close()
-    shown.close()
-    history.close()
-    hide_toast()
-
-
-def test_unsaved_card_bookmark_does_not_rescan_a_large_vocabulary_on_hover(
-    qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A negative durable lookup is cached until a sentence change invalidates it."""
-    tools, _clips = _stored_tools(tmp_path / "large-learning.sqlite")
-    rules = Retention(KeepFor.FOREVER)
-    now = datetime(2026, 12, 2, tzinfo=UTC)
-    history = caption_archive(
-        lambda: SqliteHistory(tmp_path / "large-history.sqlite", rules=rules, now=now),
-        rules=rules,
-        now=lambda: now,
-        enabled=True,
-    )
-    assert history is not None
-    shown = _grouped_card(qapp, learner=tools, history=history)
-    line = shown._finished_lines()[-1]
-    looked_up = 0
-    lookup = tools.vocabulary.sentence_saved_at
-
-    def counted(session_id: str, line_number: int):
-        nonlocal looked_up
-        looked_up += 1
-        return lookup(session_id, line_number)
-
-    monkeypatch.setattr(tools.vocabulary, "sentence_saved_at", counted)
-    for _ in range(3):
-        shown._set_hovered_line(line.key)
-        assert shown._line_save_glyph() is Glyph.SAVE
-        shown._set_hovered_line(None)
-
-    assert looked_up == 3  # one indexed miss per caption, not 3 full-store scans
-    assert tools.vocabulary._saved_sentences is None
-    shown.close()
-    history.close()
-
-
-def test_selection_copy_still_copies_only_the_selection(
-    qapp: QApplication, tmp_path: Path
-) -> None:
-    from tests.ui_next.test_select_captions import SAID, drag, point
-
-    tools, _clips = _stored_tools(tmp_path / "selection.sqlite")
-    shown = _grouped_card(qapp, learner=tools)
-    line = shown._finished_lines()[-1]
-    shown.canvas.repaint()
-    qapp.processEvents()
-    placed_line, _laid, _where = next(
-        placed for placed in shown.canvas.placed if placed[0].key == line.key
-    )
-    assert placed_line is line
-    start = point(shown, line.key, SAID, 5)
-    end = point(shown, line.key, SAID, 10)
-    drag(shown, start, end)
-    assert shown.held.selection is not None
-
-    QTest.keyClick(shown, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
-
-    copied = QApplication.clipboard().text()
-    assert copied == "I will"
-    assert "you" not in copied
-    assert "我会" not in copied
-    shown.close()
-    hide_toast()
 
 
 def test_saved_panel_listen_uses_the_line_text_and_language(

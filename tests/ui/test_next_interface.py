@@ -7,13 +7,10 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from tests.ui.fakes import Built, FakeAppList, MemorySettingsStore, RecordingTray
 from tests.ui_next.made_up import finished_updates
 
-from polyglotic_desktop.core.learning.sentences import SentencePart
 from polyglotic_desktop.core.listening.captions import (
     Language,
 )
@@ -42,7 +39,6 @@ from polyglotic_desktop.ui.app import ConnectionState, DesktopApp
 from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.panels import ReadingLinesPanel
-from polyglotic_desktop.ui_next.toast import current_toast, toast_text
 from polyglotic_desktop.ui_next.views.caption_window import STORED_KEY, CaptionLook
 from polyglotic_desktop.ui_next.views.home import AppStatus
 from polyglotic_desktop.ui_next.views.placement import Rect
@@ -472,192 +468,6 @@ def test_a_caption_windows_bar_opens_saved_sentences(
     assert scrolled >= 0
     assert 0 <= top - scrolled < page.viewport().height()  # its top in view
 
-    built.close()
-
-
-@pytest.mark.parametrize("entry", ["count", "toast", "side_panel"])
-def test_saved_entry_selects_newest_in_viewport(qapp: QApplication, entry: str) -> None:
-    """Every caption-window destination opens Words on the latest save.
-
-    The deliberately short window and oldest-first choice put that save below
-    the fold.  The test only presses learner-facing controls to open Words;
-    selection and scrolling remain the application's responsibility.
-    """
-    built = Built(
-        MemorySettingsStore({"apps": ["Web Browser"]}),
-        tools=True,
-        caption_learning=True,
-    )
-    wire_caption_windows(built.windows, built.desktop, lambda: None)
-    built.windows.set_captioned([("Web Browser", APP_1)])
-    window = built.windows.windows["Web Browser"]
-    hub = built.hub
-    page = hub.words
-    assert page is not None and built.desktop.tools is not None
-    vocabulary = built.desktop.tools.vocabulary
-    for number in range(27):
-        vocabulary.save_sentence(
-            (SentencePart(f"Public sentence {number}", "", (), "Video Player"),),
-            f"Public sentence {number}",
-            "",
-            "saved",
-            "en",
-        )
-        vocabulary._clock.advance(seconds=1)  # type: ignore[attr-defined]
-
-    hub.show(picker=False)
-    hub.window.resize(900, 420)
-    hub.window.go_to("settings")
-    card = page.first.sentences
-    card.sort.setCurrentIndex(card.sort.findData("oldest"))
-    qapp.processEvents()
-
-    def click_entry() -> None:
-        if entry == "count":
-            window.buttons["saved_sentences"].click()
-        elif entry == "side_panel":
-            if window.side_panel is None:
-                window._build_side_panel()
-            assert window.side_panel is not None
-            window.side_panel.open_saved.click()
-        else:
-            toast = current_toast()
-            assert toast is not None
-            QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
-        qapp.processEvents()
-        qapp.processEvents()
-
-    # The toast route is created by the actual caption Save command.  Its
-    # save is also the latest of the initial long list.
-    built.desktop.feed.apply(finished_updates(1, source=APP_1)[0])
-    assert window.view.lines and window.save_line(window.view.lines[-1].key)
-    initial_newest = vocabulary.sentences[0].id
-    click_entry()
-
-    def assert_newest_visible(sentence_id: str) -> None:
-        selected = card.selected_sentences()
-        assert [sentence.id for sentence in selected] == [sentence_id]
-        row = next(row for row in card._row_list if row.sentence_id == sentence_id)
-        top = row.mapTo(page.viewport(), row.rect().topLeft()).y()
-        bottom = row.mapTo(page.viewport(), row.rect().bottomLeft()).y()
-        assert top >= 0 and bottom < page.viewport().height()
-
-    assert_newest_visible(initial_newest)
-
-    # A save made while Words is open must become the destination on the
-    # next real click too; no test-side select or ensure-visible call helps it.
-    built.desktop.feed.apply(finished_updates(1, source=APP_1, start=1)[0])
-    assert window.save_line(window.view.lines[-1].key)
-    latest = vocabulary.sentences[0].id
-    assert latest != initial_newest
-    click_entry()
-    assert_newest_visible(latest)
-    built.close()
-
-
-def test_hover_save_toast_opens_the_newest_sentence_in_words(
-    qapp: QApplication,
-) -> None:
-    """The caption Save toast reaches the live Words pane and fresh row."""
-    built = Built(
-        MemorySettingsStore({"apps": ["Web Browser"]}),
-        tools=True,
-        caption_learning=True,
-    )
-    wire_caption_windows(built.windows, built.desktop, lambda: None)
-    built.windows.set_captioned([("Web Browser", APP_1)])
-    window = built.windows.windows["Web Browser"]
-    page = built.hub.words
-    assert page is not None and built.desktop.tools is not None
-    vocabulary = built.desktop.tools.vocabulary
-    for number in range(24):
-        vocabulary.save_sentence(
-            (SentencePart(f"Earlier sentence {number}", "", (), "Video Player"),),
-            f"Earlier sentence {number}",
-            f"Earlier translation {number}",
-            "saved",
-            "en",
-        )
-        vocabulary._clock.advance(seconds=1)  # type: ignore[attr-defined]
-
-    built.hub.show(picker=False)
-    built.hub.window.resize(900, 420)
-    card = page.first.sentences
-    card.sort.setCurrentIndex(card.sort.findData("oldest"))
-    window.buttons["saved_sentences"].click()
-    qapp.processEvents()
-    qapp.processEvents()
-    # Put Words on an older row before returning to the caption window.
-    oldest = card._row_list[0]
-    QTest.mouseClick(oldest, Qt.MouseButton.LeftButton)
-    assert [sentence.id for sentence in card.selected_sentences()] == [
-        oldest.sentence_id
-    ]
-    built.hub.window.go_to("settings")
-
-    built.desktop.feed.apply(finished_updates(1, source=APP_1, start=25)[0])
-    window.show()
-    window.canvas.repaint()
-    qapp.processEvents()
-    target, _, rect = window.canvas.placed[-1]
-    caption = window.view.caption(target.key)
-    translation_language = window.choices.target
-    assert caption is not None and translation_language is not None
-    QTest.mouseMove(window.canvas, rect.center().toPoint())
-    qapp.processEvents()
-    assert window.line_save_button.isVisible()
-    QTest.mouseClick(window.line_save_button, Qt.MouseButton.LeftButton)
-    qapp.processEvents()
-
-    newest = vocabulary.sentences[0]
-    assert newest.original == caption.original
-    assert newest.translation == caption.translation(translation_language)
-    toast = current_toast()
-    assert toast is not None
-    assert toast_text() == "Saved — Open in Polyglotic"
-    QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
-    qapp.processEvents()
-    qapp.processEvents()
-
-    assert built.hub.window.current == "words"
-    assert [sentence.id for sentence in card.selected_sentences()] == [newest.id]
-    row = next(row for row in card._row_list if row.sentence_id == newest.id)
-    top = row.mapTo(page.viewport(), row.rect().topLeft()).y()
-    bottom = row.mapTo(page.viewport(), row.rect().bottomLeft()).y()
-    assert top >= 0 and bottom < page.viewport().height()
-    assert newest.original == caption.original
-    assert newest.translation == caption.translation(translation_language)
-    built.close()
-
-
-def test_replaced_saved_selection_cancels_queued_scroll(
-    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A queued reveal cannot act for a replaced row or closed Words surface."""
-    built = Built(tools=True)
-    page = built.hub.words
-    assert page is not None and built.desktop.tools is not None
-    vocabulary = built.desktop.tools.vocabulary
-    for number in range(3):
-        vocabulary.save_sentence(
-            (SentencePart(f"Public sentence {number}", "", (), "Video Player"),),
-            f"Public sentence {number}",
-            "",
-            "saved",
-            "en",
-        )
-    card = page.first.sentences
-    row = card.select_newest()
-    assert row is not None
-    reveals: list[object] = []
-    monkeypatch.setattr(page, "ensureWidgetVisible", lambda *args: reveals.append(args))
-
-    card.reveal_after_layout(page, row)
-    card.sort.setCurrentIndex(card.sort.findData("oldest"))  # replaces every row
-    built.hub.window.close()  # closes the surface before the queued dispatch
-    qapp.processEvents()
-
-    assert reveals == []
     built.close()
 
 

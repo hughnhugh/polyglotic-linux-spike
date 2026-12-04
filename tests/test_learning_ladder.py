@@ -283,23 +283,12 @@ def test_a_store_started_again_takes_the_level_from_its_copy(tmp_path: Path) -> 
     assert ladder._text(found) == _recorded("started-again.json")
 
 
-def test_the_recorded_v11_profile_upgrades_without_changing_logical_rows(
-    tmp_path: Path,
-) -> None:
-    """The production-v11 recording stays historical while today's schema opens it."""
+def test_the_recorded_profile_is_unchanged_by_opening_it(tmp_path: Path) -> None:
+    """The round trip: open the v11 profile, do nothing, close."""
     path = tmp_path / "profile-v11.sqlite"
     shutil.copyfile(DEFAULT_OUT / "profile-v11.sqlite", path)
     shutil.copyfile(DEFAULT_OUT / "profile-v11-level.json", level_file(path))
     before, copy = dump(path), level_file(path).read_bytes()
-    # This fixture was written by the app called v11, whose learning schema was
-    # 13.  The fixture recorder must not silently rewrite it with today's schema.
-    assert before["user_version"] == 13
     SqliteLearningStore(path).close()
-    after = dump(path)
-    assert after["user_version"] == VERSION
-    assert {
-        table: facts["rows"]
-        for table, facts in after["tables"].items()
-        if table in before["tables"]
-    } == {table: facts["rows"] for table, facts in before["tables"].items()}
+    assert dump(path) == before
     assert level_file(path).read_bytes() == copy

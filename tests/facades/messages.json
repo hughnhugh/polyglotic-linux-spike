@@ -541,12 +541,6 @@
   ],
   [
     "CaptionWindow",
-    "Copy with translation",
-    "",
-    false
-  ],
-  [
-    "CaptionWindow",
     "Detect",
     "",
     false
@@ -8545,7 +8539,7 @@
   ],
   [
     "MainWindow",
-    "Learning",
+    "Languages",
     "",
     false
   ],
@@ -12805,12 +12799,6 @@
   ],
   [
     "Upgrade",
-    "A daily free allowance: about 20 minutes of listening.*\n*Available while capacity allows. The amount can vary and may be less at busy times.",
-    "",
-    false
-  ],
-  [
-    "Upgrade",
     "Alpha",
     "",
     false
@@ -12933,18 +12921,6 @@
     "Upgrade",
     "Ends on {date} and won’t renew.",
     "",
-    false
-  ],
-  [
-    "Upgrade",
-    "Every {months} months",
-    "six-month term",
-    false
-  ],
-  [
-    "Upgrade",
-    "Every {months} months",
-    "three-month term",
     false
   ],
   [
@@ -13237,18 +13213,6 @@
   ],
   [
     "Upgrade",
-    "every {months} months",
-    "six-month term",
-    false
-  ],
-  [
-    "Upgrade",
-    "every {months} months",
-    "three-month term",
-    false
-  ],
-  [
-    "Upgrade",
     "monthly",
     "",
     false
@@ -13291,18 +13255,6 @@
   ],
   [
     "Upgrade",
-    "{price} every {months} months",
-    "six-month term",
-    false
-  ],
-  [
-    "Upgrade",
-    "{price} every {months} months",
-    "three-month term",
-    false
-  ],
-  [
-    "Upgrade",
     "{price} for the first month",
     "",
     false
@@ -13311,18 +13263,6 @@
     "Upgrade",
     "{price} for the first year",
     "",
-    false
-  ],
-  [
-    "Upgrade",
-    "{price} for the first {months} months",
-    "six-month term",
-    false
-  ],
-  [
-    "Upgrade",
-    "{price} for the first {months} months",
-    "three-month term",
     false
   ],
   [

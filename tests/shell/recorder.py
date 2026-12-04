@@ -64,8 +64,8 @@ from polyglotic_desktop.ports.dictionary import EntryRecord
 from polyglotic_desktop.ports.updates import Update
 from polyglotic_desktop.ui import one_copy
 
-# Use intervals for unnamed timers. The update timer has an object name because
-# it shares its interval with the sharing timer.
+# Timer intervals in `main._start_and_run` are all unique, so each QTimer can
+# be named deterministically without modifying `src/polyglotic_desktop/main.py`.
 TIMER_NAMES: dict[int, str] = {
     30_000: "account_refresh",
     60_000: "trace_kept_small",
@@ -73,6 +73,7 @@ TIMER_NAMES: dict[int, str] = {
     5_000: "looking",
     100: "hearing",
     3_600_000: "sharing",
+    6 * 3_600_000: "checking",
     600_000: "resending",
 }
 
@@ -995,29 +996,16 @@ def _install_main_wrappers(
             name = TIMER_NAMES.get(interval) if isinstance(interval, int) else None
             self._shell_net_name = name
             if name is not None:
-                state.setdefault("timers", {}).setdefault(name, self)
-
-        def setObjectName(self, name: str) -> None:
-            super().setObjectName(name)
-            if name == "checking":
                 state.setdefault("timers", {})[name] = self
 
         def start(self, *args: Any, **kwargs: Any) -> None:
-            name = (
-                "checking"
-                if self.objectName() == "checking"
-                else getattr(self, "_shell_net_name", None)
-            )
+            name = getattr(self, "_shell_net_name", None)
             if name is not None:
                 log.record(f"timer.{name}.start")
             super().start(*args, **kwargs)
 
         def stop(self) -> None:
-            name = (
-                "checking"
-                if self.objectName() == "checking"
-                else getattr(self, "_shell_net_name", None)
-            )
+            name = getattr(self, "_shell_net_name", None)
             if name is not None:
                 log.record(f"timer.{name}.stop", phase="stop")
             super().stop()

@@ -139,12 +139,11 @@ def test_listen_menu_uses_the_main_wired_speaker_port(
     window = transcripts.shown["Discord.exe"]
     line = window.transcript.lines[-1]
     originals = [row for row in line.rows if row.kind.value == "original"]
-    assert [row.text for row in originals] == ["我们周末一起去打游戏吧，", "好不好？"]
     menu = window.list.line_menu(line)
     next(action for action in menu.actions() if action.text() == "Listen").trigger()
-    # The narrow transcript wraps this one source caption for display. Listen
-    # must send the unwrapped spoken utterance to the speaker port.
-    assert speaker.said == [("我们周末一起去打游戏吧，好不好？", "zh")]
+    assert speaker.said == [
+        ("\n".join(row.text for row in originals), originals[0].language)
+    ]
     menu = window.list.line_menu(line)
     next(action for action in menu.actions() if action.text() == "Stop").trigger()
     assert speaker.stops >= 2

@@ -1179,16 +1179,6 @@ class LanguageWords(QWidget):
     def _remove_saved_words(
         self, entries: Sequence[EntryId], *, keep_focus: bool = True
     ) -> None:
-        page = self._words_page()
-        scroll_before = page.verticalScrollBar().value() if page is not None else 0
-
-        def restore_scroll() -> None:
-            if page is not None:  # selection must not make Undo jump to its row
-                page.verticalScrollBar().setValue(scroll_before)
-                QTimer.singleShot(
-                    0, lambda: page.verticalScrollBar().setValue(scroll_before)
-                )
-
         remove_saved_words_with_undo(
             self,
             self.saved,
@@ -1200,7 +1190,6 @@ class LanguageWords(QWidget):
             self._refresh_saved,
             keep_focus=keep_focus,
             before_restore=lambda: show_owner_tab(self, 1),
-            after_restore=restore_scroll,
         )
 
     def _ask_remove(self, count: int) -> bool:
