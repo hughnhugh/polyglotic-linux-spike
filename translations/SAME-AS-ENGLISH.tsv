@@ -1,0 +1,894 @@
+language	context	source	reason
+cs	Account	Plus	plan name
+cs	CaptionDelay	server {seconds} s	unit, as written in this language
+cs	CaptionPreview	Video	established loanword or interface term
+cs	CaptionWindow	OK	international interface term
+cs	ColourControls	Teletext	established loanword or interface term
+cs	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+cs	DictationKey	Alt	key name, as on this language's keyboards
+cs	DictationKey	Backspace	key name, as on this language's keyboards
+cs	DictationKey	Ctrl	key name, as on this language's keyboards
+cs	DictationKey	End	key name, as on this language's keyboards
+cs	DictationKey	Enter	key name, as on this language's keyboards
+cs	DictationKey	Esc	key name, as on this language's keyboards
+cs	DictationKey	Home	key name, as on this language's keyboards
+cs	DictationKey	Insert	key name, as on this language's keyboards
+cs	DictationKey	Menu	key name, as on this language's keyboards
+cs	DictationKey	Page Down	key name, as on this language's keyboards
+cs	DictationKey	Page Up	key name, as on this language's keyboards
+cs	DictationKey	Pause	key name, as on this language's keyboards
+cs	DictationKey	Print Screen	key name, as on this language's keyboards
+cs	DictationKey	Scroll Lock	key name, as on this language's keyboards
+cs	DictationKey	Shift	key name, as on this language's keyboards
+cs	DictationKey	Tab	key name, as on this language's keyboards
+cs	DictationKey	Win	key name, as on this language's keyboards
+cs	Help	{seconds} s	unit, as written in this language
+cs	HistoryPage	{minutes} min	unit, as written in this language
+cs	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+cs	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+cs	Lab	{px} px	unit, as written in this language
+cs	Learning	{size} MB	unit, as written in this language
+cs	LookupCard	Backspace	key name, as on this language's keyboards
+cs	Panels	Kana	the term used in this language
+cs	Panels	Pinyin	the term used in this language
+cs	Panels	{hours} h	unit, as written in this language
+cs	Panels	{minutes} min	unit, as written in this language
+cs	Plan	Plus	plan name
+cs	Presets	{seconds} s	unit, as written in this language
+cs	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+cs	ProblemReport	{seconds} s	unit, as written in this language
+cs	Upgrade	Lite	plan name
+cs	Upgrade	Plus	plan name
+cs	Upgrade	Premium	plan name
+cs	Upgrade	Standard	plan name
+cs	Usage	Lite	plan name
+cs	Usage	Standard	plan name
+cs	Words	CSV	file format
+cs	Words	HSK {level}	the term used in this language
+cs	Words	{hours} h	unit, as written in this language
+cs	Words	{hours} h {minutes} min	unit, as written in this language
+cs	Words	{minutes} min	unit, as written in this language
+de	Account	Plus	plan name
+de	CaptionPreview	Video	established loanword or interface term
+de	CaptionWindow	OK	international interface term
+de	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+de	DictationKey	Alt	key name, as on this language's keyboards
+de	DictationKey	Esc	key name, as on this language's keyboards
+de	DictationKey	Pause	key name, as on this language's keyboards
+de	DictationKey	Tab	key name, as on this language's keyboards
+de	DictationKey	Win	key name, as on this language's keyboards
+de	Help	Version {version}	version or rate notation, as written in this language
+de	Lab	{px} px	unit, as written in this language
+de	Languages	Hindi	language name, as written in this language
+de	Languages	Mandarin	language name, as written in this language
+de	Learning	{size} MB	unit, as written in this language
+de	LearningLoad	Orange	established loanword or interface term
+de	Panels	Kana	the term used in this language
+de	Panels	Pinyin	the term used in this language
+de	Panels	Zhuyin	the term used in this language
+de	Plan	Plus	plan name
+de	Settings	App	established loanword or interface term
+de	Settings	Normal	established loanword or interface term
+de	Settings	Version {version} ({channel}).	version or rate notation, as written in this language
+de	Upgrade	Alpha	established loanword or interface term
+de	Upgrade	Code	established loanword or interface term
+de	Upgrade	Lite	plan name
+de	Upgrade	Plus	plan name
+de	Upgrade	Premium	plan name
+de	Upgrade	Standard	plan name
+de	Usage	Lite	plan name
+de	Usage	Standard	plan name
+de	WordClasses	Adverb	established loanword or interface term
+de	WordClasses	Verb	established loanword or interface term
+de	Words	CSV	file format
+de	Words	HSK {level}	the term used in this language
+de	Words	Top {last}	established term and notation
+es	Account	Plus	plan name
+es	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+es	DictationKey	Alt	key name, as on this language's keyboards
+es	DictationKey	Ctrl	key name, as on this language's keyboards
+es	DictationKey	Esc	key name, as on this language's keyboards
+es	DictationKey	Insert	key name, as on this language's keyboards
+es	DictationKey	Tab	key name, as on this language's keyboards
+es	DictationKey	Win	key name, as on this language's keyboards
+es	Help	{seconds} s	unit, as written in this language
+es	HistoryPage	{minutes} min	unit, as written in this language
+es	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+es	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+es	Lab	{px} px	unit, as written in this language
+es	Languages	Filipino	language name, as written in this language
+es	Languages	Hindi	language name, as written in this language
+es	Learning	{size} MB	unit, as written in this language
+es	LookupCard	chengyu	the term used in this language
+es	Panels	Kana	the term used in this language
+es	Panels	Pinyin	the term used in this language
+es	Panels	Romaji	the term used in this language
+es	Panels	Zhuyin	the term used in this language
+es	Panels	{hours} h	unit, as written in this language
+es	Panels	{minutes} min	unit, as written in this language
+es	Plan	Plus	plan name
+es	Presets	{seconds} s	unit, as written in this language
+es	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+es	ProblemReport	{seconds} s	unit, as written in this language
+es	Settings	Normal	established loanword or interface term
+es	Upgrade	Lite	plan name
+es	Upgrade	Plus	plan name
+es	Usage	Lite	plan name
+es	Words	CSV	file format
+es	Words	HSK {level}	the term used in this language
+es	Words	{hours} h	unit, as written in this language
+es	Words	{hours} h {minutes} min	unit, as written in this language
+es	Words	{minutes} min	unit, as written in this language
+fil	Account	Account	established loanword or interface term
+fil	Account	Feedback	established loanword or interface term
+fil	Account	Plus	plan name
+fil	CaptionPreview	Video	established loanword or interface term
+fil	CaptionWindow	OK	international interface term
+fil	CaptionWindow	{now} wpm · avg {average}	version or rate notation, as written in this language
+fil	CaptionWindow	{wpm} wpm	version or rate notation, as written in this language
+fil	ColourControls	Contrast	established loanword or interface term
+fil	ColourControls	Teletext	established loanword or interface term
+fil	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+fil	DictationKey	Alt	key name, as on this language's keyboards
+fil	DictationKey	Backspace	key name, as on this language's keyboards
+fil	DictationKey	Ctrl	key name, as on this language's keyboards
+fil	DictationKey	Delete	key name, as on this language's keyboards
+fil	DictationKey	End	key name, as on this language's keyboards
+fil	DictationKey	Enter	key name, as on this language's keyboards
+fil	DictationKey	Esc	key name, as on this language's keyboards
+fil	DictationKey	Insert	key name, as on this language's keyboards
+fil	DictationKey	Menu	key name, as on this language's keyboards
+fil	DictationKey	Page Down	key name, as on this language's keyboards
+fil	DictationKey	Page Up	key name, as on this language's keyboards
+fil	DictationKey	Pause	key name, as on this language's keyboards
+fil	DictationKey	Print Screen	key name, as on this language's keyboards
+fil	DictationKey	Scroll Lock	key name, as on this language's keyboards
+fil	DictationKey	Shift	key name, as on this language's keyboards
+fil	DictationKey	Space	key name, as on this language's keyboards
+fil	DictationKey	Tab	key name, as on this language's keyboards
+fil	DictationKey	Win	key name, as on this language's keyboards
+fil	FaceRows	Sans	established loanword or interface term
+fil	FaceRows	Serif	established loanword or interface term
+fil	FaceRows	{face} (Default)	established term and notation
+fil	HistoryPage	History	established loanword or interface term
+fil	HistoryPage	{minutes} min	unit, as written in this language
+fil	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+fil	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+fil	Lab	Badge	established loanword or interface term
+fil	Lab	Bar	established loanword or interface term
+fil	Lab	Default	established loanword or interface term
+fil	Lab	Italic	established loanword or interface term
+fil	Lab	{px} px	unit, as written in this language
+fil	Languages	Cantonese	language name, as written in this language
+fil	Languages	Czech	language name, as written in this language
+fil	Languages	Danish	language name, as written in this language
+fil	Languages	Dutch	language name, as written in this language
+fil	Languages	Filipino	language name, as written in this language
+fil	Languages	Finnish	language name, as written in this language
+fil	Languages	Hindi	language name, as written in this language
+fil	Languages	Hungarian	language name, as written in this language
+fil	Languages	Kazakh	language name, as written in this language
+fil	Languages	Macedonian	language name, as written in this language
+fil	Languages	Malay	language name, as written in this language
+fil	Languages	Mandarin	language name, as written in this language
+fil	Languages	Mongolian	language name, as written in this language
+fil	Languages	Persian	language name, as written in this language
+fil	Languages	Polish	language name, as written in this language
+fil	Languages	Romanian	language name, as written in this language
+fil	Languages	Swedish	language name, as written in this language
+fil	Languages	Thai	language name, as written in this language
+fil	Languages	Ukrainian	language name, as written in this language
+fil	Languages	Vietnamese	language name, as written in this language
+fil	Learning	{size} MB	unit, as written in this language
+fil	LookupCard	Backspace	key name, as on this language's keyboards
+fil	LookupCard	Hijazi	language name, as written in this language
+fil	LookupCard	Tunisian	language name, as written in this language
+fil	LookupCard	chengyu	the term used in this language
+fil	MainWindow	Account	established loanword or interface term
+fil	MainWindow	History	established loanword or interface term
+fil	OpenBeta	Email address	established loanword or interface term
+fil	Panels	Kana	the term used in this language
+fil	Panels	Pinyin	the term used in this language
+fil	Panels	Romaji	the term used in this language
+fil	Panels	Zhuyin	the term used in this language
+fil	Panels	{minutes} min	unit, as written in this language
+fil	Plan	Plus	plan name
+fil	Presets	Contrast	established loanword or interface term
+fil	Presets	Preset	established loanword or interface term
+fil	Presets	Preset: {name}	established term and notation
+fil	Presets	Preset: {name} · {not_saved}	established term and notation
+fil	SessionPage	Transcript	established loanword or interface term
+fil	Settings	App	established loanword or interface term
+fil	Settings	Key	established loanword or interface term
+fil	Settings	Lab	established loanword or interface term
+fil	Settings	Normal	established loanword or interface term
+fil	SidePanel	Transcript	established loanword or interface term
+fil	TranscriptWindow	{app} - Transcript	established term and notation
+fil	Upgrade	Alpha	established loanword or interface term
+fil	Upgrade	Code	established loanword or interface term
+fil	Upgrade	Lite	plan name
+fil	Upgrade	Plus	plan name
+fil	Upgrade	Premium	plan name
+fil	Upgrade	Standard	plan name
+fil	Usage	Lite	plan name
+fil	Usage	Standard	plan name
+fil	Words	Anki deck (.apkg)	established term and notation
+fil	Words	CSV	file format
+fil	Words	HSK {level}	the term used in this language
+fil	Words	{minutes} min	unit, as written in this language
+fr	Account	Plus	plan name
+fr	CaptionWindow	OK	international interface term
+fr	ColourControls	Violet	established loanword or interface term
+fr	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+fr	DictationKey	Alt	key name, as on this language's keyboards
+fr	DictationKey	Ctrl	key name, as on this language's keyboards
+fr	DictationKey	Menu	key name, as on this language's keyboards
+fr	DictationKey	Pause	key name, as on this language's keyboards
+fr	DictationKey	Tab	key name, as on this language's keyboards
+fr	DictationKey	Win	key name, as on this language's keyboards
+fr	Help	Questions	established loanword or interface term
+fr	Help	Version {version}	version or rate notation, as written in this language
+fr	Help	{seconds} s	unit, as written in this language
+fr	HistoryPage	Sessions	same spelling in this language
+fr	HistoryPage	{minutes} min	unit, as written in this language
+fr	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+fr	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+fr	Lab	Badge	established loanword or interface term
+fr	Lab	{px} px	unit, as written in this language
+fr	Languages	Hindi	language name, as written in this language
+fr	Languages	Kazakh	language name, as written in this language
+fr	Languages	Mandarin	language name, as written in this language
+fr	LearningLoad	Orange	established loanword or interface term
+fr	LookupCard	chengyu	the term used in this language
+fr	Panels	Acquisition	established loanword or interface term
+fr	Panels	Kana	the term used in this language
+fr	Panels	Pinyin	the term used in this language
+fr	Panels	Style	established loanword or interface term
+fr	Panels	Zhuyin	the term used in this language
+fr	Panels	{hours} h	unit, as written in this language
+fr	Panels	{minutes} min	unit, as written in this language
+fr	Plan	Plus	plan name
+fr	Presets	Acquisition	established loanword or interface term
+fr	Presets	Conversation	established loanword or interface term
+fr	Presets	{seconds} s	unit, as written in this language
+fr	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+fr	ProblemReport	{seconds} s	unit, as written in this language
+fr	Settings	Normal	established loanword or interface term
+fr	Settings	Version {version} ({channel}).	version or rate notation, as written in this language
+fr	SettingsPopover	Source	established loanword or interface term
+fr	Upgrade	Alpha	established loanword or interface term
+fr	Upgrade	Code	established loanword or interface term
+fr	Upgrade	Lite	plan name
+fr	Upgrade	Plus	plan name
+fr	Upgrade	Premium	plan name
+fr	Upgrade	Standard	plan name
+fr	Usage	Lite	plan name
+fr	Usage	Standard	plan name
+fr	Words	CSV	file format
+fr	Words	HSK {level}	the term used in this language
+fr	Words	Top {last}	established term and notation
+fr	Words	{hours} h	unit, as written in this language
+fr	Words	{hours} h {minutes} min	unit, as written in this language
+fr	Words	{minutes} min	unit, as written in this language
+hi	Account	Plus	plan name
+hi	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+hi	DictationKey	Alt	key name, as on this language's keyboards
+hi	DictationKey	Backspace	key name, as on this language's keyboards
+hi	DictationKey	Ctrl	key name, as on this language's keyboards
+hi	DictationKey	Delete	key name, as on this language's keyboards
+hi	DictationKey	End	key name, as on this language's keyboards
+hi	DictationKey	Enter	key name, as on this language's keyboards
+hi	DictationKey	Esc	key name, as on this language's keyboards
+hi	DictationKey	Home	key name, as on this language's keyboards
+hi	DictationKey	Insert	key name, as on this language's keyboards
+hi	DictationKey	Menu	key name, as on this language's keyboards
+hi	DictationKey	Page Down	key name, as on this language's keyboards
+hi	DictationKey	Page Up	key name, as on this language's keyboards
+hi	DictationKey	Pause	key name, as on this language's keyboards
+hi	DictationKey	Print Screen	key name, as on this language's keyboards
+hi	DictationKey	Scroll Lock	key name, as on this language's keyboards
+hi	DictationKey	Shift	key name, as on this language's keyboards
+hi	DictationKey	Space	key name, as on this language's keyboards
+hi	DictationKey	Tab	key name, as on this language's keyboards
+hi	DictationKey	Win	key name, as on this language's keyboards
+hi	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+hi	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+hi	Lab	{px} px	unit, as written in this language
+hi	Learning	{size} MB	unit, as written in this language
+hi	Plan	Plus	plan name
+hi	Upgrade	Lite	plan name
+hi	Upgrade	Plus	plan name
+hi	Usage	Lite	plan name
+hi	Words	CSV	file format
+hi	Words	HSK {level}	the term used in this language
+id	Account	Plus	plan name
+id	CaptionPreview	Video	established loanword or interface term
+id	CaptionWindow	OK	international interface term
+id	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+id	DictationKey	Alt	key name, as on this language's keyboards
+id	DictationKey	Backspace	key name, as on this language's keyboards
+id	DictationKey	Ctrl	key name, as on this language's keyboards
+id	DictationKey	Delete	key name, as on this language's keyboards
+id	DictationKey	End	key name, as on this language's keyboards
+id	DictationKey	Enter	key name, as on this language's keyboards
+id	DictationKey	Esc	key name, as on this language's keyboards
+id	DictationKey	Home	key name, as on this language's keyboards
+id	DictationKey	Insert	key name, as on this language's keyboards
+id	DictationKey	Menu	key name, as on this language's keyboards
+id	DictationKey	Page Down	key name, as on this language's keyboards
+id	DictationKey	Page Up	key name, as on this language's keyboards
+id	DictationKey	Pause	key name, as on this language's keyboards
+id	DictationKey	Print Screen	key name, as on this language's keyboards
+id	DictationKey	Scroll Lock	key name, as on this language's keyboards
+id	DictationKey	Shift	key name, as on this language's keyboards
+id	DictationKey	Tab	key name, as on this language's keyboards
+id	DictationKey	Win	key name, as on this language's keyboards
+id	FaceRows	Sans	established loanword or interface term
+id	FaceRows	Serif	established loanword or interface term
+id	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+id	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+id	KnownMap	{word} · No. {place}	established term and notation
+id	Lab	{px} px	unit, as written in this language
+id	Languages	Filipino	language name, as written in this language
+id	Languages	Hindi	language name, as written in this language
+id	Languages	Kazakh	language name, as written in this language
+id	Languages	Mandarin	language name, as written in this language
+id	Languages	Thai	language name, as written in this language
+id	Learning	{size} MB	unit, as written in this language
+id	LineActions	Edit	established loanword or interface term
+id	LookupCard	chengyu	the term used in this language
+id	Panels	Kana	the term used in this language
+id	Panels	Pinyin	the term used in this language
+id	Panels	Romaji	the term used in this language
+id	Panels	Zhuyin	the term used in this language
+id	Plan	Plus	plan name
+id	Presets	Video, film & TV	established term and notation
+id	SessionPage	Edit	established loanword or interface term
+id	Settings	Lab	established loanword or interface term
+id	Settings	Normal	established loanword or interface term
+id	Upgrade	Lite	plan name
+id	Upgrade	Plus	plan name
+id	Upgrade	Premium	plan name
+id	Usage	Lite	plan name
+id	Words	CSV	file format
+id	Words	HSK {level}	the term used in this language
+id	Words	Top {last}	established term and notation
+it	Account	Account	established loanword or interface term
+it	Account	Feedback	established loanword or interface term
+it	Account	Plus	plan name
+it	CaptionDelay	server {seconds} s	unit, as written in this language
+it	CaptionPreview	Video	established loanword or interface term
+it	CaptionWindow	OK	international interface term
+it	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+it	DictationKey	Alt	key name, as on this language's keyboards
+it	DictationKey	Backspace	key name, as on this language's keyboards
+it	DictationKey	Ctrl	key name, as on this language's keyboards
+it	DictationKey	Esc	key name, as on this language's keyboards
+it	DictationKey	Menu	key name, as on this language's keyboards
+it	DictationKey	Tab	key name, as on this language's keyboards
+it	DictationKey	Win	key name, as on this language's keyboards
+it	Help	{seconds} s	unit, as written in this language
+it	HistoryPage	{minutes} min	unit, as written in this language
+it	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+it	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+it	Lab	Badge	established loanword or interface term
+it	Lab	{px} px	unit, as written in this language
+it	Languages	Cantonese	language name, as written in this language
+it	Languages	Hindi	language name, as written in this language
+it	Learning	{size} MB	unit, as written in this language
+it	LookupCard	Backspace	key name, as on this language's keyboards
+it	LookupCard	chengyu	the term used in this language
+it	MainWindow	Account	established loanword or interface term
+it	Panels	Kana	the term used in this language
+it	Panels	Pinyin	the term used in this language
+it	Panels	Zhuyin	the term used in this language
+it	Panels	{hours} h	unit, as written in this language
+it	Panels	{minutes} min	unit, as written in this language
+it	Plan	Plus	plan name
+it	Presets	{seconds} s	unit, as written in this language
+it	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+it	ProblemReport	{seconds} s	unit, as written in this language
+it	Settings	App	established loanword or interface term
+it	Upgrade	Lite	plan name
+it	Upgrade	Plus	plan name
+it	Upgrade	Premium	plan name
+it	Upgrade	Standard	plan name
+it	Usage	Lite	plan name
+it	Usage	Standard	plan name
+it	Words	CSV	file format
+it	Words	HSK {level}	the term used in this language
+it	Words	{hours} h	unit, as written in this language
+it	Words	{hours} h {minutes} min	unit, as written in this language
+it	Words	{minutes} min	unit, as written in this language
+ja	Account	Plus	plan name
+ja	CaptionWindow	OK	international interface term
+ja	DictationKey	Alt	key name, as on this language's keyboards
+ja	DictationKey	Backspace	key name, as on this language's keyboards
+ja	DictationKey	Ctrl	key name, as on this language's keyboards
+ja	DictationKey	Delete	key name, as on this language's keyboards
+ja	DictationKey	End	key name, as on this language's keyboards
+ja	DictationKey	Enter	key name, as on this language's keyboards
+ja	DictationKey	Esc	key name, as on this language's keyboards
+ja	DictationKey	Home	key name, as on this language's keyboards
+ja	DictationKey	Insert	key name, as on this language's keyboards
+ja	DictationKey	Page Down	key name, as on this language's keyboards
+ja	DictationKey	Page Up	key name, as on this language's keyboards
+ja	DictationKey	Pause	key name, as on this language's keyboards
+ja	DictationKey	Print Screen	key name, as on this language's keyboards
+ja	DictationKey	Scroll Lock	key name, as on this language's keyboards
+ja	DictationKey	Shift	key name, as on this language's keyboards
+ja	DictationKey	Tab	key name, as on this language's keyboards
+ja	DictationKey	Win	key name, as on this language's keyboards
+ja	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+ja	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+ja	Lab	{px} px	unit, as written in this language
+ja	Learning	{size} MB	unit, as written in this language
+ja	Plan	Plus	plan name
+ja	Upgrade	Lite	plan name
+ja	Upgrade	Plus	plan name
+ja	Usage	Lite	plan name
+ja	Words	CSV	file format
+ko	Account	Plus	plan name
+ko	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+ko	DictationKey	Alt	key name, as on this language's keyboards
+ko	DictationKey	Backspace	key name, as on this language's keyboards
+ko	DictationKey	Ctrl	key name, as on this language's keyboards
+ko	DictationKey	Delete	key name, as on this language's keyboards
+ko	DictationKey	End	key name, as on this language's keyboards
+ko	DictationKey	Enter	key name, as on this language's keyboards
+ko	DictationKey	Esc	key name, as on this language's keyboards
+ko	DictationKey	Home	key name, as on this language's keyboards
+ko	DictationKey	Insert	key name, as on this language's keyboards
+ko	DictationKey	Page Down	key name, as on this language's keyboards
+ko	DictationKey	Page Up	key name, as on this language's keyboards
+ko	DictationKey	Pause	key name, as on this language's keyboards
+ko	DictationKey	Print Screen	key name, as on this language's keyboards
+ko	DictationKey	Scroll Lock	key name, as on this language's keyboards
+ko	DictationKey	Shift	key name, as on this language's keyboards
+ko	DictationKey	Tab	key name, as on this language's keyboards
+ko	DictationKey	Win	key name, as on this language's keyboards
+ko	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+ko	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+ko	Lab	{px} px	unit, as written in this language
+ko	Learning	{size} MB	unit, as written in this language
+ko	Plan	Plus	plan name
+ko	Upgrade	Lite	plan name
+ko	Upgrade	Plus	plan name
+ko	Usage	Lite	plan name
+ko	Words	CSV	file format
+ms	Account	Plus	plan name
+ms	CaptionPreview	Video	established loanword or interface term
+ms	CaptionWindow	OK	international interface term
+ms	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+ms	DictationKey	Alt	key name, as on this language's keyboards
+ms	DictationKey	Backspace	key name, as on this language's keyboards
+ms	DictationKey	Ctrl	key name, as on this language's keyboards
+ms	DictationKey	Delete	key name, as on this language's keyboards
+ms	DictationKey	End	key name, as on this language's keyboards
+ms	DictationKey	Enter	key name, as on this language's keyboards
+ms	DictationKey	Esc	key name, as on this language's keyboards
+ms	DictationKey	Home	key name, as on this language's keyboards
+ms	DictationKey	Insert	key name, as on this language's keyboards
+ms	DictationKey	Menu	key name, as on this language's keyboards
+ms	DictationKey	Page Down	key name, as on this language's keyboards
+ms	DictationKey	Page Up	key name, as on this language's keyboards
+ms	DictationKey	Pause	key name, as on this language's keyboards
+ms	DictationKey	Print Screen	key name, as on this language's keyboards
+ms	DictationKey	Scroll Lock	key name, as on this language's keyboards
+ms	DictationKey	Shift	key name, as on this language's keyboards
+ms	DictationKey	Space	key name, as on this language's keyboards
+ms	DictationKey	Tab	key name, as on this language's keyboards
+ms	DictationKey	Win	key name, as on this language's keyboards
+ms	FaceRows	Sans	established loanword or interface term
+ms	FaceRows	Serif	established loanword or interface term
+ms	Help	{seconds} s	unit, as written in this language
+ms	HistoryPage	{minutes} min	unit, as written in this language
+ms	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+ms	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+ms	KnownMap	{word} · No. {place}	established term and notation
+ms	Lab	Bar	established loanword or interface term
+ms	Lab	{px} px	unit, as written in this language
+ms	Languages	Czech	language name, as written in this language
+ms	Languages	Greek	language name, as written in this language
+ms	Languages	Hindi	language name, as written in this language
+ms	Languages	Kazakh	language name, as written in this language
+ms	Languages	Mandarin	language name, as written in this language
+ms	Languages	Thai	language name, as written in this language
+ms	Learning	{size} MB	unit, as written in this language
+ms	LineActions	Edit	established loanword or interface term
+ms	LookupCard	chengyu	the term used in this language
+ms	Panels	Kana	the term used in this language
+ms	Panels	Pinyin	the term used in this language
+ms	Panels	Romaji	the term used in this language
+ms	Panels	Zhuyin	the term used in this language
+ms	Panels	{minutes} min	unit, as written in this language
+ms	Plan	Plus	plan name
+ms	Presets	{seconds} s	unit, as written in this language
+ms	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+ms	ProblemReport	{seconds} s	unit, as written in this language
+ms	SessionPage	Edit	established loanword or interface term
+ms	Upgrade	Lite	plan name
+ms	Upgrade	Plus	plan name
+ms	Upgrade	Premium	plan name
+ms	Upgrade	Standard	plan name
+ms	Usage	Lite	plan name
+ms	Usage	Standard	plan name
+ms	Words	CSV	file format
+ms	Words	HSK {level}	the term used in this language
+ms	Words	{minutes} min	unit, as written in this language
+nl	Account	Account	established loanword or interface term
+nl	Account	Feedback	established loanword or interface term
+nl	Account	Plus	plan name
+nl	CaptionDelay	server {seconds} s	unit, as written in this language
+nl	CaptionPreview	Video	established loanword or interface term
+nl	CaptionWindow	OK	international interface term
+nl	CaptionWindow	Timing: {timing}	version or rate notation, as written in this language
+nl	ColourControls	Contrast	established loanword or interface term
+nl	ColourControls	Violet	established loanword or interface term
+nl	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+nl	DictationKey	Alt	key name, as on this language's keyboards
+nl	DictationKey	Backspace	key name, as on this language's keyboards
+nl	DictationKey	Ctrl	key name, as on this language's keyboards
+nl	DictationKey	End	key name, as on this language's keyboards
+nl	DictationKey	Enter	key name, as on this language's keyboards
+nl	DictationKey	Esc	key name, as on this language's keyboards
+nl	DictationKey	Home	key name, as on this language's keyboards
+nl	DictationKey	Insert	key name, as on this language's keyboards
+nl	DictationKey	Menu	key name, as on this language's keyboards
+nl	DictationKey	Page Down	key name, as on this language's keyboards
+nl	DictationKey	Page Up	key name, as on this language's keyboards
+nl	DictationKey	Pause	key name, as on this language's keyboards
+nl	DictationKey	Print Screen	key name, as on this language's keyboards
+nl	DictationKey	Scroll Lock	key name, as on this language's keyboards
+nl	DictationKey	Shift	key name, as on this language's keyboards
+nl	DictationKey	Tab	key name, as on this language's keyboards
+nl	DictationKey	Win	key name, as on this language's keyboards
+nl	Help	{seconds} s	unit, as written in this language
+nl	HistoryPage	{minutes} min	unit, as written in this language
+nl	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+nl	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+nl	Home	Later	established loanword or interface term
+nl	Home	Transcript	established loanword or interface term
+nl	Lab	Badge	established loanword or interface term
+nl	Lab	{px} px	unit, as written in this language
+nl	Languages	Hindi	language name, as written in this language
+nl	Learning	{size} MB	unit, as written in this language
+nl	LookupCard	Backspace	key name, as on this language's keyboards
+nl	LookupCard	chengyu	the term used in this language
+nl	MainWindow	Account	established loanword or interface term
+nl	Panels	Kana	the term used in this language
+nl	Panels	Pinyin	the term used in this language
+nl	Panels	Timing	established loanword or interface term
+nl	Panels	Zhuyin	the term used in this language
+nl	Panels	{minutes} min	unit, as written in this language
+nl	Plan	Plus	plan name
+nl	Presets	Contrast	established loanword or interface term
+nl	Presets	{seconds} s	unit, as written in this language
+nl	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+nl	ProblemReport	{seconds} s	unit, as written in this language
+nl	SessionPage	Transcript	established loanword or interface term
+nl	Settings	App	established loanword or interface term
+nl	Settings	Lab	established loanword or interface term
+nl	Settings	Later	established loanword or interface term
+nl	Settings	Timing	established loanword or interface term
+nl	Settings	Updates	established loanword or interface term
+nl	SidePanel	Transcript	established loanword or interface term
+nl	Transcripts	Transcript	established loanword or interface term
+nl	Upgrade	Code	established loanword or interface term
+nl	Upgrade	Lite	plan name
+nl	Upgrade	Plus	plan name
+nl	Upgrade	Premium	plan name
+nl	Usage	Lite	plan name
+nl	Words	CSV	file format
+nl	Words	HSK {level}	the term used in this language
+nl	Words	Top {last}	established term and notation
+nl	Words	{minutes} min	unit, as written in this language
+pl	Account	Plus	plan name
+pl	CaptionWindow	OK	international interface term
+pl	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+pl	DictationKey	Alt	key name, as on this language's keyboards
+pl	DictationKey	Backspace	key name, as on this language's keyboards
+pl	DictationKey	Ctrl	key name, as on this language's keyboards
+pl	DictationKey	End	key name, as on this language's keyboards
+pl	DictationKey	Enter	key name, as on this language's keyboards
+pl	DictationKey	Esc	key name, as on this language's keyboards
+pl	DictationKey	Home	key name, as on this language's keyboards
+pl	DictationKey	Insert	key name, as on this language's keyboards
+pl	DictationKey	Menu	key name, as on this language's keyboards
+pl	DictationKey	Page Down	key name, as on this language's keyboards
+pl	DictationKey	Page Up	key name, as on this language's keyboards
+pl	DictationKey	Pause	key name, as on this language's keyboards
+pl	DictationKey	Print Screen	key name, as on this language's keyboards
+pl	DictationKey	Scroll Lock	key name, as on this language's keyboards
+pl	DictationKey	Shift	key name, as on this language's keyboards
+pl	DictationKey	Tab	key name, as on this language's keyboards
+pl	DictationKey	Win	key name, as on this language's keyboards
+pl	Help	{seconds} s	unit, as written in this language
+pl	HistoryPage	{minutes} min	unit, as written in this language
+pl	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+pl	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+pl	Lab	{px} px	unit, as written in this language
+pl	Learning	{size} MB	unit, as written in this language
+pl	LookupCard	Backspace	key name, as on this language's keyboards
+pl	LookupCard	chengyu	the term used in this language
+pl	Panels	Kana	the term used in this language
+pl	Panels	Pinyin	the term used in this language
+pl	Panels	Zhuyin	the term used in this language
+pl	Panels	{minutes} min	unit, as written in this language
+pl	Plan	Plus	plan name
+pl	Presets	{seconds} s	unit, as written in this language
+pl	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+pl	ProblemReport	{seconds} s	unit, as written in this language
+pl	Upgrade	Lite	plan name
+pl	Upgrade	Plus	plan name
+pl	Upgrade	Premium	plan name
+pl	Upgrade	Standard	plan name
+pl	Usage	Lite	plan name
+pl	Usage	Standard	plan name
+pl	Words	CSV	file format
+pl	Words	HSK {level}	the term used in this language
+pl	Words	Top {last}	established term and notation
+pl	Words	{minutes} min	unit, as written in this language
+pt_BR	Account	Plus	plan name
+pt_BR	CaptionWindow	OK	international interface term
+pt_BR	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+pt_BR	DictationKey	Alt	key name, as on this language's keyboards
+pt_BR	DictationKey	Ctrl	key name, as on this language's keyboards
+pt_BR	DictationKey	End	key name, as on this language's keyboards
+pt_BR	DictationKey	Enter	key name, as on this language's keyboards
+pt_BR	DictationKey	Esc	key name, as on this language's keyboards
+pt_BR	DictationKey	Home	key name, as on this language's keyboards
+pt_BR	DictationKey	Insert	key name, as on this language's keyboards
+pt_BR	DictationKey	Menu	key name, as on this language's keyboards
+pt_BR	DictationKey	Page Down	key name, as on this language's keyboards
+pt_BR	DictationKey	Page Up	key name, as on this language's keyboards
+pt_BR	DictationKey	Pause	key name, as on this language's keyboards
+pt_BR	DictationKey	Print Screen	key name, as on this language's keyboards
+pt_BR	DictationKey	Scroll Lock	key name, as on this language's keyboards
+pt_BR	DictationKey	Shift	key name, as on this language's keyboards
+pt_BR	DictationKey	Tab	key name, as on this language's keyboards
+pt_BR	DictationKey	Win	key name, as on this language's keyboards
+pt_BR	Help	{seconds} s	unit, as written in this language
+pt_BR	HistoryPage	{minutes} min	unit, as written in this language
+pt_BR	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+pt_BR	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+pt_BR	Lab	{px} px	unit, as written in this language
+pt_BR	Languages	Filipino	language name, as written in this language
+pt_BR	Languages	Hindi	language name, as written in this language
+pt_BR	Learning	{size} MB	unit, as written in this language
+pt_BR	LookupCard	chengyu	the term used in this language
+pt_BR	Panels	Kana	the term used in this language
+pt_BR	Panels	Pinyin	the term used in this language
+pt_BR	Panels	Zhuyin	the term used in this language
+pt_BR	Panels	{hours} h	unit, as written in this language
+pt_BR	Panels	{minutes} min	unit, as written in this language
+pt_BR	Plan	Plus	plan name
+pt_BR	Presets	{seconds} s	unit, as written in this language
+pt_BR	ProblemReport	{minutes} min {seconds} s	unit, as written in this language
+pt_BR	ProblemReport	{seconds} s	unit, as written in this language
+pt_BR	Settings	Normal	established loanword or interface term
+pt_BR	Upgrade	Lite	plan name
+pt_BR	Upgrade	Plus	plan name
+pt_BR	Upgrade	Premium	plan name
+pt_BR	Usage	Lite	plan name
+pt_BR	Words	CSV	file format
+pt_BR	Words	HSK {level}	the term used in this language
+pt_BR	Words	Top {last}	established term and notation
+pt_BR	Words	{hours} h	unit, as written in this language
+pt_BR	Words	{hours} h {minutes} min	unit, as written in this language
+pt_BR	Words	{minutes} min	unit, as written in this language
+ru	Account	Plus	plan name
+ru	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+ru	DictationKey	Alt	key name, as on this language's keyboards
+ru	DictationKey	Backspace	key name, as on this language's keyboards
+ru	DictationKey	Ctrl	key name, as on this language's keyboards
+ru	DictationKey	End	key name, as on this language's keyboards
+ru	DictationKey	Enter	key name, as on this language's keyboards
+ru	DictationKey	Esc	key name, as on this language's keyboards
+ru	DictationKey	Home	key name, as on this language's keyboards
+ru	DictationKey	Insert	key name, as on this language's keyboards
+ru	DictationKey	Page Down	key name, as on this language's keyboards
+ru	DictationKey	Page Up	key name, as on this language's keyboards
+ru	DictationKey	Pause	key name, as on this language's keyboards
+ru	DictationKey	Print Screen	key name, as on this language's keyboards
+ru	DictationKey	Scroll Lock	key name, as on this language's keyboards
+ru	DictationKey	Shift	key name, as on this language's keyboards
+ru	DictationKey	Tab	key name, as on this language's keyboards
+ru	DictationKey	Win	key name, as on this language's keyboards
+ru	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+ru	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+ru	LookupCard	Backspace	key name, as on this language's keyboards
+ru	Plan	Plus	plan name
+ru	Upgrade	Lite	plan name
+ru	Upgrade	Plus	plan name
+ru	Usage	Lite	plan name
+ru	Words	CSV	file format
+ru	Words	HSK {level}	the term used in this language
+th	Account	Plus	plan name
+th	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+th	DictationKey	Alt	key name, as on this language's keyboards
+th	DictationKey	Backspace	key name, as on this language's keyboards
+th	DictationKey	Ctrl	key name, as on this language's keyboards
+th	DictationKey	Delete	key name, as on this language's keyboards
+th	DictationKey	End	key name, as on this language's keyboards
+th	DictationKey	Enter	key name, as on this language's keyboards
+th	DictationKey	Esc	key name, as on this language's keyboards
+th	DictationKey	Home	key name, as on this language's keyboards
+th	DictationKey	Insert	key name, as on this language's keyboards
+th	DictationKey	Page Down	key name, as on this language's keyboards
+th	DictationKey	Page Up	key name, as on this language's keyboards
+th	DictationKey	Pause	key name, as on this language's keyboards
+th	DictationKey	Print Screen	key name, as on this language's keyboards
+th	DictationKey	Scroll Lock	key name, as on this language's keyboards
+th	DictationKey	Shift	key name, as on this language's keyboards
+th	DictationKey	Space	key name, as on this language's keyboards
+th	DictationKey	Tab	key name, as on this language's keyboards
+th	DictationKey	Win	key name, as on this language's keyboards
+th	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+th	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+th	Lab	{px} px	unit, as written in this language
+th	Learning	{size} MB	unit, as written in this language
+th	Plan	Plus	plan name
+th	Upgrade	Lite	plan name
+th	Upgrade	Plus	plan name
+th	Usage	Lite	plan name
+th	Words	CSV	file format
+th	Words	HSK {level}	the term used in this language
+tr	Account	Plus	plan name
+tr	CaptionPreview	Video	established loanword or interface term
+tr	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+tr	DictationKey	Alt	key name, as on this language's keyboards
+tr	DictationKey	Backspace	key name, as on this language's keyboards
+tr	DictationKey	Ctrl	key name, as on this language's keyboards
+tr	DictationKey	Delete	key name, as on this language's keyboards
+tr	DictationKey	End	key name, as on this language's keyboards
+tr	DictationKey	Enter	key name, as on this language's keyboards
+tr	DictationKey	Esc	key name, as on this language's keyboards
+tr	DictationKey	Home	key name, as on this language's keyboards
+tr	DictationKey	Insert	key name, as on this language's keyboards
+tr	DictationKey	Page Down	key name, as on this language's keyboards
+tr	DictationKey	Page Up	key name, as on this language's keyboards
+tr	DictationKey	Pause	key name, as on this language's keyboards
+tr	DictationKey	Print Screen	key name, as on this language's keyboards
+tr	DictationKey	Scroll Lock	key name, as on this language's keyboards
+tr	DictationKey	Shift	key name, as on this language's keyboards
+tr	DictationKey	Tab	key name, as on this language's keyboards
+tr	DictationKey	Win	key name, as on this language's keyboards
+tr	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+tr	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+tr	KnownMap	{word} · No. {place}	established term and notation
+tr	Lab	{px} px	unit, as written in this language
+tr	Languages	Mandarin	language name, as written in this language
+tr	Learning	{size} MB	unit, as written in this language
+tr	LookupCard	chengyu	the term used in this language
+tr	Panels	Kana	the term used in this language
+tr	Panels	Pinyin	the term used in this language
+tr	Panels	Zhuyin	the term used in this language
+tr	Plan	Plus	plan name
+tr	Settings	Normal	established loanword or interface term
+tr	Upgrade	Lite	plan name
+tr	Upgrade	Plus	plan name
+tr	Upgrade	Premium	plan name
+tr	Usage	Lite	plan name
+tr	Words	CSV	file format
+tr	Words	HSK {level}	the term used in this language
+uk	Account	Plus	plan name
+uk	CaptionWindow	OK	international interface term
+uk	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+uk	DictationKey	Alt	key name, as on this language's keyboards
+uk	DictationKey	Backspace	key name, as on this language's keyboards
+uk	DictationKey	Ctrl	key name, as on this language's keyboards
+uk	DictationKey	End	key name, as on this language's keyboards
+uk	DictationKey	Enter	key name, as on this language's keyboards
+uk	DictationKey	Esc	key name, as on this language's keyboards
+uk	DictationKey	Home	key name, as on this language's keyboards
+uk	DictationKey	Insert	key name, as on this language's keyboards
+uk	DictationKey	Page Down	key name, as on this language's keyboards
+uk	DictationKey	Page Up	key name, as on this language's keyboards
+uk	DictationKey	Pause	key name, as on this language's keyboards
+uk	DictationKey	Print Screen	key name, as on this language's keyboards
+uk	DictationKey	Scroll Lock	key name, as on this language's keyboards
+uk	DictationKey	Shift	key name, as on this language's keyboards
+uk	DictationKey	Tab	key name, as on this language's keyboards
+uk	DictationKey	Win	key name, as on this language's keyboards
+uk	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+uk	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+uk	LookupCard	Backspace	key name, as on this language's keyboards
+uk	Plan	Plus	plan name
+uk	Upgrade	Lite	plan name
+uk	Upgrade	Plus	plan name
+uk	Usage	Lite	plan name
+uk	Words	CSV	file format
+uk	Words	HSK {level}	the term used in this language
+vi	Account	Plus	plan name
+vi	CaptionPreview	Video	established loanword or interface term
+vi	CaptionWindow	OK	international interface term
+vi	ColourControls	Teletext	established loanword or interface term
+vi	DesktopApp	Polyglotic {version}, {os} ({os_version})	brand name
+vi	DictationKey	Alt	key name, as on this language's keyboards
+vi	DictationKey	Backspace	key name, as on this language's keyboards
+vi	DictationKey	Ctrl	key name, as on this language's keyboards
+vi	DictationKey	Delete	key name, as on this language's keyboards
+vi	DictationKey	End	key name, as on this language's keyboards
+vi	DictationKey	Enter	key name, as on this language's keyboards
+vi	DictationKey	Esc	key name, as on this language's keyboards
+vi	DictationKey	Home	key name, as on this language's keyboards
+vi	DictationKey	Insert	key name, as on this language's keyboards
+vi	DictationKey	Menu	key name, as on this language's keyboards
+vi	DictationKey	Page Down	key name, as on this language's keyboards
+vi	DictationKey	Page Up	key name, as on this language's keyboards
+vi	DictationKey	Pause	key name, as on this language's keyboards
+vi	DictationKey	Print Screen	key name, as on this language's keyboards
+vi	DictationKey	Scroll Lock	key name, as on this language's keyboards
+vi	DictationKey	Shift	key name, as on this language's keyboards
+vi	DictationKey	Tab	key name, as on this language's keyboards
+vi	DictationKey	Win	key name, as on this language's keyboards
+vi	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+vi	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+vi	Lab	{px} px	unit, as written in this language
+vi	Learning	{size} MB	unit, as written in this language
+vi	Panels	Kana	the term used in this language
+vi	Panels	Pinyin	the term used in this language
+vi	Panels	Romaji	the term used in this language
+vi	Plan	Plus	plan name
+vi	Upgrade	Lite	plan name
+vi	Upgrade	Plus	plan name
+vi	Usage	Lite	plan name
+vi	Words	CSV	file format
+vi	Words	HSK {level}	the term used in this language
+zh_CN	Account	Plus	plan name
+zh_CN	DictationKey	Alt	key name, as on this language's keyboards
+zh_CN	DictationKey	Backspace	key name, as on this language's keyboards
+zh_CN	DictationKey	Ctrl	key name, as on this language's keyboards
+zh_CN	DictationKey	Delete	key name, as on this language's keyboards
+zh_CN	DictationKey	End	key name, as on this language's keyboards
+zh_CN	DictationKey	Enter	key name, as on this language's keyboards
+zh_CN	DictationKey	Esc	key name, as on this language's keyboards
+zh_CN	DictationKey	Home	key name, as on this language's keyboards
+zh_CN	DictationKey	Insert	key name, as on this language's keyboards
+zh_CN	DictationKey	Page Down	key name, as on this language's keyboards
+zh_CN	DictationKey	Page Up	key name, as on this language's keyboards
+zh_CN	DictationKey	Pause	key name, as on this language's keyboards
+zh_CN	DictationKey	Print Screen	key name, as on this language's keyboards
+zh_CN	DictationKey	Scroll Lock	key name, as on this language's keyboards
+zh_CN	DictationKey	Shift	key name, as on this language's keyboards
+zh_CN	DictationKey	Tab	key name, as on this language's keyboards
+zh_CN	DictationKey	Win	key name, as on this language's keyboards
+zh_CN	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+zh_CN	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+zh_CN	Learning	{size} MB	unit, as written in this language
+zh_CN	Plan	Plus	plan name
+zh_CN	Upgrade	Lite	plan name
+zh_CN	Upgrade	Plus	plan name
+zh_CN	Upgrade	Premium	plan name
+zh_CN	Upgrade	Standard	plan name
+zh_CN	Usage	Lite	plan name
+zh_CN	Usage	Standard	plan name
+zh_TW	Account	Plus	plan name
+zh_TW	DictationKey	Alt	key name, as on this language's keyboards
+zh_TW	DictationKey	Backspace	key name, as on this language's keyboards
+zh_TW	DictationKey	Ctrl	key name, as on this language's keyboards
+zh_TW	DictationKey	Delete	key name, as on this language's keyboards
+zh_TW	DictationKey	End	key name, as on this language's keyboards
+zh_TW	DictationKey	Enter	key name, as on this language's keyboards
+zh_TW	DictationKey	Esc	key name, as on this language's keyboards
+zh_TW	DictationKey	Home	key name, as on this language's keyboards
+zh_TW	DictationKey	Insert	key name, as on this language's keyboards
+zh_TW	DictationKey	Page Down	key name, as on this language's keyboards
+zh_TW	DictationKey	Page Up	key name, as on this language's keyboards
+zh_TW	DictationKey	Pause	key name, as on this language's keyboards
+zh_TW	DictationKey	Print Screen	key name, as on this language's keyboards
+zh_TW	DictationKey	Scroll Lock	key name, as on this language's keyboards
+zh_TW	DictationKey	Shift	key name, as on this language's keyboards
+zh_TW	DictationKey	Tab	key name, as on this language's keyboards
+zh_TW	DictationKey	Win	key name, as on this language's keyboards
+zh_TW	Home	Ctrl+Alt+H	key name, as on this language's keyboards
+zh_TW	Home	Ctrl+Alt+L	key name, as on this language's keyboards
+zh_TW	Learning	{size} MB	unit, as written in this language
+zh_TW	Plan	Plus	plan name
+zh_TW	Upgrade	Lite	plan name
+zh_TW	Upgrade	Plus	plan name
+zh_TW	Upgrade	Premium	plan name
+zh_TW	Upgrade	Standard	plan name
+zh_TW	Usage	Lite	plan name
+zh_TW	Usage	Standard	plan name
