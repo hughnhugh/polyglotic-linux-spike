@@ -3507,13 +3507,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">只有語音會離開這台PC。我們的伺服器將它轉成字幕和譯文，不會儲存這些內容或音訊。字幕記錄會保留在這台PC上，直到你結束程式，除非你儲存它。我們會保留你的帳戶、分鐘數、每次工作階段的紀錄（絕不包含說話內容），以及你查找、儲存或標記的詞。只有在你開啟後，才會分享使用統計和詞數（帳戶 &gt; 選擇分享內容）。其餘資訊請參閱隱私權聲明。</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">只有語音會離開這台PC。我們的伺服器將它轉成字幕和譯文，不會儲存這些內容或音訊。字幕記錄會保留在這台PC上，直到你結束程式，除非你儲存它。我們會保留你的帳戶、分鐘數、每次工作階段的紀錄（絕不包含說話內容），以及你查找、儲存或標記的詞。分享哪些內容，由你在「帳戶 &gt; 選擇分享內容」中選擇。其餘資訊請參閱隱私權聲明。</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">只有語音會離開這台Mac。我們的伺服器將它轉成字幕和譯文，不會儲存這些內容或音訊。字幕記錄會保留在這台Mac上，直到你結束程式，除非你儲存它。我們會保留你的帳戶、分鐘數、每次工作階段的紀錄（絕不包含說話內容），以及你查找、儲存或標記的詞。只有在你開啟後，才會分享使用統計和詞數（帳戶 &gt; 選擇分享內容）。其餘資訊請參閱隱私權聲明。</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">只有語音會離開這台Mac。我們的伺服器將它轉成字幕和譯文，不會儲存這些內容或音訊。字幕記錄會保留在這台Mac上，直到你結束程式，除非你儲存它。我們會保留你的帳戶、分鐘數、每次工作階段的紀錄（絕不包含說話內容），以及你查找、儲存或標記的詞。分享哪些內容，由你在「帳戶 &gt; 選擇分享內容」中選擇。其餘資訊請參閱隱私權聲明。</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7139,8 +7139,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>你也在學{language}嗎？</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">你在學{language}嗎？</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7529,6 +7529,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>請使用長期有效的電子郵件地址。</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">電子郵件登入暫時無法使用。請在 {time} 後重試，或使用邀請碼。</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">電子郵件登入暫時無法使用。請稍後重試，或使用邀請碼。</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">您所在的地區暫不支援電子郵件登入。請改用邀請碼。</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">要求逾時。請檢查網路連線後重試。</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

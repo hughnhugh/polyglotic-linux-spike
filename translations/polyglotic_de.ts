@@ -3525,13 +3525,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Nur Sprache verlässt diesen PC. Unser Server macht daraus Untertitel und Übersetzungen und speichert weder diese noch das Audio. Dein Transkript bleibt auf diesem PC, bis du die App beendest, sofern du es nicht speicherst. Wir speichern dein Konto, deine Minuten, einen Eintrag zu jeder Sitzung (niemals das Gesagte) sowie Wörter, die du nachschlägst, speicherst oder markierst. Nutzungsstatistiken und Wortzahlen werden nur geteilt, wenn du sie einschaltest (Konto &gt; Auswählen, was geteilt wird). Alles Weitere steht im Datenschutzhinweis.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Nur Sprache verlässt diesen PC. Unser Server macht daraus Untertitel und Übersetzungen und speichert weder diese noch das Audio. Dein Transkript bleibt auf diesem PC, bis du die App beendest, sofern du es nicht speicherst. Wir speichern dein Konto, deine Minuten, einen Eintrag zu jeder Sitzung (niemals das Gesagte) sowie Wörter, die du nachschlägst, speicherst oder markierst. Was geteilt wird, wählst du unter Konto &gt; Datenfreigabe einstellen. Alles Weitere steht im Datenschutzhinweis.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Nur Sprache verlässt diesen Mac. Unser Server macht daraus Untertitel und Übersetzungen und speichert weder diese noch das Audio. Dein Transkript bleibt auf diesem Mac, bis du die App beendest, sofern du es nicht speicherst. Wir speichern dein Konto, deine Minuten, einen Eintrag zu jeder Sitzung (niemals das Gesagte) sowie Wörter, die du nachschlägst, speicherst oder markierst. Nutzungsstatistiken und Wortzahlen werden nur geteilt, wenn du sie einschaltest (Konto &gt; Auswählen, was geteilt wird). Alles Weitere steht im Datenschutzhinweis.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Nur Sprache verlässt diesen Mac. Unser Server macht daraus Untertitel und Übersetzungen und speichert weder diese noch das Audio. Dein Transkript bleibt auf diesem Mac, bis du die App beendest, sofern du es nicht speicherst. Wir speichern dein Konto, deine Minuten, einen Eintrag zu jeder Sitzung (niemals das Gesagte) sowie Wörter, die du nachschlägst, speicherst oder markierst. Was geteilt wird, wählst du unter Konto &gt; Datenfreigabe einstellen. Alles Weitere steht im Datenschutzhinweis.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7178,8 +7178,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Lernst du auch {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Lernst du {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7568,6 +7568,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Verwende eine dauerhafte E-Mail-Adresse.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Die E-Mail-Anmeldung ist vorübergehend nicht verfügbar. Versuche es nach {time} erneut oder verwende einen Einladungscode.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Die E-Mail-Anmeldung ist vorübergehend nicht verfügbar. Versuche es später erneut oder verwende einen Einladungscode.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Die E-Mail-Anmeldung ist in deiner Region noch nicht verfügbar. Verwende stattdessen einen Einladungscode.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Die Zeitüberschreitung der Anfrage wurde erreicht. Prüfe deine Verbindung und versuche es erneut.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

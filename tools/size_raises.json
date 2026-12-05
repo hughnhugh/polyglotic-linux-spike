@@ -22,5 +22,17 @@
     "file": "src/polyglotic_desktop/ui_next/caption_window.py",
     "new_ceiling": 11074,
     "reason": "Project 1451 makes every caption-card action use the whole card; the brief designates this as a hot-file fix."
+  },
+  {
+    "date": "2026-12-04",
+    "file": "src/polyglotic_desktop/ui_next/caption_layout.py",
+    "new_ceiling": 3503,
+    "reason": "1499 (merged onto main 2026-12-04 for 0.1.17's train): per-link glyph and connector interpolation in the existing caption painter, so linked words and their connectors fade in over 0.7 s (the founder's ask); +58 lines on main's 3445-line file. The PR first recorded 3495 on its older base. Follow-up: move the link-fade interpolation out under 763's SPLIT-PLAN."
+  },
+  {
+    "date": "2026-12-05",
+    "file": "src/polyglotic_desktop/ui_next/caption_window.py",
+    "new_ceiling": 11129,
+    "reason": "0.1.17 train #1709 (Claude, 2026-12-05): #1529 with #1687 (1950, the founder's 2x top-down paint fix) and #1554 (1744, a saved sentence's link) each fit alone; combined they add 55 lines. The last 0.1.x; 0.2.0's U04 splits this file (polyglotic-hq 763 SPLIT-PLAN)."
   }
 ]

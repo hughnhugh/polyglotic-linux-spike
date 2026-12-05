@@ -3507,13 +3507,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">이 PC에서 나가는 것은 음성뿐입니다. 서버는 음성을 자막과 번역으로 바꾸며, 자막·번역·오디오를 저장하지 않습니다. 자막 기록은 저장하지 않는 한 앱을 종료할 때까지 이 PC에 남습니다. 계정, 사용 시간, 각 세션의 기록(말한 내용은 절대 포함하지 않음), 조회·저장·표시한 단어를 보관합니다. 사용 통계와 단어 수는 사용자가 켠 경우에만 공유됩니다(계정 &gt; 공유할 항목 선택). 나머지는 개인정보 처리방침에 있습니다.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">이 PC에서 나가는 것은 음성뿐입니다. 서버는 음성을 자막과 번역으로 바꾸며, 자막·번역·오디오를 저장하지 않습니다. 자막 기록은 저장하지 않는 한 앱을 종료할 때까지 이 PC에 남습니다. 계정, 사용 시간, 각 세션의 기록(말한 내용은 절대 포함하지 않음), 조회·저장·표시한 단어를 보관합니다. 공유할 항목은 계정 &gt; 공유할 데이터 선택에서 직접 선택합니다. 나머지는 개인정보 처리방침에 있습니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">이 Mac에서 나가는 것은 음성뿐입니다. 서버는 음성을 자막과 번역으로 바꾸며, 자막·번역·오디오를 저장하지 않습니다. 자막 기록은 저장하지 않는 한 앱을 종료할 때까지 이 Mac에 남습니다. 계정, 사용 시간, 각 세션의 기록(말한 내용은 절대 포함하지 않음), 조회·저장·표시한 단어를 보관합니다. 사용 통계와 단어 수는 사용자가 켠 경우에만 공유됩니다(계정 &gt; 공유할 항목 선택). 나머지는 개인정보 처리방침에 있습니다.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">이 Mac에서 나가는 것은 음성뿐입니다. 서버는 음성을 자막과 번역으로 바꾸며, 자막·번역·오디오를 저장하지 않습니다. 자막 기록은 저장하지 않는 한 앱을 종료할 때까지 이 Mac에 남습니다. 계정, 사용 시간, 각 세션의 기록(말한 내용은 절대 포함하지 않음), 조회·저장·표시한 단어를 보관합니다. 공유할 항목은 계정 &gt; 공유할 데이터 선택에서 직접 선택합니다. 나머지는 개인정보 처리방침에 있습니다.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7139,8 +7139,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>{language}도 배우나요?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">{language}를 배우나요?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7529,6 +7529,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>임시 이메일이 아닌 주소를 사용하세요.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">이메일 로그인을 일시적으로 사용할 수 없습니다. {time} 이후에 다시 시도하거나 초대 코드를 사용하세요.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">이메일 로그인을 일시적으로 사용할 수 없습니다. 나중에 다시 시도하거나 초대 코드를 사용하세요.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">거주 지역에서는 아직 이메일 로그인을 사용할 수 없습니다. 대신 초대 코드를 사용하세요.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">요청 시간이 초과되었습니다. 연결을 확인하고 다시 시도하세요.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

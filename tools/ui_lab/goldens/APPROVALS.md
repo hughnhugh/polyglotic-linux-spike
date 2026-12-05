@@ -1277,3 +1277,53 @@ Train #1502 (preview.13): #1460's Upgrade page adds the free allowance line with
 - ui_next.beta_upgrade_preview_down: 37703 (3.01 %) pixels differ - approved
 - ui_next.beta_upgrade_lite: 46797 (3.74 %) pixels differ - approved
 - ui_next.beta_upgrade_pass_stack: 12938 (1.03 %) pixels differ - approved
+
+## 2026-12-05: 45 golden(s)
+
+Train #1709 (0.1.17), judged by Claude from the train's Windows lab (run 47465817594) after #1749 photographed links at rest. Intended: #1479/#1489's link inks (two palette entries changed, so orange joins the cycle and later links shift colour; darker link ink on Paper), #1479's amber transcript translations (w2_*), 1783's Save to/Copy for any looked-up word (w3_learn_too). Accepted with follow-up: w1_steady_cards, where decision 0307 fades a card the hint would cut (2101, desktop #1750).
+
+- ui_next.look_broadcast: 2303 pixels differ (0.67 %) - approved
+- ui_next.look_paper: 1382 pixels differ (0.40 %) - approved
+- ui_next.look_quiet: 512 pixels differ (0.15 %) - approved
+- ui_next.sidebar_selected_settings: 8878 pixels differ (0.71 %) - approved
+- ui_next.text_largest_w2_1000: 6526 pixels differ (1.20 %) - approved
+- ui_next.text_smaller_w2_1000: 6526 pixels differ (1.21 %) - approved
+- ui_next.w1_flow_arrows: 14504 pixels differ (5.04 %) - approved
+- ui_next.w1_flow_evenly: 12028 pixels differ (4.18 %) - approved
+- ui_next.w1_flow_nearest: 11510 pixels differ (4.00 %) - approved
+- ui_next.w1_flow_run_on: 15724 pixels differ (5.46 %) - approved
+- ui_next.w1_flow_selected: 27427 pixels differ (9.52 %) - approved
+- ui_next.w1_linked_and_in_deck: 8562 pixels differ (2.48 %) - approved
+- ui_next.w1_linked_arrows: 7313 pixels differ (2.12 %) - approved
+- ui_next.w1_links_bold: 11402 pixels differ (3.30 %) - approved
+- ui_next.w1_links_crisp: 8789 pixels differ (2.54 %) - approved
+- ui_next.w1_links_crisp_paper: 3416 pixels differ (0.99 %) - approved
+- ui_next.w1_links_light: 7989 pixels differ (2.31 %) - approved
+- ui_next.w1_links_muted: 8789 pixels differ (2.54 %) - approved
+- ui_next.w1_links_muted_paper: 3416 pixels differ (0.99 %) - approved
+- ui_next.w1_links_on_hover: 3612 pixels differ (0.74 %) - approved
+- ui_next.w1_links_outline: 8788 pixels differ (2.54 %) - approved
+- ui_next.w1_links_outline_paper: 3416 pixels differ (0.99 %) - approved
+- ui_next.w1_links_shadow: 8789 pixels differ (2.54 %) - approved
+- ui_next.w1_links_shadow_paper: 3416 pixels differ (0.99 %) - approved
+- ui_next.w1_links_soft: 8648 pixels differ (2.50 %) - approved
+- ui_next.w1_links_soft_paper: 8422 pixels differ (2.44 %) - approved
+- ui_next.w1_links_vivid: 8789 pixels differ (2.54 %) - approved
+- ui_next.w1_links_vivid_paper: 3416 pixels differ (0.99 %) - approved
+- ui_next.w1_pinyin_in_link_colours: 8788 pixels differ (2.54 %) - approved
+- ui_next.w1_pinyin_in_link_colours_paper: 3416 pixels differ (0.99 %) - approved
+- ui_next.w1_presets: 5817 pixels differ (0.77 %) - approved
+- ui_next.w1_selected: 8562 pixels differ (2.97 %) - approved
+- ui_next.w1_steady_cards: 8953 pixels differ (2.59 %) - approved
+- ui_next.w1_translation_in_link_colours: 5102 pixels differ (1.48 %) - approved
+- ui_next.w2_1000: 6526 pixels differ (1.21 %) - approved
+- ui_next.w2_lookup: 2351 pixels differ (0.36 %) - approved
+- ui_next.w2_minimum: 4345 pixels differ (1.55 %) - approved
+- ui_next.w2_my_speech: 7475 pixels differ (1.38 %) - approved
+- ui_next.w2_paused: 6526 pixels differ (1.21 %) - approved
+- ui_next.w2_rail_open: 6526 pixels differ (1.21 %) - approved
+- ui_next.w2_rail_popover: 4807 pixels differ (1.55 %) - approved
+- ui_next.w2_respoken: 6526 pixels differ (1.21 %) - approved
+- ui_next.w2_scrolled_back: 7203 pixels differ (1.33 %) - approved
+- ui_next.w2_searching: 6296 pixels differ (1.17 %) - approved
+- ui_next.w3_learn_too: a different size from its golden - approved

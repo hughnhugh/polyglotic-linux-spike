@@ -94,6 +94,7 @@ from polyglotic_desktop.core.learning.exposures import ExposureCount
 from polyglotic_desktop.core.learning.languages import Tier, tier_of
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.saved_words import Category, CategoryId
+from polyglotic_desktop.core.learning.sentences import SentenceId
 from polyglotic_desktop.core.learning.vocabulary import (
     AnkiFormat,
     AnkiWords,
@@ -1746,6 +1747,23 @@ class WordsPage(Page):
                     "next time Polyglotic starts, and keeps its own words."
                 ).format(running=names[shown], chosen=names[str(chosen)])
             )
+
+    def open_sentence(self, language: str, sentence_id: str) -> int | None:
+        """The section holding a saved sentence (`language`'s, if more than
+        one does), opened on Sentences (1744): its place, or None."""
+        holding = [
+            at
+            for at, words in enumerate(self.languages)
+            if words.learner.vocabulary.sentence(SentenceId(sentence_id)) is not None
+        ]
+        at = next(
+            (i for i in holding if self.sections[i].language == language),
+            holding[0] if holding else None,
+        )
+        if at is not None:
+            self.tabs.setCurrentIndex(0)  # Sentences
+            self.sections[at].heading.setChecked(True)  # shown, if it was closed
+        return at
 
     @property
     def first(self) -> "LanguageWords":

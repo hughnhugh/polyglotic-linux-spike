@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from functools import partial
 from itertools import cycle, pairwise
+from typing import Any
 
 import pytest
 import shiboken6
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from tests.budget_judge import sampled, within
 from tests.ui_next.made_up import EN, finished_updates, live_update
 from tests.ui_next.test_caption_window import window_of
+from tests.ui_next.test_lookup_card import AREA
 
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.listening.captions import CaptionUpdate, Clause
@@ -27,6 +29,7 @@ from polyglotic_desktop.core.listening.display import (
     RowKind,
     WordLinks,
 )
+from polyglotic_desktop.core.listening.playout import PlayoutRules
 from polyglotic_desktop.core.listening.timing import CaptionMode
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui.recorded_captions import (
@@ -35,12 +38,14 @@ from polyglotic_desktop.ui.recorded_captions import (
     CONTROLS,
     FRUIT,
     GAME,
+    MIC,
     OKAY,
     WEEKEND,
     finished,
     live,
 )
 from polyglotic_desktop.ui_next import caption_layout
+from polyglotic_desktop.ui_next import caption_window as caption_window_module
 from polyglotic_desktop.ui_next.caption_layout import (
     CJK_FAMILIES,
     DOT_DROP_PX,
@@ -61,6 +66,7 @@ from polyglotic_desktop.ui_next.caption_window import (
     caption_style,
     runs_on,
 )
+from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.lab_panel import LabPanel
 from polyglotic_desktop.ui_next.views.arrivals import Arrival
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
@@ -121,6 +127,317 @@ def test_two_clauses_on_one_line_keep_separate_links_and_hover_colours() -> None
                 )
     assert len(colours[0]) == 4 and len(colours[1]) == 1
     assert colours[0].isdisjoint(colours[1])
+
+
+@pytest.mark.parametrize("style", [WordLinks.COLOURS, WordLinks.ARROWS])
+def test_link_fade_uses_both_visible_words_and_clock(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch, style: WordLinks
+) -> None:
+    window = window_of(qapp, captions=1)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=style))
+    now = [10.0]
+    window.clock = lambda: now[0]
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    glyphs: list[tuple[QColor, QColor, float]] = []
+    connectors: list[float] = []
+    connector_inks: list[float] = []
+    coloured_words = caption_layout._coloured_words
+
+    def record_words(*args: Any, **kwargs: Any) -> Any:
+        words = coloured_words(*args, **kwargs)
+        row = args[2]
+        fades = args[6]
+        clause = args[5]
+        assert isinstance(row, QColor) and isinstance(fades, dict)
+        for (_, _, colour, link), (_, _, actual) in zip(args[0], words, strict=True):
+            final = caption_layout.link_ink(colour, args[1], row)
+            glyphs.append((QColor(row), QColor(actual), fades[(clause, link)]))
+            share = fades[(clause, link)]
+            expected = QColor.fromRgbF(
+                row.redF() + (final.redF() - row.redF()) * share,
+                row.greenF() + (final.greenF() - row.greenF()) * share,
+                row.blueF() + (final.blueF() - row.blueF()) * share,
+                row.alphaF() + (final.alphaF() - row.alphaF()) * share,
+            )
+            assert actual.getRgbF() == pytest.approx(expected.getRgbF(), abs=1 / 255)
+        return words
+
+    monkeypatch.setattr(caption_layout, "_coloured_words", record_words)
+    if style is WordLinks.COLOURS:
+        bar_strokes = caption_layout._bar_strokes
+
+        def record_bars(*args: Any, **kwargs: Any) -> Any:
+            fades = args[4]
+            clause = args[3]
+            assert isinstance(fades, dict)
+            connectors.extend(fades[(clause, bar[2])] for bar in args[0])
+            strokes = bar_strokes(*args, **kwargs)
+            connector_inks.extend(colour.alphaF() for colour, _, _ in strokes)
+            return strokes
+
+        monkeypatch.setattr(caption_layout, "_bar_strokes", record_bars)
+    else:
+        arrows = caption_layout._arrows
+        arrow_curves = caption_layout._arrow_curves
+
+        def record_arrows(*args: Any, **kwargs: Any) -> Any:
+            fades = args[8]
+            clause = args[7]
+            assert isinstance(fades, dict)
+            connectors.extend(fades[(clause, linked[3])] for linked in args[3])
+            return arrows(*args, **kwargs)
+
+        monkeypatch.setattr(caption_layout, "_arrows", record_arrows)
+
+        def record_arrow_curves(*args: Any, **kwargs: Any) -> Any:
+            fades = args[2] if len(args) > 2 else kwargs.get("fades")
+            if isinstance(fades, dict):
+                for row, _, links in args[0]:
+                    connectors.extend(
+                        fades[(row.row.clause, linked[3])] for linked in links
+                    )
+            curves = arrow_curves(*args, **kwargs)
+            if isinstance(fades, dict):
+                connector_inks.extend(colour.alphaF() for colour, _, _ in curves)
+            return curves
+
+        monkeypatch.setattr(caption_layout, "_arrow_curves", record_arrow_curves)
+
+    frames = []
+    connector_frames = []
+    for elapsed in (0.0, 0.35):
+        now[0] = 10.0 + elapsed
+        progress = window.link_fades(line)
+        assert progress and all(
+            share == pytest.approx(elapsed / 0.7) for share in progress.values()
+        )
+        glyphs.clear()
+        connectors.clear()
+        connector_inks.clear()
+        window.canvas.repaint()
+        frames.append(window.canvas.grab().toImage())
+        assert glyphs and all(
+            share == pytest.approx(elapsed / 0.7) for _, _, share in glyphs
+        )
+        assert connectors and all(
+            share == pytest.approx(elapsed / 0.7) for share in connectors
+        )
+        assert connector_inks
+        connector_frames.append(max(connector_inks))
+        if elapsed == 0.0:
+            assert all(
+                actual.getRgbF() == pytest.approx(plain.getRgbF())
+                for plain, actual, _ in glyphs
+            )
+    dirty = window.canvas.link_area(line.key)
+    whole = window.canvas.line_area(line.key)
+    assert dirty is not None and whole is not None
+    assert whole.contains(dirty) and dirty != whole
+    # The timer owns the terminal repaint: crossing the deadline removes the
+    # animation only after queuing that last affected region.
+    updated = []
+    canvas_type = type(window.canvas)
+    update = canvas_type.update
+
+    def record_update(widget: QWidget, *args: Any) -> None:
+        if widget is window.canvas and args:
+            updated.append(args[0])
+        update(widget, *args)
+
+    monkeypatch.setattr(canvas_type, "update", record_update)
+    glyphs.clear()
+    connectors.clear()
+    connector_inks.clear()
+    now[0] = 10.71
+    window._tick()
+    qapp.processEvents()
+    frames.append(window.canvas.grab().toImage())
+    assert not window._link_fades_pending
+    assert updated and dirty in updated and whole not in updated
+    assert glyphs and all(share == pytest.approx(1.0) for _, _, share in glyphs)
+    assert connectors and all(share == pytest.approx(1.0) for share in connectors)
+    assert connector_inks
+    connector_frames.append(max(connector_inks))
+    assert connector_frames[0] == pytest.approx(0.0)
+    assert connector_frames[1] == pytest.approx(connector_frames[2] / 2, abs=1 / 255)
+    assert frames[0] != frames[1] != frames[2]
+    assert not window._tick_timer.isActive()
+
+
+def test_staggered_link_fades_only_dirty_the_links_still_finishing(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = window_of(qapp, captions=1)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=WordLinks.COLOURS))
+    now = [30.0]
+    window.clock = lambda: now[0]
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    window.canvas.repaint()
+    window.link_fades(line)
+    first, second = sorted(window._link_fades)[:2]
+    window._link_fades = {first: 30.0, second: 30.35}
+    window._link_fades_pending = {first, second}
+    first_area = window.canvas.link_area(line.key, {(first[1], first[2])})
+    second_area = window.canvas.link_area(line.key, {(second[1], second[2])})
+    assert first_area is not None and second_area is not None
+
+    updated = []
+    canvas_type = type(window.canvas)
+    update = canvas_type.update
+
+    def record_update(widget: QWidget, *args: Any) -> None:
+        if widget is window.canvas and args:
+            updated.append(args[0])
+        update(widget, *args)
+
+    monkeypatch.setattr(canvas_type, "update", record_update)
+    window._wake()
+    now[0] = 30.71
+    window._tick()
+    assert window._link_fades_pending == {second}
+    assert updated[-1] == first_area.united(second_area)
+    updated.clear()
+
+    now[0] = 31.06
+    window._tick()
+    assert not window._link_fades_pending
+    assert updated == [second_area]
+    assert not window._tick_timer.isActive()
+
+
+def test_link_fade_repaint_and_scroll_do_not_restart(qapp: QApplication) -> None:
+    window = window_of(qapp, captions=8)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=WordLinks.ARROWS))
+    now = [20.0]
+    window.clock = lambda: now[0]
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    window.link_fades(line)
+    started = dict(window._link_fades)
+    window.canvas.repaint()
+    now[0] += 0.7
+    finished_fade = window.link_fades(line)
+    assert finished_fade and all(
+        share == pytest.approx(1.0) for share in finished_fade.values()
+    )
+    window.scroll_cards(1)
+    window.go_live()
+    window.canvas.repaint()
+    now[0] += 20.0  # repainting after a scroll back keeps the same start time
+    finished_fade = window.link_fades(line)
+    assert finished_fade and all(
+        share == pytest.approx(1.0) for share in finished_fade.values()
+    )
+    assert all(window._link_fades[key] == since for key, since in started.items())
+
+
+@pytest.mark.parametrize("reason", ["zero", "reduced-motion"])
+def test_link_fade_is_instant_for_zero_or_reduced_motion(
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+) -> None:
+    if reason == "zero":
+        monkeypatch.setattr(
+            type(caption_window_module.LINK_FADE_SEC),
+            "value",
+            property(lambda _tunable: 0.0),
+        )
+    else:
+        monkeypatch.setattr(caption_window_module, "reduced_motion", lambda: True)
+    window = window_of(qapp, captions=1)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=WordLinks.COLOURS))
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    finished_fade = window.link_fades(line)
+    assert finished_fade and all(
+        share == pytest.approx(1.0) for share in finished_fade.values()
+    )
+    assert not window._link_fades_pending
+
+
+def test_two_zones_links_do_not_fade_again_when_a_caption_settles(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A caption's link fade runs once, from the live zone into the list
+    (1499, review 1851's M4): it never drops back to plain on settling."""
+    now = [1000.0]
+    windows = CaptionWindows(None, MIC, lambda: [AREA])
+    windows.word_clock = lambda: now[0]
+    windows.set_captioned([("app", APP)])
+    windows.set_playout(PlayoutRules(delay=0.0, hold_back=0))
+    windows.set_cards(False)
+    windows.set_timing(CaptionMode.STEADY)
+    windows.set_two_zones(True)
+    window = windows.windows["app"]
+    MADE.append(window)
+    window.resize(900, 460)
+    window.clock = lambda: now[0]
+    window.set_look(replace(window.look, word_links=WordLinks.COLOURS))
+    painted: list[tuple[object, int, dict[tuple[int, int], float] | None]] = []
+    paint = CaptionLayout.paint
+
+    def record(engine: CaptionLayout, *args: Any, **kwargs: Any) -> None:
+        painted.append((engine, args[1].key, kwargs.get("link_fades")))
+        paint(engine, *args, **kwargs)
+
+    monkeypatch.setattr(CaptionLayout, "paint", record)
+
+    def say(*updates: CaptionUpdate) -> None:
+        for update in updates:
+            windows.apply(update)
+            while windows.playout.due() is not None:
+                now[0] += 1.0
+                windows.release_words()
+        window.grab()
+
+    updates = iter(finished_updates(40))
+    say(next(updates))
+    zones = window.zones
+    assert zones is not None
+    [(line, _, _)] = window.zone.placed
+    key = line.key
+    assert any(link.link for row in line.rows for link in row.links)
+
+    def shares(engine: object) -> list[float]:
+        return [
+            share
+            for drawn, drawn_key, fades in painted
+            if drawn is engine and drawn_key == key
+            for share in (fades.values() if fades else (1.0,))  # None: full colour
+        ]
+
+    started = shares(window.zone.engine)
+    assert started and all(share < 1.0 for share in started)  # fading, live
+    now[0] += float(caption_window_module.LINK_FADE_SEC.value)
+    painted.clear()
+    window.grab()
+    live_shares = shares(window.zone.engine)
+    assert live_shares and all(share == pytest.approx(1.0) for share in live_shares)
+
+    painted.clear()
+    for update in updates:
+        say(update)
+        if key in zones.settled and any(
+            placed.key == key for placed, _, _ in window.canvas.placed
+        ):
+            break
+    else:
+        pytest.fail("the linked caption never settled into the list")
+    settled_shares = shares(window.canvas.engine)
+    assert settled_shares
+    assert all(share == pytest.approx(1.0) for share in settled_shares)
+    windows.close()
 
 
 def test_video_links_show_a_contrasting_edge_over_matching_footage(

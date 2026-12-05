@@ -3507,13 +3507,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">มีเพียงเสียงพูดที่ออกจากPCเครื่องนี้ เซิร์ฟเวอร์ของเราจะเปลี่ยนเสียงเป็นคำบรรยายและคำแปล และไม่เก็บข้อมูลเหล่านั้นหรือเสียง บันทึกคำบรรยายจะอยู่บนPCเครื่องนี้จนกว่าคุณจะออก เว้นแต่คุณจะบันทึกไว้ เราเก็บบัญชี จำนวนนาที บันทึกของแต่ละเซสชัน (ไม่เก็บสิ่งที่พูด) และคำที่คุณค้นหา บันทึก หรือทำเครื่องหมาย สถิติการใช้งานและจำนวนคำจะแชร์เมื่อคุณเปิดเท่านั้น (บัญชี &gt; เลือกสิ่งที่จะแชร์) รายละเอียดที่เหลืออยู่ในประกาศความเป็นส่วนตัว</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">มีเพียงเสียงพูดที่ออกจากPCเครื่องนี้ เซิร์ฟเวอร์ของเราจะเปลี่ยนเสียงเป็นคำบรรยายและคำแปล และไม่เก็บข้อมูลเหล่านั้นหรือเสียง บันทึกคำบรรยายจะอยู่บนPCเครื่องนี้จนกว่าคุณจะออก เว้นแต่คุณจะบันทึกไว้ เราเก็บบัญชี จำนวนนาที บันทึกของแต่ละเซสชัน (ไม่เก็บสิ่งที่พูด) และคำที่คุณค้นหา บันทึก หรือทำเครื่องหมาย คุณเลือกสิ่งที่จะแชร์ได้ในบัญชี &gt; เลือกข้อมูลที่จะแชร์ รายละเอียดที่เหลืออยู่ในประกาศความเป็นส่วนตัว</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">มีเพียงเสียงพูดที่ออกจากMacเครื่องนี้ เซิร์ฟเวอร์ของเราจะเปลี่ยนเสียงเป็นคำบรรยายและคำแปล และไม่เก็บข้อมูลเหล่านั้นหรือเสียง บันทึกคำบรรยายจะอยู่บนMacเครื่องนี้จนกว่าคุณจะออก เว้นแต่คุณจะบันทึกไว้ เราเก็บบัญชี จำนวนนาที บันทึกของแต่ละเซสชัน (ไม่เก็บสิ่งที่พูด) และคำที่คุณค้นหา บันทึก หรือทำเครื่องหมาย สถิติการใช้งานและจำนวนคำจะแชร์เมื่อคุณเปิดเท่านั้น (บัญชี &gt; เลือกสิ่งที่จะแชร์) รายละเอียดที่เหลืออยู่ในประกาศความเป็นส่วนตัว</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">มีเพียงเสียงพูดที่ออกจากMacเครื่องนี้ เซิร์ฟเวอร์ของเราจะเปลี่ยนเสียงเป็นคำบรรยายและคำแปล และไม่เก็บข้อมูลเหล่านั้นหรือเสียง บันทึกคำบรรยายจะอยู่บนMacเครื่องนี้จนกว่าคุณจะออก เว้นแต่คุณจะบันทึกไว้ เราเก็บบัญชี จำนวนนาที บันทึกของแต่ละเซสชัน (ไม่เก็บสิ่งที่พูด) และคำที่คุณค้นหา บันทึก หรือทำเครื่องหมาย คุณเลือกสิ่งที่จะแชร์ได้ในบัญชี &gt; เลือกข้อมูลที่จะแชร์ รายละเอียดที่เหลืออยู่ในประกาศความเป็นส่วนตัว</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7139,8 +7139,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>เรียนภาษา{language}ด้วยไหม</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">เรียนภาษา{language}ไหม</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7529,6 +7529,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>ใช้อีเมลที่ใช้งานได้ถาวร</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">การลงชื่อเข้าใช้ด้วยอีเมลไม่พร้อมใช้งานชั่วคราว ลองอีกครั้งหลัง {time} หรือใช้รหัสเชิญ</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">การลงชื่อเข้าใช้ด้วยอีเมลไม่พร้อมใช้งานชั่วคราว ลองอีกครั้งภายหลัง หรือใช้รหัสเชิญ</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">การลงชื่อเข้าใช้ด้วยอีเมลยังไม่พร้อมใช้งานในภูมิภาคของคุณ โปรดใช้รหัสเชิญแทน</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">คำขอหมดเวลา ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

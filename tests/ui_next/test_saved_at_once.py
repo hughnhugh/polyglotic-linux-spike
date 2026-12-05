@@ -64,7 +64,7 @@ def painted(monkeypatch: pytest.MonkeyPatch) -> Painted:
     found = Painted()
     paint = CaptionLayout.paint
 
-    def recorded(self, painter, line, laid, at, ink, marks=None):
+    def recorded(self, painter, line, laid, at, ink, marks=None, **kwargs):
         colours: set[str] = set()
         for index, row in enumerate(line.rows):
             for start, end, format_ in marks(line, index) if marks else ():
@@ -74,7 +74,7 @@ def painted(monkeypatch: pytest.MonkeyPatch) -> Painted:
                 ):
                     colours.add(format_.foreground().color().name())
         found.seen[(id(painter.device()), line.key)] = frozenset(colours)
-        return paint(self, painter, line, laid, at, ink, marks)
+        return paint(self, painter, line, laid, at, ink, marks, **kwargs)
 
     monkeypatch.setattr(CaptionLayout, "paint", recorded)
     return found

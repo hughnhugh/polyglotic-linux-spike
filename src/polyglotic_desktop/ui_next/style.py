@@ -668,4 +668,5 @@ QWidget#words\\.sentence[selected="true"] {{
     background: {rgba(ACCENT, 0.18)}; border: 1px solid {rgba(ACCENT, 0.45)};
 }}
 QWidget#words\\.sentence:focus {{ border: 1px solid {FOCUS}; }}
+QWidget#words\\.sentence[lit="true"] {{ background: {SURFACE_2}; }}
 """

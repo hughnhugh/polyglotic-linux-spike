@@ -114,6 +114,15 @@ VIEW_GRACE_SEC = tunable(
     (0.2, 2.0),
     source="552 card stack; 556 subtitles; 583 depth",
 )
+
+LINK_FADE_SEC = tunable(
+    "caption_window.link_fade_seconds",
+    0.7,
+    "seconds",
+    (0.0, 2.0),
+    source="1499: let a newly completed word link appear without a colour flash",
+)
+"""Time for linked glyphs and their connector to reach their final colour."""
 """The mouse came off the words: the view it held goes live this long
 after - one glide - unless it comes back (polyglotic-hq 583, the user,
 2026-11-21: "The mouse shouldn't hold up delivery, could hold up pushing

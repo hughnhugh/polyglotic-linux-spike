@@ -3507,13 +3507,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Chỉ lời nói rời khỏi PC này. Máy chủ chuyển lời nói thành phụ đề và bản dịch, đồng thời không lưu chúng hay âm thanh. Bản ghi ở lại trên PC này cho đến khi bạn thoát, trừ khi bạn lưu lại. Chúng tôi giữ tài khoản, số phút, bản ghi từng phiên (không bao giờ có nội dung đã nói) và các từ bạn tra, lưu hoặc đánh dấu. Thống kê sử dụng và số lượng từ chỉ được chia sẻ nếu bạn bật (Tài khoản &gt; Chọn nội dung chia sẻ). Thông báo quyền riêng tư có các chi tiết còn lại.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Chỉ lời nói rời khỏi PC này. Máy chủ chuyển lời nói thành phụ đề và bản dịch, đồng thời không lưu chúng hay âm thanh. Bản ghi ở lại trên PC này cho đến khi bạn thoát, trừ khi bạn lưu lại. Chúng tôi giữ tài khoản, số phút, bản ghi từng phiên (không bao giờ có nội dung đã nói) và các từ bạn tra, lưu hoặc đánh dấu. Bạn chọn nội dung được chia sẻ trong Tài khoản &gt; Chọn dữ liệu chia sẻ. Thông báo quyền riêng tư có các chi tiết còn lại.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Chỉ lời nói rời khỏi Mac này. Máy chủ chuyển lời nói thành phụ đề và bản dịch, đồng thời không lưu chúng hay âm thanh. Bản ghi ở lại trên Mac này cho đến khi bạn thoát, trừ khi bạn lưu lại. Chúng tôi giữ tài khoản, số phút, bản ghi từng phiên (không bao giờ có nội dung đã nói) và các từ bạn tra, lưu hoặc đánh dấu. Thống kê sử dụng và số lượng từ chỉ được chia sẻ nếu bạn bật (Tài khoản &gt; Chọn nội dung chia sẻ). Thông báo quyền riêng tư có các chi tiết còn lại.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Chỉ lời nói rời khỏi Mac này. Máy chủ chuyển lời nói thành phụ đề và bản dịch, đồng thời không lưu chúng hay âm thanh. Bản ghi ở lại trên Mac này cho đến khi bạn thoát, trừ khi bạn lưu lại. Chúng tôi giữ tài khoản, số phút, bản ghi từng phiên (không bao giờ có nội dung đã nói) và các từ bạn tra, lưu hoặc đánh dấu. Bạn chọn nội dung được chia sẻ trong Tài khoản &gt; Chọn dữ liệu chia sẻ. Thông báo quyền riêng tư có các chi tiết còn lại.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7139,8 +7139,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Bạn cũng học {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Bạn học {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7529,6 +7529,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Hãy dùng địa chỉ email lâu dài.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Tính năng đăng nhập bằng email tạm thời không hoạt động. Hãy thử lại sau {time} hoặc dùng mã mời.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Tính năng đăng nhập bằng email tạm thời không hoạt động. Hãy thử lại sau hoặc dùng mã mời.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Tính năng đăng nhập bằng email chưa có ở khu vực của bạn. Hãy dùng mã mời.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Yêu cầu đã hết thời gian chờ. Hãy kiểm tra kết nối rồi thử lại.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

@@ -37,6 +37,16 @@ class LabFocusFinding(RuntimeError):
     """A state could not establish the focus shown in its golden."""
 
 
+def _holds(dialog: QWidget, focus: QWidget) -> bool:
+    """`focus` holds the dialog's own focus - what its golden draws. The
+    app-wide focus counts only while the dialog is the active window: a
+    window another test left in the process can win activation on a runner
+    desktop, and the dialog's focus field is drawn the same (1722 item 2)."""
+    if dialog.focusWidget() is not focus:
+        return False
+    return not dialog.isActiveWindow() or QApplication.focusWidget() is focus
+
+
 def _focus(lab: Lab, dialog: QWidget, focus: QWidget) -> None:
     dialog.activateWindow()
     # Activation is queued on offscreen and runner desktops.  Let that request
@@ -44,9 +54,14 @@ def _focus(lab: Lab, dialog: QWidget, focus: QWidget) -> None:
     lab.pump()
     focus.setFocus(Qt.FocusReason.OtherFocusReason)
     deadline = time.monotonic() + FOCUS_WAIT_MS / 1_000
-    while QApplication.focusWidget() is not focus and time.monotonic() < deadline:
+    while not _holds(dialog, focus) and time.monotonic() < deadline:
         lab.pump()
-    if QApplication.focusWidget() is not focus:
+        if dialog.focusWidget() is not focus:
+            # A dialog still settling can drop the focus set above: the email
+            # sign-in disables its fields while it reads the region on a
+            # worker thread, and a slow runner answers after that setFocus.
+            focus.setFocus(Qt.FocusReason.OtherFocusReason)
+    if not _holds(dialog, focus):
         raise LabFocusFinding(
             f"{focus.objectName() or type(focus).__name__} focus did not land "
             "before the lab capture"
@@ -72,10 +87,27 @@ def _shown[Widget: QWidget](
     dialog.show()
     lab.pump()
     if focus is not None:
-        _focus(lab, dialog, focus)
-    lab.closing.append(dialog.close)
+        try:
+            _focus(lab, dialog, focus)
+        except LabFocusFinding:
+            # Nothing gets this dialog back to close it: left up, it would
+            # win activation from the next build's (1860).
+            _close(dialog)
+            theme.use("dark", theme.DEFAULT_THEME)
+            raise
+    lab.closing.append(lambda: _close(dialog))
     lab.closing.append(lambda: theme.use("dark", theme.DEFAULT_THEME))
     return dialog
+
+
+def _close(dialog: QWidget) -> None:
+    """`dialog` closed and handed to the next `DeferredDelete`, which the lab
+    processes before its next state, so no earlier build's dialog is left.
+    Hidden as well: the email sign-in refuses `close` while its region read
+    is still out."""
+    dialog.close()
+    dialog.hide()
+    dialog.deleteLater()
 
 
 def consent(name: str, mode: str) -> Callable[[Lab], QWidget]:

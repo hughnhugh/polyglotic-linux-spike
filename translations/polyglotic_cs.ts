@@ -3543,13 +3543,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Z tohoto počítače odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Přepis zůstává na tomto počítače do ukončení aplikace, pokud jej neuložíte. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Statistiky používání a počty slov se sdílejí jen tehdy, když je zapnete (Účet &gt; Zvolit, co sdílet). Zbytek je v oznámení o ochraně soukromí.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Z tohoto počítače odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Přepis zůstává na tomto počítače do ukončení aplikace, pokud jej neuložíte. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Co se sdílí, si zvolíte v Účet &gt; Zvolit, co sdílet. Zbytek je v oznámení o ochraně soukromí.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Z tohoto Mac odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Přepis zůstává na tomto Mac do ukončení aplikace, pokud jej neuložíte. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Statistiky používání a počty slov se sdílejí jen tehdy, když je zapnete (Účet &gt; Zvolit, co sdílet). Zbytek je v oznámení o ochraně soukromí.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Z tohoto Mac odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Přepis zůstává na tomto Mac do ukončení aplikace, pokud jej neuložíte. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Co se sdílí, si zvolíte v Účet &gt; Zvolit, co sdílet. Zbytek je v oznámení o ochraně soukromí.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7217,8 +7217,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Učíte se i jazyk {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Učíte se jazyk {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7607,6 +7607,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Použijte trvalou e-mailovou adresu.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Přihlášení e-mailem je dočasně nedostupné. Zkuste to znovu po {time} nebo použijte pozvánkový kód.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Přihlášení e-mailem je dočasně nedostupné. Zkuste to znovu později nebo použijte pozvánkový kód.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Přihlášení e-mailem zatím není ve vaší oblasti dostupné. Použijte místo něj pozvánkový kód.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Vypršel časový limit požadavku. Zkontrolujte připojení a zkuste to znovu.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

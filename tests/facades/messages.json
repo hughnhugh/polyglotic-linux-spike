@@ -3679,13 +3679,13 @@
   ],
   [
     "Help",
-    "Only speech leaves this Mac. Our server turns it into captions and translations and doesn't store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account > Choose what to share). The privacy notice has the rest.",
+    "Only speech leaves this Mac. Our server turns it into captions and translations and doesn't store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what's shared in Account > Choose shared data. The privacy notice has the rest.",
     "",
     false
   ],
   [
     "Help",
-    "Only speech leaves this PC. Our server turns it into captions and translations and doesn't store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account > Choose what to share). The privacy notice has the rest.",
+    "Only speech leaves this PC. Our server turns it into captions and translations and doesn't store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what's shared in Account > Choose shared data. The privacy notice has the rest.",
     "",
     false
   ],
@@ -8203,7 +8203,7 @@
   ],
   [
     "LookupCard",
-    "Learning {language} too?",
+    "Learning {language}?",
     "",
     false
   ],
@@ -8749,6 +8749,24 @@
   ],
   [
     "OpenBeta",
+    "Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.",
+    "",
+    false
+  ],
+  [
+    "OpenBeta",
+    "Email sign-in is temporarily unavailable. Try again later, or use an invite code.",
+    "",
+    false
+  ],
+  [
+    "OpenBeta",
+    "Email sign-in isn’t available in your region yet. Use an invite code instead.",
+    "",
+    false
+  ],
+  [
+    "OpenBeta",
     "Enter the six-digit code from your email.",
     "",
     false
@@ -8840,6 +8858,12 @@
   [
     "OpenBeta",
     "The price has changed. Review the change again.",
+    "",
+    false
+  ],
+  [
+    "OpenBeta",
+    "The request timed out. Check your connection and try again.",
     "",
     false
   ],

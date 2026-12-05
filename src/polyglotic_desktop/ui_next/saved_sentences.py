@@ -18,6 +18,7 @@ sentences are read when first wanted). Holds caption text: never log it.
 
 from collections.abc import Callable, Sequence
 
+import shiboken6
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFocusEvent, QKeyEvent
 from PySide6.QtWidgets import (
@@ -40,6 +41,7 @@ from polyglotic_desktop.core.learning.sentences import SavedSentence, SentenceId
 from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.listening.caption_model import Words
 from polyglotic_desktop.core.shared import EntryId
+from polyglotic_desktop.core.shared.tunables import tunable
 from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.controls import Card, Combo, Flow, label
@@ -67,6 +69,17 @@ SHOWN = 20
 """Sentences listed at first, and how many more Show more adds."""
 SEARCH_AFTER_MS = 150
 """The search runs this long after the last key (as Your words')."""
+OPENED_LIT_SEC = tunable(
+    "words.opened_sentence_lit",
+    2.0,
+    "seconds",
+    (0.5, 10.0),
+    source=(
+        "1744: the sentence the Saved toast's Open in Polyglotic lands on is lit "
+        "as long as the Change link's (CROSSWALK row 64, about 2 s): long "
+        "enough to find on a full page, gone before it reads as a state"
+    ),
+)
 
 
 def _tr(text: str) -> str:
@@ -228,9 +241,12 @@ class SavedSentences(Card):
         """Currently selected sentences in display order."""
         return self._view.selected(self._row_list)
 
-    def reveal_after_layout(self, area: QScrollArea, row: SentenceRow) -> None:
-        """Reveal a current row after queued layouts, never a replaced surface."""
-        self._view.reveal_after_layout(area, row)
+    def reveal_after_layout(
+        self, area: QScrollArea, row: SentenceRow, *, centre: bool = False
+    ) -> None:
+        """Reveal a current row after queued layouts, never a replaced surface;
+        `centre`: in the middle of the view if it fits."""
+        self._view.reveal_after_layout(area, row, centre=centre)
 
     def select_newest(self) -> SentenceRow | None:
         """Select the newest save, wherever the learner's sort puts it.
@@ -244,6 +260,15 @@ class SavedSentences(Card):
             self._set_pending_selection([], False)
             self.refresh()
             return None
+        return self.select_sentence(newest.id)
+
+    def select_sentence(self, saved: str) -> SentenceRow | None:
+        """Select one save, as `select_newest` (the Saved toast's Open in
+        Polyglotic, 1744): None if it isn't saved here."""
+        sentence_id = SentenceId(saved)
+        vocabulary = self.vocabulary()
+        if vocabulary.sentence(sentence_id) is None:
+            return None
         self._opened_word = None
         self.search.clear()
         self._searching.stop()
@@ -254,13 +279,26 @@ class SavedSentences(Card):
         found = vocabulary.find_sentences()
         if self.sort.currentData() == "oldest":
             found.reverse()
-        at = next(i for i, item in enumerate(found) if item.sentence.id == newest.id)
+        at = next(i for i, item in enumerate(found) if item.sentence.id == sentence_id)
         self.shown = max(self.shown, at + 1)
-        self._set_pending_selection([newest.id], True)
+        self._set_pending_selection([sentence_id], True)
         self.refresh()
         return next(
-            (row for row in self._row_list if row.sentence_id == newest.id), None
+            (row for row in self._row_list if row.sentence_id == sentence_id), None
         )
+
+    def light(self, row: SentenceRow) -> None:
+        """Light `row` as a hover does for `OPENED_LIT_SEC`, so the eye finds
+        the sentence just opened (1744)."""
+
+        def lit(on: bool) -> None:  # a stylesheet property, as `selected`
+            if shiboken6.isValid(row):
+                row.setProperty("lit", on)
+                row.style().unpolish(row)
+                row.style().polish(row)
+
+        lit(True)
+        QTimer.singleShot(round(OPENED_LIT_SEC.value * 1000), lambda: lit(False))
 
     def copy_selected(self) -> bool:
         """Copy selected sentences to the clipboard with a themed toast."""
@@ -462,6 +500,13 @@ class SavedSentences(Card):
         if self.reading is not None:
             for old in self._rows():
                 self.reading.stop_for(old)
+        focused = QApplication.focusWidget()
+        if focused is not None and self.rows.isAncestorOf(focused):
+            # Hiding a focused row hands focus to the next one, and the
+            # page's scroll area scrolls to each in turn: Undo's refresh
+            # walked the page away from where it was (1744). The card holds
+            # focus while the rows are replaced; `snap` gives it back.
+            self.setFocus(Qt.FocusReason.OtherFocusReason)
         while self.list.count():
             item = self.list.takeAt(0)
             gone = item.widget() if item is not None else None

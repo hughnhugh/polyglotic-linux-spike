@@ -433,6 +433,66 @@ def test_a_failure_or_a_missing_report_is_never_a_pass(
     assert checks.summary(results, []) == "1 failed, 1 passed"
 
 
+def test_missing_reports_name_the_failed_step_and_show_its_log_tail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    timing = tmp_path / "junit-0.xml"
+    timing.write_bytes(
+        junit(
+            '<testcase file="tests/test_t.py" classname="tests.test_t" name="b" time="1">'
+            '<failure message="over its 8 ms (any one run 20 ms)">slow</failure>'
+            "</testcase>"
+        )
+    )
+    plan = checks.Plan([], [["uv run pytest"]], each="{}")
+    missing = [f"static {name}" for name in checks.missing_reports(plan, [])]
+    jobs = {
+        "jobs": [
+            {
+                "id": 91,
+                "name": "linux 0",
+                "conclusion": "failure",
+                "html_url": "https://github.example/public/jobs/91",
+                "steps": [
+                    {"name": "Set up job", "conclusion": "success"},
+                    {"name": "Install Qt libraries", "conclusion": "failure"},
+                ],
+            }
+        ]
+    }
+    secret = "not-labelled-as-a-secret-7a912"
+    arbitrary = "private workflow input supplied by a caller"
+    github = stand_in(
+        {
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/8/jobs"): jobs,
+            ("GET", f"/repos/{checks.PUBLIC}/actions/jobs/91/logs"): (
+                f"last setup output: {secret}\n{arbitrary}\n"
+                "Error: Process completed with exit code 100.\n"
+            ),
+        }
+    )
+
+    checks.diagnose_missing_reports(github, {"static": 8}, missing)
+    results = checks.read_reports([timing])
+    assert checks.report(results, missing) == 1
+    said = capsys.readouterr().out
+    assert "NO REPORT static 0" in said
+    assert "linux 0" in said and "Install Qt libraries" in said
+    assert "https://github.example/public/jobs/91" in said
+    assert "process exit code 100" in said
+    assert secret not in said and arbitrary not in said
+    assert "Over a timing budget" in said
+
+    def diagnostic_failure(path: str) -> Any:
+        raise http_error(503)
+
+    broken = stand_in(
+        {("GET", f"/repos/{checks.PUBLIC}/actions/runs/8/jobs"): diagnostic_failure}
+    )
+    checks.diagnose_missing_reports(broken, {"static": 8}, missing)
+    assert checks.report(checks.Results(), missing) == 1
+
+
 def test_the_times_are_kept_for_the_next_cut(tmp_path: Path) -> None:
     results = checks.Results(
         file_times={"tests/test_a.py": 70.0, "each": 9.0},
@@ -482,8 +542,14 @@ def test_wait_treats_two_404s_as_not_ready(
             {"name": "linux 0", "status": "completed", "conclusion": "success"},
         ]
     }
-    jobs_answers: list[Any] = [http_error(404), good_jobs, good_jobs]
-    run_answers: list[Any] = [http_error(404), {"status": "completed"}]
+    # 1997: the run is read first and its jobs only once it completes - a
+    # 404 on each, then both answer: still two looks not ready
+    jobs_answers: list[Any] = [http_error(404), good_jobs]
+    run_answers: list[Any] = [
+        http_error(404),
+        {"status": "completed"},
+        {"status": "completed"},
+    ]
 
     def jobs(path: str) -> Any:
         answer = jobs_answers.pop(0)
@@ -536,6 +602,8 @@ def test_wait_rejects_a_run_missing_past_the_limit(
     github = stand_in(
         {
             ("GET", f"/repos/{checks.PUBLIC}/actions/runs/7/jobs"): missing,
+            # 1997: each look reads the run first
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/7"): missing,
         }
     )
     with pytest.raises(checks.CheckError, match="tests.*7"):
@@ -550,11 +618,191 @@ def test_wait_does_not_hide_an_authentication_error(code: int) -> None:
     github = stand_in(
         {
             ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1/jobs"): denied,
+            # 1997: each look reads the run first
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1"): denied,
         }
     )
     with pytest.raises(urllib.error.HTTPError) as raised:
         checks.wait(github, {"tests": 1}, lambda seconds: None)
     assert raised.value.code == code
+
+
+def polls_until_done(after: int) -> tuple[Any, dict[str, int]]:
+    """A stand-in GitHub with three plans pending for `after` reads of each
+    run, then completed; the calls counted by kind."""
+    looks: dict[str, int] = {}
+
+    def run(path: str) -> dict[str, str]:
+        run_id = path.rsplit("/", 1)[1]
+        looks[run_id] = looks.get(run_id, 0) + 1
+        return {"status": "completed" if looks[run_id] > after else "in_progress"}
+
+    jobs = {
+        "jobs": [{"name": "linux 0", "status": "completed", "conclusion": "success"}]
+    }
+    answers: dict[tuple[str, str], Any] = {}
+    for run_id in (1, 2, 3):
+        answers["GET", f"/repos/{checks.PUBLIC}/actions/runs/{run_id}/jobs"] = jobs
+    answers["GET", f"/repos/{checks.PUBLIC}/actions/runs/"] = run
+    return stand_in(answers), looks
+
+
+def counted(github: Any) -> dict[str, int]:
+    """Run reads and jobs reads, one count per plan."""
+    counts: dict[str, int] = {}
+    for _, path, _ in github.calls:
+        kind = "jobs" if "/jobs" in path else "run"
+        run_id = path.split("/actions/runs/")[1].split("/")[0]
+        counts[f"{kind} {run_id}"] = counts.get(f"{kind} {run_id}", 0) + 1
+    return counts
+
+
+def test_a_pending_run_costs_one_call_a_poll(monkeypatch: pytest.MonkeyPatch) -> None:
+    """1997: each poll reads the run alone; its jobs on completion and now
+    and then for progress."""
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    github, _ = polls_until_done(26)
+    slept: list[float] = []
+    checks.wait(github, {"tests": 1, "static": 2, "timing": 3}, slept.append)
+    counts = counted(github)
+    for run_id in (1, 2, 3):
+        assert counts[f"run {run_id}"] == 27, counts
+        assert counts[f"jobs {run_id}"] <= 6, counts
+    assert slept == [checks.POLL_S] * 26
+
+
+def test_a_twenty_minute_wait_stays_under_a_hundred_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """1997: at the shipped `POLL_S`, three plans for 20 minutes cost under
+    100 calls (at 20 s and two calls a plan a poll, about 360)."""
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    sleeps = int(20 * 60 // checks.POLL_S)  # the sleeps a 20-minute wait holds
+    github, _ = polls_until_done(sleeps)
+    checks.wait(github, {"tests": 1, "static": 2, "timing": 3}, lambda seconds: None)
+    assert len(github.calls) < 100, len(github.calls)
+
+
+def test_job_lines_still_arrive_when_a_run_completes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """1997: a run completing between progress reads still says each job,
+    once."""
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    statuses = ["in_progress", "in_progress", "completed"]
+    github = stand_in({
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1/jobs"): {"jobs": [
+            {"name": "linux 0", "status": "completed", "conclusion": "success"},
+            {"name": "linux 1", "status": "completed", "conclusion": "failure"},
+        ]},
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1"): lambda path: {"status": statuses.pop(0)},
+    })  # fmt: skip
+    checks.wait(github, {"tests": 1}, lambda seconds: None)
+    out = capsys.readouterr().out
+    assert out.count("tests / linux 0: success") == 1, out
+    assert out.count("tests / linux 1: failure") == 1, out
+
+
+def limited(code: int, **headers: str) -> urllib.error.HTTPError:
+    """GitHub's answer to a call over its rate limit (or not, without the headers)."""
+    message = Message()
+    for name, value in headers.items():
+        message[name.replace("_", "-")] = value
+    return urllib.error.HTTPError(
+        "https://api.github.test/x", code, "limited", message, None
+    )
+
+
+def answering(*answers: Any) -> tuple[Any, list[Any]]:
+    """An opener that raises or answers each of `answers` in turn."""
+    sent: list[Any] = []
+
+    def opener(request: Any, timeout: float) -> Any:
+        sent.append(request)
+        answer = answers[len(sent) - 1]
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    return opener, sent
+
+
+def paused(monkeypatch: pytest.MonkeyPatch, now: float = 1_000.0) -> list[float]:
+    """The pauses `GitHub.read` takes, recorded instead of slept; the clock at `now`."""
+    slept: list[float] = []
+    monkeypatch.setattr(checks.time, "sleep", slept.append)
+    monkeypatch.setattr(checks.time, "time", lambda: now)
+    return slept
+
+
+def test_a_rate_limited_read_waits_for_the_reset_and_then_answers(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    slept = paused(monkeypatch)
+    opener, sent = answering(
+        limited(403, X_RateLimit_Remaining="0", X_RateLimit_Reset="1090"),
+        {"status": "completed"},
+    )
+    github = checks.GitHub("t", opener=opener)
+    assert github.read("/repos/x/actions/runs/1") == {"status": "completed"}
+    assert slept == [91] and len(sent) == 2
+    assert "GitHub's rate limit: again in 91 s" in capsys.readouterr().out
+
+
+def test_a_429_waits_for_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    slept = paused(monkeypatch)
+    opener, _ = answering(limited(429, Retry_After="30"), {"ok": 1})
+    assert checks.GitHub("t", opener=opener).read("/x") == {"ok": 1}
+    assert slept == [30]
+
+
+def test_wait_ends_green_after_a_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    slept = paused(monkeypatch)
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    runs: list[Any] = [
+        limited(403, X_RateLimit_Remaining="0", X_RateLimit_Reset="1059"),
+        {"status": "completed"},
+    ]
+
+    def opener(request: Any, timeout: float) -> Any:
+        answer: Any = (
+            {"jobs": []} if request.full_url.endswith("per_page=50") else runs.pop(0)
+        )
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    checks.wait(checks.GitHub("t", opener=opener), {"tests": 1}, lambda seconds: None)
+    assert slept == [60] and runs == []
+
+
+def test_a_403_without_rate_limit_headers_still_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    slept = paused(monkeypatch)
+    opener, _ = answering(limited(403), {"ok": 1})
+    with pytest.raises(urllib.error.HTTPError) as raised:
+        checks.GitHub("t", opener=opener).read("/x")
+    assert raised.value.code == 403 and slept == []
+
+
+def test_a_wait_ended_by_its_limit_names_the_rate_limit_it_met(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """1997: when `WAIT_S` ends a wait that met a rate limit, it says so."""
+    paused(monkeypatch)
+    now = iter((0.0, checks.WAIT_S + 1.0))
+    monkeypatch.setattr(checks.time, "monotonic", lambda: next(now))
+    runs: list[Any] = [limited(429, Retry_After="5"), {"status": "in_progress"}]
+
+    def opener(request: Any, timeout: float) -> Any:
+        answer: Any = runs.pop(0) if runs else {"status": "in_progress"}
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    with pytest.raises(checks.CheckError, match="rate limit"):
+        checks.wait(checks.GitHub("t", opener=opener), {"tests": 1}, lambda s: None)
 
 
 def test_clean_up_cancels_a_run_still_going_and_deletes_the_branches() -> None:

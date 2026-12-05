@@ -140,7 +140,11 @@ def _wrap() -> Any:
 def _no_wait() -> Any:
     """A new wrapped row drawn at once, at full ink, before its place is
     clear."""
-    return patch.object(Canvas, "_reveal_wraps", lambda _self, page, _rest: page)
+    return patch.object(
+        Canvas,
+        "_reveal_wraps",
+        lambda _self, page, _rest, *, moving: page,
+    )
 
 
 def _inked(change: Callable[[Ink], Ink]) -> Any:
@@ -201,10 +205,9 @@ def _shifted_links() -> Any:
 
 
 def _links_near_the_text() -> Any:
-    """Every link colour kept, those like the rows' own text too (before
-    554)."""
+    """Every link uses the translation's ink, so it reads like row text."""
     return patch.object(
-        caption_marks, "link_colours", lambda _panel: caption_marks.LINK_COLORS
+        caption_marks, "link_colours", lambda panel: (panel.translation,)
     )
 
 

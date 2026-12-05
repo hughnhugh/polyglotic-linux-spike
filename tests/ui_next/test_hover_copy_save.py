@@ -261,13 +261,14 @@ def test_hover_save_stores_the_whole_caption_in_saved(
     assert toast_text() == "Saved — Open in Polyglotic"
     assert shown._line_save_glyph() is Glyph.SAVE_FILLED
 
-    opened: list[bool] = []
-    shown.saved_sentences_wanted.connect(lambda: opened.append(True))
+    # 1744: the toast opens this very sentence, in its language
+    opened: list[tuple[str, str]] = []
+    shown.saved_sentence_wanted.connect(lambda *at: opened.append(at))
     toast = current_toast()
     assert toast is not None
     QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
     qapp.processEvents()
-    assert opened == [True]
+    assert opened == [(cards.tools(windows).language, saved.id)]
 
     shown.line_save_button.click()
     qapp.processEvents()

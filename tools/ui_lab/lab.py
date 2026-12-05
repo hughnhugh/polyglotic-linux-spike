@@ -30,7 +30,7 @@ import statistics
 import time
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -54,6 +54,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QWidget
 
 from polyglotic_desktop.core.listening.spoken import SteadyLanguage
+from polyglotic_desktop.core.shared import tunables
 from polyglotic_desktop.perf import budgets, spans
 from polyglotic_desktop.perf.budgets import Budget
 from polyglotic_desktop.ui import interface_language, theme
@@ -87,6 +88,30 @@ def _windows_never_ask() -> Iterator[None]:
         yield
     finally:
         caption_windows.SteadyLanguage = real  # type: ignore[misc]
+
+
+LINK_FADE = "caption_window.link_fade_seconds"
+
+
+@contextmanager
+def links_at_rest() -> Iterator[None]:
+    """Word links as a learner sees them once they've faded in (the 0.7 s
+    link fade, polyglotic-hq 2099): a state is photographed a pump after
+    it's built, when its links have only just started. Only for the
+    photograph and its checks; a state's timed actions keep the real fade.
+    Where the fade isn't declared, the extra name changes nothing."""
+    every = tunables.declarations()
+    before = tunables.Resolution(
+        {name: each.value for name, each in every.items()},
+        (),
+        {name: each.configured for name, each in every.items()},
+        tunables.refused_choices(),
+    )
+    tunables.install(replace(before, values={**before.values, LINK_FADE: 0.0}))
+    try:
+        yield
+    finally:
+        tunables.install(before)
 
 
 SCENE = QColor("#4a5a6a")
@@ -551,31 +576,32 @@ def _run_states(
             wave.timer.stop()
             wave.frame = Glyph.SPEAKING  # same frame for the photograph and its checks
             wave.update()
-        photo = photograph(widget, state.scene)
-        photo.save(str(out / f"{state.name}.png"))
-        lab.result.photo = photo
-        before = diff = None
-        if state.visual_checks and golden_store is not None and state.gated:
-            lab.result.golden, before, diff = goldens.compare(
-                state.name, photo, golden_store
+        with links_at_rest():
+            photo = photograph(widget, state.scene)
+            photo.save(str(out / f"{state.name}.png"))
+            lab.result.photo = photo
+            before = diff = None
+            if state.visual_checks and golden_store is not None and state.gated:
+                lab.result.golden, before, diff = goldens.compare(
+                    state.name, photo, golden_store
+                )
+            as_seen = partial(_as_seen, widget if state.scene else None)
+            inspected = checks.inspect(state.name, widget, as_seen)
+            lab.result.findings = (
+                inspected.findings
+                if state.visual_checks
+                else [
+                    finding
+                    for finding in inspected.findings
+                    if finding.check == "empty_content"
+                ]
             )
-        as_seen = partial(_as_seen, widget if state.scene else None)
-        inspected = checks.inspect(state.name, widget, as_seen)
-        lab.result.findings = (
-            inspected.findings
-            if state.visual_checks
-            else [
-                finding
-                for finding in inspected.findings
-                if finding.check == "empty_content"
-            ]
-        )
-        lab.result.notes = inspected.notes
-        lab.result.words = inspected.words
-        if state.visual_checks:
-            lab.result.design = design.inspect(widget, as_seen)
-        if shown is not None:
-            shown(state.name, widget)
+            lab.result.notes = inspected.notes
+            lab.result.words = inspected.words
+            if state.visual_checks:
+                lab.result.design = design.inspect(widget, as_seen)
+            if shown is not None:
+                shown(state.name, widget)
         _close(app, lab, widget)
         (out / f"{state.name}.json").write_text(
             json.dumps(lab.result.to_json(), indent=1), encoding="utf-8"

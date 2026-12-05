@@ -3525,13 +3525,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Alleen spraak verlaat deze pc. Onze server zet die om in ondertitels en vertalingen en bewaart deze of de audio niet. Je transcript blijft op deze pc totdat je afsluit, tenzij je het opslaat. We bewaren je account, je minuten, een registratie van elke sessie (nooit wat er is gezegd) en de woorden die je opzoekt, opslaat of markeert. Gebruiksstatistieken en aantallen woorden worden alleen gedeeld als je ze inschakelt (Account &gt; Kiezen wat je deelt). De privacyverklaring bevat de rest.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Alleen spraak verlaat deze pc. Onze server zet die om in ondertitels en vertalingen en bewaart deze of de audio niet. Je transcript blijft op deze pc totdat je afsluit, tenzij je het opslaat. We bewaren je account, je minuten, een registratie van elke sessie (nooit wat er is gezegd) en de woorden die je opzoekt, opslaat of markeert. Je kiest zelf wat er wordt gedeeld in Account &gt; Kiezen wat je deelt. De privacyverklaring bevat de rest.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Alleen spraak verlaat deze Mac. Onze server zet die om in ondertitels en vertalingen en bewaart deze of de audio niet. Je transcript blijft op deze Mac totdat je afsluit, tenzij je het opslaat. We bewaren je account, je minuten, een registratie van elke sessie (nooit wat er is gezegd) en de woorden die je opzoekt, opslaat of markeert. Gebruiksstatistieken en aantallen woorden worden alleen gedeeld als je ze inschakelt (Account &gt; Kiezen wat je deelt). De privacyverklaring bevat de rest.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Alleen spraak verlaat deze Mac. Onze server zet die om in ondertitels en vertalingen en bewaart deze of de audio niet. Je transcript blijft op deze Mac totdat je afsluit, tenzij je het opslaat. We bewaren je account, je minuten, een registratie van elke sessie (nooit wat er is gezegd) en de woorden die je opzoekt, opslaat of markeert. Je kiest zelf wat er wordt gedeeld in Account &gt; Kiezen wat je deelt. De privacyverklaring bevat de rest.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7178,8 +7178,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Leer je ook {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Leer je {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7568,6 +7568,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Gebruik een vast e-mailadres.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Aanmelden via e-mail is tijdelijk niet beschikbaar. Probeer het na {time} opnieuw of gebruik een uitnodigingscode.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Aanmelden via e-mail is tijdelijk niet beschikbaar. Probeer het later opnieuw of gebruik een uitnodigingscode.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Aanmelden via e-mail is nog niet beschikbaar in jouw regio. Gebruik in plaats daarvan een uitnodigingscode.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Er is een time-out opgetreden bij het verzoek. Controleer je verbinding en probeer het opnieuw.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

@@ -3525,13 +3525,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">इस पीसी से सिर्फ़ बोली हुई आवाज़ बाहर जाती है। हमारा सर्वर उसे कैप्शन और अनुवाद में बदलता है और उन्हें या ऑडियो को स्टोर नहीं करता। ट्रांसक्रिप्ट इस पीसी पर तब तक रहती है जब तक आप ऐप बंद नहीं करते, जब तक कि आप उसे सेव न करें। हम आपका खाता, आपके मिनट, हर सत्र का रिकॉर्ड (कही गई बातें कभी नहीं) और आपके खोजे, सेव या चिह्नित किए हुए शब्द रखते हैं। उपयोग के आँकड़े और शब्दों की गिनती तभी साझा होती है जब आप उन्हें चालू करते हैं (खाता &gt; चुनें कि क्या साझा करना है)। बाकी जानकारी गोपनीयता सूचना में है।</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">इस पीसी से सिर्फ़ बोली हुई आवाज़ बाहर जाती है। हमारा सर्वर उसे कैप्शन और अनुवाद में बदलता है और उन्हें या ऑडियो को स्टोर नहीं करता। ट्रांसक्रिप्ट इस पीसी पर तब तक रहती है जब तक आप ऐप बंद नहीं करते, जब तक कि आप उसे सेव न करें। हम आपका खाता, आपके मिनट, हर सत्र का रिकॉर्ड (कही गई बातें कभी नहीं) और आपके खोजे, सेव या चिह्नित किए हुए शब्द रखते हैं। क्या साझा हो, यह आप खाता &gt; चुनें कि क्या साझा करें में चुनते हैं। बाकी जानकारी गोपनीयता सूचना में है।</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">इस Mac से सिर्फ़ बोली हुई आवाज़ बाहर जाती है। हमारा सर्वर उसे कैप्शन और अनुवाद में बदलता है और उन्हें या ऑडियो को स्टोर नहीं करता। ट्रांसक्रिप्ट इस Mac पर तब तक रहती है जब तक आप ऐप बंद नहीं करते, जब तक कि आप उसे सेव न करें। हम आपका खाता, आपके मिनट, हर सत्र का रिकॉर्ड (कही गई बातें कभी नहीं) और आपके खोजे, सेव या चिह्नित किए हुए शब्द रखते हैं। उपयोग के आँकड़े और शब्दों की गिनती तभी साझा होती है जब आप उन्हें चालू करते हैं (खाता &gt; चुनें कि क्या साझा करना है)। बाकी जानकारी गोपनीयता सूचना में है।</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">इस Mac से सिर्फ़ बोली हुई आवाज़ बाहर जाती है। हमारा सर्वर उसे कैप्शन और अनुवाद में बदलता है और उन्हें या ऑडियो को स्टोर नहीं करता। ट्रांसक्रिप्ट इस Mac पर तब तक रहती है जब तक आप ऐप बंद नहीं करते, जब तक कि आप उसे सेव न करें। हम आपका खाता, आपके मिनट, हर सत्र का रिकॉर्ड (कही गई बातें कभी नहीं) और आपके खोजे, सेव या चिह्नित किए हुए शब्द रखते हैं। क्या साझा हो, यह आप खाता &gt; चुनें कि क्या साझा करें में चुनते हैं। बाकी जानकारी गोपनीयता सूचना में है।</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7178,8 +7178,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>{language} भी सीख रहे हैं?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">{language} सीख रहे हैं?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7568,6 +7568,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>स्थायी ईमेल पता इस्तेमाल करें।</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">ईमेल से साइन इन करना अभी उपलब्ध नहीं है। {time} के बाद फिर से कोशिश करें या आमंत्रण कोड का उपयोग करें।</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">ईमेल से साइन इन करना अभी उपलब्ध नहीं है। बाद में फिर से कोशिश करें या आमंत्रण कोड का उपयोग करें।</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">ईमेल से साइन इन करना अभी आपके क्षेत्र में उपलब्ध नहीं है। इसके बजाय आमंत्रण कोड का उपयोग करें।</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">अनुरोध का समय समाप्त हो गया। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

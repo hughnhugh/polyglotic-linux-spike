@@ -3507,13 +3507,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Bu PC üzerinden yalnızca konuşma gönderilir. Sunucumuz bunu altyazıya ve çeviriye dönüştürür; bunları veya sesi saklamaz. Dökümün, kaydetmediğin sürece uygulamadan çıkana kadar bu PC üzerinde kalır. Hesabını, dakikalarını, her oturumun kaydını (asla söylenenleri değil) ve baktığın, kaydettiğin ya da işaretlediğin kelimeleri saklarız. Kullanım istatistikleri ve kelime sayıları yalnızca açarsan paylaşılır (Hesap &gt; Neyin paylaşılacağını seç). Diğer bilgiler gizlilik bildirimindedir.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Bu PC üzerinden yalnızca konuşma gönderilir. Sunucumuz bunu altyazıya ve çeviriye dönüştürür; bunları veya sesi saklamaz. Dökümün, kaydetmediğin sürece uygulamadan çıkana kadar bu PC üzerinde kalır. Hesabını, dakikalarını, her oturumun kaydını (asla söylenenleri değil) ve baktığın, kaydettiğin ya da işaretlediğin kelimeleri saklarız. Neyin paylaşılacağını Hesap &gt; Paylaşılacak verileri seç bölümünden sen seçersin. Diğer bilgiler gizlilik bildirimindedir.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Bu Mac üzerinden yalnızca konuşma gönderilir. Sunucumuz bunu altyazıya ve çeviriye dönüştürür; bunları veya sesi saklamaz. Dökümün, kaydetmediğin sürece uygulamadan çıkana kadar bu Mac üzerinde kalır. Hesabını, dakikalarını, her oturumun kaydını (asla söylenenleri değil) ve baktığın, kaydettiğin ya da işaretlediğin kelimeleri saklarız. Kullanım istatistikleri ve kelime sayıları yalnızca açarsan paylaşılır (Hesap &gt; Neyin paylaşılacağını seç). Diğer bilgiler gizlilik bildirimindedir.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Bu Mac üzerinden yalnızca konuşma gönderilir. Sunucumuz bunu altyazıya ve çeviriye dönüştürür; bunları veya sesi saklamaz. Dökümün, kaydetmediğin sürece uygulamadan çıkana kadar bu Mac üzerinde kalır. Hesabını, dakikalarını, her oturumun kaydını (asla söylenenleri değil) ve baktığın, kaydettiğin ya da işaretlediğin kelimeleri saklarız. Neyin paylaşılacağını Hesap &gt; Paylaşılacak verileri seç bölümünden sen seçersin. Diğer bilgiler gizlilik bildirimindedir.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7139,8 +7139,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Şu dili de öğreniyor musun: {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Şu dili öğreniyor musun: {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7529,6 +7529,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Kalıcı bir e-posta adresi kullanın.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">E-posta ile oturum açma geçici olarak kullanılamıyor. {time} sonrasında tekrar deneyin veya bir davet kodu kullanın.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">E-posta ile oturum açma geçici olarak kullanılamıyor. Daha sonra tekrar deneyin veya bir davet kodu kullanın.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">E-posta ile oturum açma henüz bölgenizde kullanılamıyor. Bunun yerine bir davet kodu kullanın.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">İstek zaman aşımına uğradı. Bağlantınızı kontrol edip tekrar deneyin.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

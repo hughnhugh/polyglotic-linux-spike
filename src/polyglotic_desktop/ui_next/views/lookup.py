@@ -377,7 +377,7 @@ class Card:
     """From a dictionary pack (decision 0035): marked so - open data, its
     meanings checked by no person. Its language learned, the card has a
     status and the actions like any entry (decision 0175); not learned,
-    nothing to do with it but read."""
+    Save alone (`saves_to`)."""
     language: str | None = None
     """A pack's language (for its script's font); None for Chinese's and
     English's own dictionaries."""
@@ -390,6 +390,10 @@ class Card:
     """The language just added from this card (its code): said once."""
     added_pack: int = 0
     """Its dictionary's download, in bytes, offered on Learning (0: none)."""
+    saves_to: str = ""
+    """A pinned pack word whose language isn't learned yet: its Save learns
+    that language too and keeps the word there (its code; polyglotic-hq
+    1783) - "" for none. Not now stops the question, never the Save."""
     counterpart: str = ""
     """What the word is in its line's translation - "Here: ngân hàng"
     (polyglotic-hq 328) - hovered or pinned, whatever else the card
@@ -405,9 +409,10 @@ class Card:
     @property
     def actions(self) -> bool:
         """The actions show: pinned, on an entry of a language learned -
-        one with a status (a pack's word in a language not learned has
-        none)."""
-        return self.pinned and self.shows is Shows.ENTRY and self.status is not None
+        one with a status - every one; on a pack's word in a language not
+        learned (no status), Save alone (`saves_to`)."""
+        learned = self.status is not None or bool(self.saves_to)
+        return self.pinned and self.shows is Shows.ENTRY and learned
 
     @property
     def known(self) -> bool:
@@ -508,6 +513,7 @@ class Lookup:
         self.offer = offer
         self.pinned = False
         self._shown: _Shown | None = None
+        self._to_save: list[_Shown] = []  # Save's words, waiting (`save`)
 
     @property
     def word(self) -> str:
@@ -560,6 +566,7 @@ class Lookup:
         )
         self._shown = _Shown(word, context, at, language=chosen, answered_by=answered)
         self.pinned = pinned
+        self.finish_saves()
         self._report()
 
     @property
@@ -656,10 +663,48 @@ class Lookup:
     def learn_too(self) -> None:
         """ "Learn X too": the language this card asks about is learned too
         (Learning's list), and the card says so."""
-        code = self.card().offer
+        self._learn_too(self.card().offer)
+
+    def _learn_too(self, code: str) -> None:
         if code and self.offer is not None and self._shown is not None:
             self.offer.learn_too(code)
             self._shown.added = code
+
+    def save(self) -> bool:
+        """Save on a pack's word whose language isn't learned (`Card.saves_to`):
+        that language learned too, as "Learn it too" adds it - once - and the
+        word kept in its first category (Saved) when its learning data opens,
+        a moment later (`finish_saves`). False on any other card: its Save
+        picks a category. A lookup alone keeps nothing (DECISIONS #65)."""
+        code = self.card().saves_to
+        shown = self._shown
+        if not code or shown is None:
+            return False
+        waiting = any(learned_code(s.language or "") == code for s in self._to_save)
+        if shown.added != code and not waiting:  # not added by Learn it too, either
+            self._learn_too(code)
+        self._to_save.append(replace(shown, history=[]))
+        self.finish_saves()
+        return True
+
+    def finish_saves(self) -> bool:
+        """The words Save kept waiting (`save`), each into its language's first
+        category once its learning data is open (`main` opens it after the
+        language is added), card up or not: `LearningTools.changed` reaches it
+        via the card's `refresh` (M1). True while a word is shown: draw again."""
+        ready = [s for s in self._to_save if not self.learner.is_basic(s.language)]
+        if not ready:
+            return self._shown is not None
+        self._to_save = [s for s in self._to_save if s not in ready]
+        shown, pinned = self._shown, self.pinned
+        try:
+            for each in ready:
+                self._shown, self.pinned = each, True
+                for first in self._tools().vocabulary.categories[:1]:
+                    self.save_to(first.id)
+        finally:
+            self._shown, self.pinned = shown, pinned
+        return self._shown is not None
 
     def not_now(self) -> None:
         """ "Not now": not asked about this language again."""
@@ -772,6 +817,7 @@ class Lookup:
         so - not "not in the dictionary", which it can't know. Asked after
         the card's own lookups: one of them may be what finds the file
         damaged (polyglotic-hq 199)."""
+        self.finish_saves()
         shown = self._shown
         if shown is None:
             return Card("", Shows.NOT_FOUND, False)
@@ -797,6 +843,8 @@ class Lookup:
                 word_class=shown.context.word_class,
             )
         offer = self.offer
+        if offer is not None and self.basic and found.shows is Shows.ENTRY:
+            found = replace(found, saves_to=learned_code(shown.language or ""))
         asked = offer.asks_about(shown.language) if offer and self.pinned else None
         if asked or shown.added:
             size = offer.pack_size(shown.added) if offer and shown.added else 0

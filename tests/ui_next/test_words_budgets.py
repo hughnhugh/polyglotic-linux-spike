@@ -22,7 +22,7 @@ from collections.abc import Iterator
 import pytest
 from PySide6.QtWidgets import QApplication
 from tests import budget_judge
-from tests.budget_judge import Sampled, within
+from tests.budget_judge import Sampled, longest_allowed, median_allowed, within
 from tools.ui_lab.pages import WORDS_MET_GATED
 from tools.words_timing import FRESH, Learner
 
@@ -37,6 +37,14 @@ SIZES = (1_000, 10_000, 30_000)
 """Words met: 933's three sizes. 30,000 is the M1 criterion's."""
 PLANTED_SECONDS = 0.06
 """Seconds: deliberately beyond a cold page or tab's 50 ms budget."""
+
+
+def over_page_switch_limit() -> str:
+    """The judge reports both this runner's median and invariant slot limit."""
+    return (
+        rf"over its {median_allowed(budgets.PAGE_SWITCH_COLD):g} ms "
+        rf"\(any one run {longest_allowed(budgets.PAGE_SWITCH_COLD):g} ms\)"
+    )
 
 
 def test_the_ui_lab_gates_the_m1_word_count() -> None:
@@ -115,7 +123,7 @@ def test_a_planted_slow_path_fails_the_first_show(
             runs.append(learner.timed(show))
         return Sampled((statistics.median(runs),))
 
-    with pytest.raises(AssertionError, match="over its 50 ms"):
+    with pytest.raises(AssertionError, match=over_page_switch_limit()):
         within(budgets.PAGE_SWITCH_COLD, planted_first_show)
 
 
@@ -135,7 +143,7 @@ def test_a_planted_slow_path_fails_the_saved_tab_cold_open(
         return real(self)
 
     monkeypatch.setattr(Vocabulary, "saved_words", property(slow))
-    with pytest.raises(AssertionError, match="over its 50 ms"):
+    with pytest.raises(AssertionError, match=over_page_switch_limit()):
         within(
             budgets.PAGE_SWITCH_COLD,
             lambda: Sampled((learner.tab_open(1, warm=False),)),

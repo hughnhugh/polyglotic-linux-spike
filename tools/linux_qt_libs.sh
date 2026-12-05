@@ -35,50 +35,147 @@ opts=(
   -o "Acquire::Retries=$retries"
 )
 
-if [[ -n ${POLYGLOTIC_APT_MIRROR:-} ]]; then
-  # Use the configured source paths and preserve suites, signing keys and
-  # other repositories. apt-config shell quotes the paths for the shell.
-  source_paths=$(apt-config "${opts[@]}" shell source_list Dir::Etc::SourceList/f source_parts Dir::Etc::SourceParts/d)
-  eval "$source_paths"
-  sources=$(mktemp -d "$apt/sources.XXXXXX")
-  trap 'rm -r -- "$sources"' EXIT
-  mkdir "$sources/parts"
-  mirror=$(printf '%s' "${POLYGLOTIC_APT_MIRROR%/}" | sed 's/[\\&@]/\\&/g')
-  rewrite_ubuntu_uris() {
-    sed -E "/^[[:space:]]*#/!s@\bhttps?://(([a-z]{2}\.)?archive|security)\.ubuntu\.com/ubuntu/?([[:space:]]|$)@$mirror\3@g" "$1"
-  }
+# apt reads every configured repository during update, even though this script only
+# downloads Ubuntu packages. Build a private view so an unrelated PPA cannot stop Qt.
+source_paths=$(apt-config "${opts[@]}" shell source_list Dir::Etc::SourceList/f source_parts Dir::Etc::SourceParts/d)
+eval "$source_paths"
+sources=$(mktemp -d "$apt/sources.XXXXXX")
+trap 'rm -r -- "$sources"' EXIT
+mkdir "$sources/parts"
+mirror=${POLYGLOTIC_APT_MIRROR:-}
+mirror=${mirror%/}
+filter_ubuntu_sources() {
+  python3 - "$1" <<'PY'
+import os
+import re
+import sys
+
+official = re.compile(r"^https?://(?:(?:[a-z]{2}\.)?archive|security)\.ubuntu\.com/ubuntu/?$")
+mirror = os.environ.get("POLYGLOTIC_APT_MIRROR", "")
+
+def uri(value: str) -> str:
+    return mirror if mirror else value
+
+text = open(sys.argv[1], encoding="utf-8").read()
+if sys.argv[1].endswith(".sources"):
+    for stanza in re.split(r"\n[ \t]*\n", text):
+        if not stanza.strip():
+            continue
+        lines = stanza.splitlines()
+        fields: list[tuple[str, str, list[str]]] = []
+        for line in lines:
+            if line[:1].isspace() and fields:
+                fields[-1][2].append(line)
+            elif ":" in line:
+                name, value = line.split(":", 1)
+                fields.append((name, value, []))
+        found = False
+        rendered: list[str] = []
+        for name, value, continuations in fields:
+            if name.lower() != "uris":
+                rendered.append(f"{name}:{value}" + ("\n" + "\n".join(continuations) if continuations else ""))
+                continue
+            tokens = value.split() + [token for line in continuations for token in line.split()]
+            kept = [uri(token) for token in tokens if official.fullmatch(token)]
+            if kept:
+                found = True
+                rendered.append(f"{name}: {' '.join(kept)}")
+        if found:
+            print("\n".join(rendered), end="\n\n")
+else:
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        tokens = stripped.split()
+        if not tokens or tokens[0] not in {"deb", "deb-src"}:
+            continue
+        index = 1
+        if index < len(tokens) and tokens[index].startswith("["):
+            while index < len(tokens) and not tokens[index].endswith("]"):
+                index += 1
+            index += 1
+        if index < len(tokens) and official.fullmatch(tokens[index]):
+            tokens[index] = uri(tokens[index])
+            print(" ".join(tokens))
+PY
+}
+opts+=(-o "Dir::Etc::SourceParts=$sources/parts" -o "Dir::Etc::SourceList=$sources/sources.list")
+wanted=(libgl1 libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0 fonts-dejavu-core fonts-wqy-microhei)
+
+# Positive wall-clock seconds for each mirror's update and downloads. The cap
+# leaves time for one fallback and unpacking inside the public workflow's 8 minutes.
+wall_seconds=${POLYGLOTIC_APT_WALL_SECONDS:-150}
+if [[ ! $wall_seconds =~ ^[0-9]+$ ]] || ((wall_seconds < 1 || wall_seconds > 240)); then
+  echo "POLYGLOTIC_APT_WALL_SECONDS must be a positive number no greater than 240" >&2
+  exit 2
+fi
+
+apt_attempt() {
+  local attempt_mirror=$1 source package
+  export POLYGLOTIC_APT_MIRROR="$attempt_mirror"
+  rm -f -- "$sources/sources.list" "$sources/parts"/*
   if [[ -f ${source_list:-} ]]; then
-    rewrite_ubuntu_uris "$source_list" >"$sources/sources.list"
+    filter_ubuntu_sources "$source_list" >"$sources/sources.list"
+  else
+    : >"$sources/sources.list"
   fi
   if [[ -d ${source_parts:-} ]]; then
     for source in "${source_parts%/}"/*.list "${source_parts%/}"/*.sources; do
       [[ -f $source ]] || continue
-      rewrite_ubuntu_uris "$source" >"$sources/parts/${source##*/}"
+      filter_ubuntu_sources "$source" >"$sources/parts/${source##*/}"
     done
   fi
-  opts+=(-o "Dir::Etc::SourceParts=$sources/parts" -o "Dir::Etc::SourceList=$sources/sources.list")
-fi
-wanted=(libgl1 libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0 fonts-dejavu-core fonts-wqy-microhei)
 
-# Treat failed downloads as errors even when apt can reuse older indexes.
-apt-get "${opts[@]}" -o APT::Update::Error-Mode=any -qq update >&2
-mapfile -t closure < <(
-  apt-cache "${opts[@]}" depends --recurse --no-recommends --no-suggests \
-    --no-conflicts --no-breaks --no-replaces --no-enhances "${wanted[@]}" |
-    grep -E '^[a-z0-9]' | grep -v ':i386$' | sort -u
-)
-missing=()
-for package in "${closure[@]}"; do
-  if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q "install ok installed"; then
-    missing+=("$package")
-  fi
-done
-if ((${#missing[@]})); then
-  (cd "$apt" && apt-get "${opts[@]}" -qq download "${missing[@]}" >&2)
-  for deb in "$apt"/*.deb; do
-    dpkg-deb -x "$deb" "$dir/root"
+  # Treat failed downloads as errors even when apt can reuse older indexes.
+  apt-get "${opts[@]}" -o APT::Update::Error-Mode=any -qq update >&2
+  mapfile -t closure < <(
+    apt-cache "${opts[@]}" depends --recurse --no-recommends --no-suggests \
+      --no-conflicts --no-breaks --no-replaces --no-enhances "${wanted[@]}" |
+      grep -E '^[a-z0-9]' | grep -v ':i386$' | sort -u
+  )
+  missing=()
+  for package in "${closure[@]}"; do
+    if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q "install ok installed"; then
+      missing+=("$package")
+    fi
   done
+  printf '%s\n' "${missing[@]}" >"$apt/missing"
+  if ((${#missing[@]})); then
+    (cd "$apt" && apt-get "${opts[@]}" -qq download "${missing[@]}" >&2)
+  fi
+}
+
+run_attempt() {
+  local attempt_mirror=$1 command
+  printf -v command '%s\n' "set -euo pipefail" \
+    "$(declare -f filter_ubuntu_sources apt_attempt)" \
+    "$(declare -p apt sources source_list source_parts opts wanted)" \
+    "apt_attempt \"\$1\""
+  timeout --kill-after=1s "${wall_seconds}s" bash -c "$command" bash "$attempt_mirror"
+}
+
+if run_attempt "$mirror"; then
+  :
+else
+  rm -rf -- "$apt/lists" "$apt/cache/archives"
+  rm -f -- "$apt"/*.deb "$apt/missing"
+  mkdir -p "$apt/lists/partial" "$apt/cache/archives/partial"
+  fallback=http://archive.ubuntu.com/ubuntu
+  if run_attempt "$fallback"; then
+    :
+  else
+    primary_name=${mirror:-image sources}
+    echo "Qt libraries: both mirrors failed within $wall_seconds s each ($primary_name, archive.ubuntu.com)" >&2
+    exit 1
+  fi
 fi
+
+mapfile -t missing <"$apt/missing"
+for deb in "$apt"/*.deb; do
+  [[ -f $deb ]] || continue
+  dpkg-deb -x "$deb" "$dir/root"
+done
 echo "Unpacked for Qt: ${missing[*]:-nothing - the image has them}" >&2
 
 cat >"$dir/fonts.conf" <<EOF

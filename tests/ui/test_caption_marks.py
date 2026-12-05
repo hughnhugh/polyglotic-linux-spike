@@ -278,9 +278,7 @@ def test_a_word_class_link_uses_one_colour_clear_of_both_sides_in_every_look(
 def test_hover_pairing_colours_skip_classics_gold_neighbours() -> None:
     classic = BY_KEY["classic"]
     panel = Panel(classic.background, classic.original, classic.translation)
-    assert link_colours(panel) == tuple(
-        c for c in LINK_COLORS if c not in ("#ff9f43", "#acbf60")
-    )
+    assert link_colours(panel) == tuple(c for c in LINK_COLORS if c != LINK_COLORS[-1])
 
 
 @pytest.mark.parametrize(

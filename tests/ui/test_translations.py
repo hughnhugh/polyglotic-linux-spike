@@ -370,6 +370,29 @@ def test_dictations_note_names_detect_as_its_list_does(language: str) -> None:
     assert "{detect}" in note
 
 
+@pytest.mark.parametrize("language", [code for code in OFFERED if code != ENGLISH])
+def test_help_names_the_sharing_choices_as_the_account_page_does(
+    language: str,
+) -> None:
+    """Help's "What we keep", on a PC and on a Mac, sends the learner to
+    Account > Choose shared data in the words the main window and the
+    Account page show in this language (polyglotic-hq 2030: it named 910's
+    old label, and said sharing was off unless turned on)."""
+    file = ts.read(i18n.ts_path(language))
+    said = {key: t.forms[0] for key, t in file.translations.items()}
+    place = (
+        f"{said[('MainWindow', 'Account', '')]} > "
+        f"{said[('Account', 'Choose shared data', '')]}"
+    )
+    kept = [
+        text
+        for (context, source, _d), text in said.items()
+        if context == "Help" and source.startswith("Only speech leaves this ")
+    ]
+    assert len(kept) == 2
+    assert all(place in text for text in kept), (place, kept)
+
+
 @pytest.mark.parametrize(
     ("language", "transcript", "not_it"),
     [("zh_CN", "字幕记录", "文字记录"), ("zh_TW", "字幕記錄", "文字紀錄")],

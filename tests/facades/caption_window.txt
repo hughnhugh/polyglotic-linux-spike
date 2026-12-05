@@ -19,6 +19,7 @@ FOLLOW_SAID_SCALE	polyglotic_desktop.ui_next.caption_window	FOLLOW_SAID_SCALE
 GLYPH_PX	polyglotic_desktop.ui_next.caption_window	GLYPH_PX
 HINTED_LINES	polyglotic_desktop.ui_next.caption_window	HINTED_LINES
 HOME_CARDS_MOST	polyglotic_desktop.ui_next.caption_window	HOME_CARDS_MOST
+LINK_FADE_SEC	polyglotic_desktop.ui_next.views.card_window_defaults	LINK_FADE_SEC
 LOCKED_SEC	polyglotic_desktop.ui_next.caption_window	LOCKED_SEC
 LivePill	polyglotic_desktop.ui_next.caption_window	LivePill
 MARK_RADIUS	polyglotic_desktop.ui_next.caption_window	MARK_RADIUS

@@ -126,7 +126,11 @@ from polyglotic_desktop.core.listening.display import RowKind, clause_versions
 from polyglotic_desktop.core.listening.history import Caption
 from polyglotic_desktop.core.listening.offers import Use, offered
 from polyglotic_desktop.core.listening.sources import SourceLabel
-from polyglotic_desktop.core.listening.timing import OFFERED_MODES, CaptionMode
+from polyglotic_desktop.core.listening.timing import (
+    OFFERED_MODES,
+    CaptionId,
+    CaptionMode,
+)
 from polyglotic_desktop.core.listening.transcript import (
     as_csv,
     as_srt,
@@ -298,6 +302,8 @@ class TranscriptColors:
     border: str = "#2a3140"
     text: str = "#e9ecf1"
     dim: str = "#a3abb9"
+    translation: str = "#f2c14e"
+    """A translation's ink: the theme's amber warning hue, not quiet UI text."""
     faint: str = "#8c95a5"
     accent: str = "#e9ecf1"
     accent_text: str = "#11151d"
@@ -322,6 +328,7 @@ class TranscriptColors:
             border=theme["BORDER"],
             text=theme["TEXT"],
             dim=theme["TEXT_DIM"],
+            translation=theme["WARNING"],
             faint=theme["TEXT_FAINT"],
             accent=theme["ACCENT"],
             accent_text=theme["ACCENT_TEXT"],
@@ -704,7 +711,7 @@ class TranscriptList(QWidget):
         painter.setClipRect(QRectF(0, PAD, self.width(), self._view_height()))
         ink = Ink(
             QColor(colors.text),
-            QColor(colors.dim),
+            QColor(colors.translation),
             QColor(colors.faint),
             1.0,
             panel=colors.background,
@@ -894,6 +901,19 @@ class TranscriptList(QWidget):
             self.transcript.scroll.anchor = Anchor(lines[0].key, 0.0)
             self.update()
             self.scrolled.emit()
+
+    def show_caption(self, caption_id: CaptionId) -> bool:
+        """Anchor at the line with `caption_id`, without changing the search."""
+        lines = self.transcript.lines
+        line = next((line for line in lines if line.caption_id == caption_id), None)
+        if line is None:
+            return False
+        key = line.key
+        self.transcript.scroll.anchor = Anchor(key, 0.0)
+        self.focused_line = key
+        self.update()
+        self.scrolled.emit()
+        return True
 
     def show_line(self, key: int) -> bool:
         """Anchor the viewport at `key`, without changing the search."""
@@ -1690,6 +1710,13 @@ class TranscriptWindow(QWidget):
     def show_line(self, key: int) -> bool:
         """Show one live-session caption at the top of the transcript."""
         shown = self.list.show_line(key)
+        if shown:
+            self.refresh()
+        return shown
+
+    def show_caption(self, caption_id: CaptionId) -> bool:
+        """Show the live-session line carrying a stable caption identity."""
+        shown = self.list.show_caption(caption_id)
         if shown:
             self.refresh()
         return shown

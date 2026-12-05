@@ -972,3 +972,106 @@ def test_a_filter_box_has_room_for_its_widest_choice_as_drawn(
             for i in range(box.count())
         )
         assert room.width() >= widest, box.objectName()
+
+
+def test_open_in_polyglotic_lands_on_the_saved_sentence_in_its_language(
+    qapp: QApplication,
+) -> None:
+    """1744 (the founder, 2026-12-04, on 0.1.16: "the save and click doesn't
+    link to the right place in sentences"): the caption window's hover Save,
+    then its toast's "Open in Polyglotic", opens Words on the section of the
+    language the line was spoken in - not the first - with that very
+    sentence selected, wholly in view and lit as a hover lights it. Its
+    language is second, and 35 older saves sorted oldest first put it at
+    the bottom of its list, past the first Show more."""
+    from PySide6.QtTest import QTest
+    from tests.ui.fakes import Built, MemorySettingsStore
+    from tests.ui.test_every_dictionary_at_once import english
+
+    from polyglotic_desktop.core.listening.sources import SourceId
+    from polyglotic_desktop.main import wire_caption_windows
+    from polyglotic_desktop.ui.recorded_captions import EN, ZH, clause, finished
+    from polyglotic_desktop.ui_next.toast import current_toast, toast_text
+
+    app = SourceId("app-1")
+    built = Built(
+        MemorySettingsStore(
+            {"apps": ["Web Browser"], "learning": "zh", "also_learning": ["en"]}
+        ),
+        tools=True,
+        caption_learning=True,
+    )
+    try:
+        hub, tools = built.hub, built.desktop.tools
+        page = hub.words
+        assert tools is not None and page is not None
+        en = english()
+        tools.learn_beside(en)
+        hub.language_opened(en)
+        assert [s.language for s in page.sections] == ["zh", "en"]
+        wire_caption_windows(built.windows, built.desktop, lambda: None)
+        built.windows.set_captioned([("Web Browser", app)])
+        window = built.windows.windows["Web Browser"]
+        for number in range(35):
+            en.vocabulary.save_sentence(
+                (SentencePart(f"Earlier line {number}", "", (), "Video Player"),),
+                f"Earlier line {number}",
+                f"更早 {number}",
+                "saved",
+                "zh",
+            )
+            en.vocabulary._clock.advance(seconds=1)  # type: ignore[attr-defined]
+        for number in range(10):
+            tools.vocabulary.save_sentence(
+                (SentencePart(f"中文 {number}", "", (), "Video Player"),),
+                f"中文 {number}",
+                f"Chinese {number}",
+                "saved",
+                "en",
+            )
+        hub.show(picker=False)
+        hub.window.resize(900, 520)
+        hub.window.go_to("words")
+        card = page.sections[1].words.sentences
+        card.sort.setCurrentIndex(card.sort.findData("oldest"))
+        hub.window.go_to("settings")
+        qapp.processEvents()
+
+        built.desktop.feed.apply(
+            finished(
+                "app-1-en", clause("they keep running", "他们一直在跑", into=ZH),
+                source=app, language=EN,
+            )
+        )  # fmt: skip
+        window.show()
+        window.canvas.repaint()
+        qapp.processEvents()
+        _, _, rect = window.canvas.placed[-1]
+        QTest.mouseMove(window.canvas, rect.center().toPoint())
+        qapp.processEvents()
+        assert window.line_save_button.isVisible()
+        QTest.mouseClick(window.line_save_button, Qt.MouseButton.LeftButton)
+        qapp.processEvents()
+        saved = en.vocabulary.sentences[0]
+        assert saved.original == "they keep running"
+        assert all(s.id != saved.id for s in tools.vocabulary.sentences)
+        assert toast_text() == "Saved — Open in Polyglotic"
+        toast = current_toast()
+        assert toast is not None
+        QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
+        QTest.qWait(1000)  # every deferred refresh and reveal has run
+
+        assert hub.window.current == "words"
+        assert page.tabs.currentIndex() == 0
+        section = page.sections[1]
+        assert section.heading.isChecked() and section.words.isVisible()
+        assert [s.id for s in card.selected_sentences()] == [saved.id]
+        row = next(r for r in card._row_list if r.sentence_id == saved.id)
+        assert row is card._row_list[-1]  # oldest first: the bottom of its list
+        viewport = page.viewport()
+        top = row.mapTo(viewport, row.rect().topLeft()).y()
+        bottom = row.mapTo(viewport, row.rect().bottomLeft()).y()
+        assert top >= 0 and bottom < viewport.height()
+        assert row.property("lit") is True
+    finally:
+        built.close()

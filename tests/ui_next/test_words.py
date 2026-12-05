@@ -51,6 +51,7 @@ from polyglotic_desktop.ui_next.word_table import ROW, Column
 from polyglotic_desktop.ui_next.words_page import (
     BELOW_FOLD_DELAY_MS,
     HEARD_EVERY_MS,
+    LanguageWords,
     WordsPage,
     export_csv,
     export_said,
@@ -147,11 +148,38 @@ def test_the_level_in_words() -> None:
 # -- the page ------------------------------------------------------------------------
 
 
+# The longest a test waits for a Words tab's below-fold cards, in ms (500 to
+# 10,000). They paint `BELOW_FOLD_DELAY_MS` (16 ms) after the tab opens, but a
+# macOS runner delivered that timer at 69 and 134 ms (polyglotic-hq 2250), past
+# the fixed 50 ms settle() waited, and later still under a whole run's load.
+# Generous, because a passing test waits only as long as the frame takes.
+BELOW_FOLD_LIMIT_MS = 2000
+
+
+def below_fold_pending() -> bool:
+    """A Words tab opened this turn hasn't yet painted its below-fold cards."""
+    return any(
+        words._deferred_paints
+        for top in QApplication.topLevelWidgets()
+        for words in top.findChildren(LanguageWords)
+    )
+
+
+def below_fold_painted() -> None:
+    """Wait for every newly opened Words tab's below-fold cards, however late
+    the platform runs the page's one-frame timer."""
+    deadline = time.monotonic() + BELOW_FOLD_LIMIT_MS / 1000
+    while below_fold_pending() and time.monotonic() < deadline:
+        QTest.qWait(5)
+    assert not below_fold_pending(), f"unpainted after {BELOW_FOLD_LIMIT_MS} ms"
+
+
 def settle() -> None:
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     QApplication.processEvents()
     # Newly opened Words tabs paint their below-fold cards one frame later.
     QTest.qWait(50)
+    below_fold_painted()
 
 
 def open_tab(page: WordsPage, tab: int) -> None:
@@ -365,6 +393,7 @@ def test_cold_progress_and_saved_below_fold_cards_wait_one_frame(
     assert not page.first.words_card.isVisible()
 
     QTest.qWait(BELOW_FOLD_DELAY_MS + 20)
+    below_fold_painted()
     assert page.first.heard.isVisible()
     assert page.first.words_card.isVisible()
 
@@ -373,6 +402,7 @@ def test_cold_progress_and_saved_below_fold_cards_wait_one_frame(
     assert not page.first.export_card.isVisible()
 
     QTest.qWait(BELOW_FOLD_DELAY_MS + 20)
+    below_fold_painted()
     assert page.first.export_card.isVisible()
 
 

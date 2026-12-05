@@ -68,15 +68,15 @@ def test_every_choice_is_off_until_the_user_says_yes(qapp: QApplication) -> None
     assert dialog.choices() == (False, False, True, False)
 
 
-@pytest.mark.parametrize("country", ["AU", "US", "CA", "NZ"])
-def test_fresh_profiles_share_usage_in_the_four_default_countries(
+@pytest.mark.parametrize("country", ["AU", "US", "NZ"])
+def test_fresh_profiles_share_usage_in_the_three_default_countries(
     qapp: QApplication, country: str
 ) -> None:
     assert usage_on_by_default(country)
     assert ConsentDialog(country=country).choices() == (True, False, False, True)
 
 
-@pytest.mark.parametrize("country", ["DE", "GB", "CH", "JP", None])
+@pytest.mark.parametrize("country", ["CA", "DE", "GB", "CH", "JP", None])
 def test_fresh_profiles_do_not_share_usage_in_any_other_region(
     qapp: QApplication, country: str | None
 ) -> None:

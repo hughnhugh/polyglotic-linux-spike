@@ -218,6 +218,7 @@ from polyglotic_desktop.ui_next.caption_copy import (
 from polyglotic_desktop.ui_next.caption_delay import delay_text
 from polyglotic_desktop.ui_next.caption_layout import (
     LINK_GAP_PX,
+    LINK_MARK,
     LINK_PX,
     QUIET_SCALE,
     QUIET_TRANSLATION,
@@ -307,6 +308,7 @@ from polyglotic_desktop.ui_next.views.app_choices import AppChoice
 from polyglotic_desktop.ui_next.views.arrivals import (
     ENTRY_GAP_PX,
     GLIDE_SETTLE_SEC,
+    WRAP_WAIT_MOST_SEC,
     ease_out,
     effective,
     older_alphas,
@@ -340,6 +342,7 @@ from polyglotic_desktop.ui_next.views.card_window_defaults import (
     CARD_READ_SEC,
     CARD_STEP_SEC,
     CARD_WAIT_SEC,
+    LINK_FADE_SEC,
     OWN_SUBTITLE_ROOM,
     OWN_SUBTITLE_SIZE,
     PAINT_ERROR_LOG_INTERVAL_SEC,
@@ -352,14 +355,9 @@ from polyglotic_desktop.ui_next.views.card_window_defaults import (
 )
 from polyglotic_desktop.ui_next.views.cards import (
     CARD,
-    FLAT_ENOUGH,
-    FLAT_SHARE,
-    SMEAR,
     TO_SPARE,
     Deck,
     Glide,
-    drum,
-    drum_room,
 )
 from polyglotic_desktop.ui_next.views.dwell import (
     MEANT_PACE,
@@ -1492,11 +1490,11 @@ class Canvas(CaptionSurface):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.placed: list[tuple[Line, LaidLine, QRectF]] = []
         """The lines the last paint drew, laid out, and where."""
-        self.turning: list[tuple[Line, LaidLine, QRectF, float]] = []
+        self.fading: list[tuple[Line, LaidLine, QRectF]] = []
+        """The cards the last paint drew fading - leaving at the top, or
+        coming in - drawn, never pointed at (decision 0260)."""
         self._covered: dict[int, tuple[bool, float]] = {}
         self._drawn: set[int] = set()
-        """The cards the last paint drew turned away on the drum, and how
-        much each is squashed: drawn, never pointed at (decision 0260)."""
         self._runs: tuple[int, Sequence[Line], dict[int, int]] | None = None
         self._entered: (
             tuple[tuple[int, int, float], CaptionStyle, dict[int, Open | None]] | None
@@ -1533,6 +1531,13 @@ class Canvas(CaptionSurface):
         self._glide_page_key: tuple[object, ...] | None = None
         self._glide_page: list[tuple[Line, LaidLine, float]] = []
         self._wrap_copies: dict[QTextLayout, QTextLayout] = {}
+        self._held_since: dict[RowKey, float] = {}
+        """When each row now held back was first held (`_reveal_wraps`)."""
+        self._painted_at = -math.inf
+        """The clock at the last paint's `_reveal_wraps`: rows that came
+        after it haven't been drawn yet."""
+        self._drew: Page = []
+        """The rows the last paint drew: none is hidden again (1950)."""
         self._viewport: tuple[object, ...] = ()
         self._pinned: dict[RowKey, float] = {}
         self._prior_layouts: dict[int, tuple[Line, LaidLine]] = {}
@@ -1703,14 +1708,13 @@ class Canvas(CaptionSurface):
     def _view_height(self) -> float:
         """The height the scroll fills: the room for text - less the live
         zone's, with two zones; with cards, less the room kept for a card
-        made ahead, and more by what the drum holds above its flat part."""
+        made ahead."""
         if self.owner.deck is None:
             return max(
                 1.0,
                 super()._view_height() - self.owner.zone_room() - self._pace_inset(),
             )
-        room = self._seen_height() - self.owner.held_top()
-        return max(1.0, room) + self._rolled()
+        return max(1.0, self._seen_height() - self.owner.held_top())
 
     def _pace_inset(self) -> float:
         """Top room reserved for pace in the list's own coordinates."""
@@ -1749,13 +1753,6 @@ class Canvas(CaptionSurface):
             return max(1.0, self.height() - VIDEO_MARGIN - PAD)
         taken = owner.zone_room() + owner.pill_room()
         return max(1.0, super()._view_height() - taken)
-
-    def _rolled(self) -> float:
-        """How much more of the list the drum shows than a flat list
-        would, in px (`views.cards.drum_room`); 0 without cards."""
-        if self.owner.deck is None or not self.owner.view.scroll.following:
-            return 0.0  # scrolled back: a flat list, every card readable
-        return drum_room(self._seen_height())
 
     def _height(self, line: Line, laid: LaidLine | None = None) -> float:
         """How much further down `line` takes the text: its height as far
@@ -1882,12 +1879,11 @@ class Canvas(CaptionSurface):
     def _positioned(
         self, line: Line, placed_top: float, laid: LaidLine | None = None
     ) -> tuple[Line, LaidLine, float]:
-        """Where `line` is drawn, for where the scroll placed it - with
-        cards, in the flat list the drum then turns (`_rolled`)."""
+        """Where `line` is drawn, for where the scroll placed it."""
         held = self.owner.held_top()
         if laid is None:
             laid = self._laid(line)
-        top = PAD + held + placed_top + self._above(line, laid) - self._rolled()
+        top = PAD + held + placed_top + self._above(line, laid)
         if self.owner.deck is None:
             top += self._pace_inset()
         return line, laid, top
@@ -1969,7 +1965,7 @@ class Canvas(CaptionSurface):
     def _recover_paint(self) -> None:
         """Replace the failed frame with a clean panel and the drawable captions."""
         self.placed = []
-        self.turning = []
+        self.fading = []
         self.mark_rect = None
         self.shown = 0
         owner = self.owner
@@ -2159,7 +2155,9 @@ class Canvas(CaptionSurface):
             page = self._glide_page
         owner._burst_pending = False
         self.shown = len(page)
-        return self._reveal_wraps(self._moved(page, offset), page), offset
+        return self._reveal_wraps(
+            self._moved(page, offset), page, moving=bool(offset)
+        ), offset
 
     def _paint_panel(self, painter: QPainter) -> None:
         view = self.view
@@ -2177,14 +2175,14 @@ class Canvas(CaptionSurface):
         painter.setClipRegion(self.owner._pace_clip)
         asked = max(self.owner.question_foot(), self.owner.notice_foot())
         cards = self.owner.deck is not None
-        drummed = cards and view.scroll.following
+        live_cards = cards and view.scroll.following
         if self.owner.video_enabled:
             self._paint_video(painter, asked, listening)
             return
         foot = PAD + self._seen_height()
         shown, offset = self._list_positions()
         if cards:
-            # The drum fades whole cards as they pass the toolbar or question.
+            # Whole cards fade as they pass the toolbar or question.
             top = max(band_height() + 1.0 if self.owner.band_shown else 0.0, asked)
         else:
             # List captions clear whole rows, including the marks under them.
@@ -2286,7 +2284,7 @@ class Canvas(CaptionSurface):
         )
         self._drawn = {line.key for line, _, _ in self.placed}
         self.placed = []
-        self.turning = []
+        self.fading = []
         seen = self._seen_height()
         limit = self.owner.card_limit if cards else None
         whole = self._dirty.contains(QRectF(self.rect()))  # a part: its lines
@@ -2339,36 +2337,31 @@ class Canvas(CaptionSurface):
         self._held = held_words([ln for ln, _, _ in shown], chosen) if chosen else {}
         stack_foot = -math.inf
         for place, (line, laid, y) in enumerate(shown):
-            squash = turned = 1.0
-            if drummed:
+            solid = 1.0
+            if live_cards:  # older cards scroll up flat (decision 0307)
                 tall = self._tall(line, laid)
-                y, squash, turned = drum(y - PAD, tall, seen)
-                y += PAD
-                # Keep nearly flat text sharp. Start turning from full height:
-                # snapping from 1 to FLAT_ENOUGH moved the translation a frame
-                # before the rest of the card had travelled that far (617).
-                squash = min(1.0, squash / FLAT_ENOUGH)
                 if y + tall > PAD + seen:  # coming in at the foot: it fades in
-                    turned *= max(0.0, min(1.0, (PAD + seen - y) / max(1.0, tall)))
+                    solid *= max(0.0, min(1.0, (PAD + seen - y) / max(1.0, tall)))
                 previous_foot = stack_foot
-                stack_foot = max(stack_foot, y + tall * squash)
+                stack_foot = max(stack_foot, y + tall)
                 if self.owner.card_offset(line.key, offset) < offset:
                     # Cards that arrived behind a held view are already at
                     # their final positions. Each fades in as the moving
                     # cards clear its own top, including their translations.
                     over = previous_foot - y - CARD_CLEAR_PX.value
                     clear = 1.0 - over / max(1.0, 0.08 * tall)
-                    turned *= max(0.0, min(1.0, clear))
+                    solid *= max(0.0, min(1.0, clear))
                 if limit is not None and len(shown) - place > limit:
-                    turned = 0.0  # subtitles: so many cards, no more
-                if turned <= 0.02 or squash < SMEAR:
-                    continue  # gone, or a smear
-                # what comes to stand at the top (the toolbar, a question)
-                # never cuts a card or removes one at full ink: it fades
-                # out, and back in after - but the newest is always there
+                    solid = 0.0  # subtitles: so many cards, no more
+                if solid <= 0.02:
+                    continue
+                # what comes to stand at the top (the window's top edge, the
+                # toolbar, a question) never cuts a card or removes one at
+                # full ink: it fades out, and back in after - but the newest
+                # is always there
                 covered = y < top - 0.5 and place < len(shown) - 1
-                turned *= self._cover(line.key, covered, now)
-                if turned <= 0.02:
+                solid *= self._cover(line.key, covered, now)
+                if solid <= 0.02:
                     continue
             elif limit is not None and len(shown) - place > limit:
                 continue
@@ -2381,8 +2374,8 @@ class Canvas(CaptionSurface):
                 tall = self._tall(line, laid)
                 rest = y - offset
                 if rest < max(top, PAD) - 0.5:
-                    turned = min(1.0, abs(offset) / max(1.0, 0.75 * tall))
-                    if turned <= 0.02:
+                    solid = min(1.0, abs(offset) / max(1.0, 0.75 * tall))
+                    if solid <= 0.02:
                         continue
             elif not any(
                 y + row.top + row.layout.boundingRect().height() > top + 0.01
@@ -2390,8 +2383,8 @@ class Canvas(CaptionSurface):
             ):
                 continue  # every row above the top: none drawn (W3)
             if cards and veil < 1.0:
-                turned *= veil
-                if turned <= 0.02:
+                solid *= veil
+                if solid <= 0.02:
                     continue
             at = QPointF(PAD, y)
             alpha = translation = 1.0
@@ -2412,12 +2405,13 @@ class Canvas(CaptionSurface):
                 ink = replace(ink, correction=correction)
             if line.live and self.owner.faint_ahead:  # karaoke's waiting words
                 ink = replace(ink, live_alpha=AHEAD_ALPHA)
-            if turned < 1.0:  # fainter through its colours: an outline stays
-                ink = replace(ink, alpha=ink.alpha * turned)  # solid (584)
+            if solid < 1.0:  # fainter through its colours: an outline stays
+                ink = replace(ink, alpha=ink.alpha * solid)  # solid (584)
             height = self._tall(line, laid)
             rect = QRectF(at.x(), at.y(), width, height)
             asked = whole or self._dirty.intersects(rect.adjusted(*AROUND))
             if asked:  # else outside what this paint redraws: placed, not painted
+                link_fades = self.owner.link_fades(line)
                 highlighted = (
                     line.key in self._held
                     or line.key in self.said_now
@@ -2431,44 +2425,49 @@ class Canvas(CaptionSurface):
                         QRectF(0.0, y, float(self.width()), height),
                         Qt.ClipOperation.IntersectClip,
                     )
-                if squash < 1.0:  # a card turning away on the drum
-                    painter.save()
-                    painter.translate(0.0, y)
-                    painter.scale(1.0, squash)
-                    flat = QPointF(at.x(), 0.0)
-                    if highlighted:
-                        self._paint_marked(painter, line, laid, flat)
-                    self.engine.paint(painter, line, laid, flat, ink, self.marks)
-                    painter.restore()
+                self._paint_hovered_line(painter, line, rect)
+                if highlighted:
+                    self._paint_marked(painter, line, laid, at)
+                fades = None
+                if not cards and offset and y < top + laid.height:
+                    pairs: dict[int, tuple[float, float]] = {}
+                    for row in laid.rows:
+                        start = y + row.top
+                        end = start + row.layout.boundingRect().height()
+                        clause = row.row.clause
+                        first, last = pairs.get(clause, (start, end))
+                        pairs[clause] = min(first, start), max(last, end)
+                    fades = {
+                        clause: visible_ink(first, last, top)
+                        for clause, (first, last) in pairs.items()
+                    }
+                if fades:
+                    self.engine.paint(
+                        painter,
+                        line,
+                        laid,
+                        at,
+                        ink,
+                        self.marks,
+                        pair_opacity=fades,
+                        link_fades=link_fades,
+                    )
                 else:
-                    self._paint_hovered_line(painter, line, rect)
-                    if highlighted:
-                        self._paint_marked(painter, line, laid, at)
-                    fades = None
-                    if not cards and offset and y < top + laid.height:
-                        pairs: dict[int, tuple[float, float]] = {}
-                        for row in laid.rows:
-                            start = y + row.top
-                            end = start + row.layout.boundingRect().height()
-                            clause = row.row.clause
-                            first, last = pairs.get(clause, (start, end))
-                            pairs[clause] = min(first, start), max(last, end)
-                        fades = {
-                            clause: visible_ink(first, last, top)
-                            for clause, (first, last) in pairs.items()
-                        }
-                    if fades:
-                        self.engine.paint(
-                            painter, line, laid, at, ink, self.marks, pair_opacity=fades
-                        )
-                    else:
-                        self.engine.paint(painter, line, laid, at, ink, self.marks)
+                    self.engine.paint(
+                        painter,
+                        line,
+                        laid,
+                        at,
+                        ink,
+                        self.marks,
+                        link_fades=link_fades,
+                    )
                 if part:
                     painter.restore()
-            if squash == 1.0 and turned > 0.5:
+            if solid > 0.5:
                 self.placed.append((line, laid, rect))
-            else:  # a card turned away isn't pointed at: drawn, not placed
-                self.turning.append((line, laid, rect, squash))
+            else:  # a card fading isn't pointed at: drawn, not placed
+                self.fading.append((line, laid, rect))
         painter.restore()
         if not view.lines:
             self._paint_empty(painter)
@@ -2555,7 +2554,7 @@ class Canvas(CaptionSurface):
             self.track_read_until = until
             owner.wake_frames()
         self.clear_top = top
-        self.turning = []
+        self.fading = []
         self.shown = len(self.placed)
         if not self.placed and not self.view.lines:
             self._paint_empty(painter)
@@ -2609,7 +2608,7 @@ class Canvas(CaptionSurface):
         if offset > 0.0:  # drawn lower: older cards show above
             at = keys.index(out[0].line.key) if out[0].line.key in keys else 0
             y = out[0].top
-            while at > 0 and y + offset > -self._rolled():
+            while at > 0 and y + offset > 0.0:
                 at -= 1
                 y -= self._height(lines[at]) + gap
                 out.insert(0, Placed(lines[at], y))
@@ -2766,11 +2765,21 @@ class Canvas(CaptionSurface):
         shifts = {k: self._pinned[k] - y for k, y in raw.items()}
         return self._shift_rows(page, shifts, 0.0, 1.0)
 
-    def _reveal_wraps(self, page: Page, rest: Page) -> Page:
+    def _reveal_wraps(self, page: Page, rest: Page, *, moving: bool) -> Page:
         """A new row waits at its destination until the rows in its place,
-        or still to pass through it on their way to `rest`, have cleared."""
+        or still to pass through it on their way to `rest`, have cleared.
+        Rows join top-down (1950): a row waits only while no row that came
+        with it or after it shows below it, every new row after it waits
+        with it. Once one has waited `WRAP_WAIT_MOST_SEC`, the glide that
+        blocks it goes at its top speed until its place is clear, so however
+        long the captions glide nothing waits long and nothing is drawn over
+        passing text. A row the last paint drew is never hidden."""
         waiting = self.owner._wrap_fades
+        painted, self._painted_at = self._painted_at, self.owner.clock()
         if not waiting:
+            self._held_since.clear()
+            self._drew = page
+            self.owner.glide.hurry(self._painted_at, on=False)
             return page
 
         def bounds(row: LaidRow, y: float) -> QRectF:
@@ -2796,38 +2805,93 @@ class Canvas(CaptionSurface):
             if _row_key(line, row) not in waiting
         ]
         now = self.owner.clock()
+        most = WRAP_WAIT_MOST_SEC.value
+        born = self.owner._row_born
+        held = self._held_since
+
+        drew = {
+            _row_key(line, row) for line, laid, _ in self._drew for row in laid.rows
+        }
+
+        def can_wait(key: RowKey) -> bool:  # not drawn yet
+            if key in drew:  # a drawn row is never hidden again
+                return False
+            if key in waiting:
+                since = waiting[key]
+                new = since is None or since == UNLESS_COVERED
+            else:  # one rising into place: held with the row above it
+                new = key in held or born.get(key, -math.inf) > painted
+            return new
+
+        foot = PAD + self._seen_height()
+        order = sorted(  # reading order: where they rest, across the captions
+            (
+                (at + still.top, n, i, _row_key(line, row), y + row.top)
+                for n, ((line, laid, y), (_, kept, at)) in enumerate(
+                    zip(page, rest, strict=True)
+                )
+                for i, (row, still) in enumerate(zip(laid.rows, kept.rows, strict=True))
+            ),
+            key=lambda entry: entry[0],
+        )
+        # The newest arrival drawn in view below each row: no row waits once
+        # one that came with it or after it shows beneath it. Those not drawn
+        # yet wait with it instead; one that was there before it came can't
+        # be taken away (a blink), and the new row isn't drawn over what
+        # still passes its place (984).
+        newest_below = []
+        newest = -math.inf
+        for _, _, _, key, top in reversed(order):
+            newest_below.append(newest)
+            if top < foot and not can_wait(key):
+                newest = max(newest, born.get(key, -math.inf))
+        newest_below.reverse()
+        still: dict[RowKey, float] = {}
+        changed: dict[tuple[int, int], LaidRow | None] = {}
+        holding = False  # a row above waits: every new row after it waits too
+        for (_, n, i, key, _), newer in zip(order, newest_below, strict=True):
+            if key not in waiting:
+                if holding and can_wait(key) and newer < born.get(key, -math.inf):
+                    still[key] = held.get(key, now)
+                    changed[n, i] = None
+                continue
+            since = waiting[key]
+            row = page[n][1].rows[i]
+            box = bounds(row, page[n][2])
+            covered = moving and any(box.intersects(o) for o in occupied)
+            if (
+                (holding or covered)
+                and can_wait(key)
+                and newer < born.get(key, -math.inf)
+            ):
+                waiting[key] = None
+                still[key] = held.get(key, now)
+                changed[n, i] = None
+                holding = True
+                continue
+            if since is None or (covered and since == UNLESS_COVERED):
+                since = waiting[key] = now  # fades in where it stays
+            share = (now - since) / COVER_FADE_SEC
+            if share < 1:
+                changed[n, i] = replace(row, opacity=ease_out(share))
+            else:
+                del waiting[key]
+            occupied.append(box)
+        self._held_since = still
+        # Waited its most: the glide that blocks it goes at its top speed
+        # until its place is clear, so it's drawn soon and never over text.
+        pressed = any(now - since >= most for since in still.values())
+        self.owner.glide.hurry(now, on=pressed)
         result = []
-        for line, laid, y in page:
-            rows = []
-            blocked: set[int] = set()  # sides held back: a clause's text or translation
-            for row in laid.rows:
-                key = _row_key(line, row)
-                if key in waiting:
-                    since = waiting[key]
-                    box = bounds(row, y)
-                    side = key[1][0]
-                    if (since is None or since == UNLESS_COVERED) and (
-                        side in blocked
-                        or (side % 2 and side - 1 in blocked)  # not before its text
-                        or any(box.intersects(other) for other in occupied)
-                    ):
-                        waiting[key] = None
-                        blocked.add(side)
-                        continue
-                    if since is None:
-                        since = waiting[key] = now
-                    share = (now - since) / COVER_FADE_SEC
-                    if share < 1:
-                        row = replace(row, opacity=ease_out(share))
-                    else:
-                        del waiting[key]
-                    occupied.append(box)
-                rows.append(row)
-            if len(rows) != len(laid.rows) or any(r.opacity < 1 for r in rows):
-                laid = replace(laid, rows=tuple(rows), link_paint=None)
+        for n, (line, laid, y) in enumerate(page):
+            rows = [changed.get((n, i), row) for i, row in enumerate(laid.rows)]
+            kept = tuple(row for row in rows if row is not None)
+            if len(kept) != len(laid.rows) or any(r.opacity < 1 for r in kept):
+                laid = replace(laid, rows=kept, link_paint=None)
             result.append((line, laid, y))
         for key in [k for k, since in waiting.items() if since == UNLESS_COVERED]:
             del waiting[key]  # a later line of a wrapped row: drawn with its row
+        self._drew = result
         return result
 
     def scroll_by(self, dy: float) -> None:
@@ -2944,6 +3008,42 @@ class Canvas(CaptionSurface):
         for line, _, rect in self._all_placed():
             if line.key == key:
                 return rect.adjusted(*AROUND).toAlignedRect()
+        return None
+
+    def link_area(
+        self, key: int, links: Collection[tuple[int, int]] | None = None
+    ) -> QRect | None:
+        """The smallest practical repaint containing a line's linked words.
+
+        It also spans the gap between linked rows, which contains an arrow.
+        Unlinked words on either side are deliberately excluded.
+        """
+        for line, laid, placed in self._all_placed():
+            if line.key != key:
+                continue
+            area = QRectF()
+            first = True
+            if self.marks is None:
+                return None
+            for row in laid.rows:
+                linked = (
+                    (start, end)
+                    for start, end, mark in self.marks(line, row.index)
+                    if mark.hasProperty(LINK_MARK)
+                    and (
+                        links is None
+                        or (row.row.clause, int(mark.property(LINK_MARK))) in links
+                    )
+                )
+                for start, end in linked:
+                    for word in row.rectangles(start, end):
+                        word.translate(placed.left(), placed.top() + row.top)
+                        area = word if first else area.united(word)
+                        first = False
+            if first:
+                return None
+            # Curves and underlines can extend outside the glyph boxes.
+            return area.adjusted(-4.0, -6.0, 4.0, 6.0).toAlignedRect()
         return None
 
     def hit(self, pos: QPointF) -> tuple[Line, LaidRow, QPointF, int] | None:
@@ -3608,7 +3708,15 @@ class ZoneCanvas(Canvas):
                 block = QRectF(PAD, y, self._width(), laid.height)
                 self._paint_hovered_line(painter, line, block)
                 self._paint_marked(painter, line, laid, at)
-                self.engine.paint(painter, line, laid, at, ink, self.marks)
+                self.engine.paint(  # the fade carries on from the main canvas
+                    painter,
+                    line,
+                    laid,
+                    at,
+                    ink,
+                    self.marks,
+                    link_fades=owner.link_fades(line),
+                )
                 self.placed.append((line, laid, block))
             self.shown = len(walked)
             if self.hovered_line is not None:
@@ -4419,9 +4527,12 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
     """An alpha tester's "Report a problem" (polyglotic-hq 275)."""
     """Close: stop captioning this app (= untick it)."""
     transcript_wanted = Signal()
-    transcript_line_wanted = Signal(int)
+    transcript_line_wanted = Signal(object)
     """Open this app's transcript at one caption from the live session."""
     saved_sentences_wanted = Signal()
+    saved_sentence_wanted = Signal(str, str)
+    """The Saved toast's "Open in Polyglotic" (1744): Words at that sentence
+    (the language it was spoken in, its id)."""
     geometry_changed = Signal(QRect)
     all_settings_wanted = Signal()
     """All caption settings...: Settings > Captions in the main window."""
@@ -4740,6 +4851,9 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
         """Row displacement as a share of the one spring; absent rows ride the stack."""
         self._stack_travel = 1.0
         self._wrap_fades: dict[RowKey, float | None] = {}
+        self._row_born: dict[RowKey, float] = {}
+        """When each row in view first came (`_note_arrivals`): rows join
+        top-down among those that came together or later (1950)."""
         self._row_parents: dict[tuple[SourceId, CaptionId], tuple[int, ...]] = {}
         self.bursts = 0
         """Caption batches too tall to follow; they settle together at the next paint."""
@@ -4801,6 +4915,10 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
         self._zone_pause.setInterval(int(PAUSE_SEC * 1000))
         self._zone_pause.timeout.connect(self._zone_paused)
         self.marks = CaptionMarks(learner)
+        self._link_fades: dict[tuple[int, int, int], float] = {}
+        """First fully-visible time for each link in the retained captions."""
+        self._link_fades_pending: set[tuple[int, int, int]] = set()
+        """Links needing another frame, including their exact finished frame."""
         self.marks.set_look(
             self.look.word_links, self.look.introductions, marks_panel(self.look)
         )
@@ -5290,13 +5408,14 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
         return reading.read_by() if reading is not None else -1e9
 
     def _leaving(self) -> int | None:
-        """The card a new one would take out of reading."""
+        """The card a new one would take out of reading: the oldest drawn,
+        which it pushes over the top."""
         cards = [ln for ln in self.view.lines if ln.caption_id.startswith(CARD)]
         if self.card_limit is not None:
             count = self.card_limit
         else:
-            flat = FLAT_SHARE.value * self.canvas._seen_height()
-            count = max(1, int(flat / self._card_pitch()))
+            seen = self.canvas._seen_height()
+            count = max(1, int(seen / self._card_pitch()))
         return cards[-count].key if len(cards) >= count else None
 
     def _note_reading(self) -> None:
@@ -6530,7 +6649,7 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
 
     def _hold_view(self) -> None:
         """The view stops where it stands for the mouse: with cards, at the
-        newest card shown (`view_held`) - the drum stays as it is; without,
+        newest card shown (`view_held`) - the stack stays as it is; without,
         the scroll holds where it stands, as scrolled back."""
         canvas, scroll = self.canvas, self.view.scroll
         lines = canvas.lines_in_view()
@@ -6867,6 +6986,10 @@ class CaptionWindow(SystemMoveMixin, CaptionTopLevel):
                 self._push(now, risen, new)
             return
         self._wrap_fades = {k: t for k, t in self._wrap_fades.items() if k in rest}
+        born = self._row_born
+        self._row_born = {
+            k: born.get(k, -math.inf if k in before else now) for k in rest
+        }
         if not rest:
             self.glide.stop()
             return
@@ -9196,6 +9319,11 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
         pill_was_visible = self.pill.isVisible()
         self._deal_again()
         lines = self.view.lines
+        retained = {line.key for line in lines}
+        self._link_fades = {
+            key: since for key, since in self._link_fades.items() if key[0] in retained
+        }
+        self._link_fades_pending.intersection_update(self._link_fades)
         held = self.view_held()
         if held is not None and lines and self.view.scroll.following:
             # the mouse holds the view: what came since waits past it
@@ -9377,11 +9505,70 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             self._last_tick = time.monotonic()
             self._tick_timer.start()
 
+    def link_fades(self, line: Line) -> dict[tuple[int, int], float] | None:
+        """Progress for links whose two complete words have reached the view."""
+        if shown_links(self.look) not in (WordLinks.COLOURS, WordLinks.ARROWS):
+            return None
+        duration = float(LINK_FADE_SEC.value)
+        instant = duration <= 0.0 or reduced_motion()
+        ends: dict[tuple[int, int], set[RowKind]] = {}
+        for row in line.rows:
+            visible = len(row.text.removesuffix(LIVE_TRAIL))
+            for linked in row.links:
+                if linked.end <= visible:
+                    ends.setdefault((row.clause, linked.link), set()).add(row.kind)
+        now = self.clock()
+        result: dict[tuple[int, int], float] = {}
+        started = False
+        for identity, kinds in ends.items():
+            if kinds != {RowKind.ORIGINAL, RowKind.TRANSLATION}:
+                continue
+            key = (line.key, *identity)
+            since = self._link_fades.get(key)
+            if since is None:
+                since = now - duration if instant else now
+                self._link_fades[key] = since
+                if not instant:
+                    pending = getattr(self, "_link_fades_pending", None)
+                    if pending is not None:
+                        pending.add(key)
+                started = not instant
+            result[identity] = (
+                1.0 if instant else min(1.0, max(0.0, (now - since) / duration))
+            )
+        if started:
+            self._wake()
+        return result or None
+
+    def _links_fading(self, now: float) -> bool:
+        duration = float(LINK_FADE_SEC.value)
+        return (
+            duration > 0.0 and not reduced_motion() and bool(self._link_fades_pending)
+        )
+
     def _tick(self) -> None:
         now = time.monotonic()
         dt = min(0.1, max(0.0, now - self._last_tick))
         self._last_tick = now
         moving = False
+        if self._links_fading(self.clock()):
+            link_now = self.clock()
+            duration = float(LINK_FADE_SEC.value)
+            pending = self._link_fades_pending.copy()
+            active: dict[int, set[tuple[int, int]]] = {}
+            for line_key, clause, link in pending:
+                active.setdefault(line_key, set()).add((clause, link))
+            for surface in (self.canvas, self.zone):
+                for key, links in active.items():
+                    dirty_area = surface.link_area(key, links)
+                    if dirty_area is not None:
+                        surface.update(dirty_area)
+            self._link_fades_pending.difference_update(
+                identity
+                for identity in pending
+                if link_now - self._link_fades[identity] >= duration
+            )
+            moving = bool(self._link_fades_pending)
         if self.mark_showing:
             self._last_activity = now  # speech heard: not quiet
             if not reduced_motion():
@@ -10511,7 +10698,7 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             ),
             self,
             at,
-            action=self.saved_sentences_wanted.emit,
+            action=lambda: self.saved_sentence_wanted.emit(found.language, sentence.id),
         )
         self._draw_line_action_glyphs()
         self._refresh_side_panel()
@@ -10573,14 +10760,10 @@ QToolButton:pressed {{ background: rgba({ink.shade},0.28); }}
             return self.deck.caption_ids(line.caption_id)
         return (line.caption_id,)
 
-    def _transcript_key(self, line: Line) -> int:
-        """The transcript key for a card's first underlying caption."""
+    def _transcript_key(self, line: Line) -> CaptionId:
+        """The stable identity of a card's first underlying caption."""
         caption_ids = self._card_caption_ids(line)
-        if not caption_ids:
-            return line.key
-        first = caption_ids[0]
-        reference = self.line_for(first)
-        return reference.line_number if reference is not None else line.key
+        return caption_ids[0] if caption_ids else line.caption_id
 
     def _copy(self, lines: Sequence[Line]) -> None:
         """`lines` to the clipboard - nowhere else: caption text is never

@@ -92,8 +92,16 @@ PROCESSES = 3
 """Ordinary pytest processes side by side on each machine, 1-4 (GitHub's 4 CPUs)."""
 TIMING_PROCESSES = 1
 """Timing pytest processes on its machine. Always one: budgets must not compete."""
-POLL_S = 20
-"""Seconds between looks at the runs, 10-60: three runs, about 3 calls each."""
+POLL_S = 45
+"""Seconds between looks at the runs, 30-90: one call a pending plan a look
+(`wait`), so three plans for 20 minutes cost under 100 calls. GitHub's
+5,000 calls an hour are the founder's account's, shared with every cloud
+worker; at 20 s and two calls a plan a look, CI's waits spent them all on
+2026-12-05 and turned 16 PRs red (1997)."""
+JOBS_EVERY = 5
+"""Looks at a pending run between reads of its jobs, 3-10: their lines for
+progress (every 3-4 min at `POLL_S`); a completed run's jobs are read
+anyway, so no job's line is lost (1997)."""
 WAIT_S = 50 * 60
 """Seconds to wait for all runs before giving up, under the job's 60 min:
 a shard's own limit is 30 min, plus a queue behind other runs."""
@@ -104,6 +112,14 @@ race from a run that never appeared while leaving most of `WAIT_S` to run it."""
 RETRY_S = (5, 15, 45)
 """Seconds before each new try of a call that only reads (remote_test.py,
 569: one GitHub 500 while polling once ended a run)."""
+RATE_PAUSE_S = 60
+"""Seconds to pause on a rate limit that names no time, 60-120: GitHub's
+rule for a limit without `retry-after` or a spent `x-ratelimit-remaining`
+is to wait at least a minute (1997)."""
+RATE_PAUSE_MAX_S = 15 * 60
+"""Longest single pause for a rate limit, 5-30 min: the primary limit
+resets within the hour, and `WAIT_S` still ends a wait that runs too long;
+after a pause the read is tried again, as often as it takes (1997)."""
 BUDGET = re.compile(r"over its [\d.]+ ms \(any one run|the interface thread froze")
 """A timing budget's failure (tests/budget_judge.py). GitHub's VMs are slower
 and noisier than this PC (565), so a budget missed there is listed, not
@@ -361,12 +377,38 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def rate_limit_pause(error: urllib.error.HTTPError) -> int | None:
+    """Seconds to wait if `error` is GitHub's rate limit, else None.
+
+    GitHub's "Rate limits for the REST API" (docs.github.com/en/rest/
+    using-the-rest-api/rate-limits-for-the-rest-api, "Exceeding the rate
+    limit" and "Handle rate limit errors appropriately"): a limit is a 403 or
+    a 429; with `retry-after`, wait that many seconds; else with
+    `x-ratelimit-remaining` 0, until `x-ratelimit-reset` (UTC epoch
+    seconds); else at least a minute. A 403 with neither header isn't a
+    limit: a token without the right, which must fail loudly."""
+    headers = error.headers
+    after = headers.get("Retry-After") if headers is not None else None
+    spent = headers is not None and headers.get("X-RateLimit-Remaining") == "0"
+    if error.code != 429 and not (error.code == 403 and (after is not None or spent)):
+        return None
+    if after is not None and after.strip().isdigit():
+        seconds = int(after)
+    elif spent and str(headers.get("X-RateLimit-Reset", "")).strip().isdigit():
+        seconds = int(headers["X-RateLimit-Reset"]) - int(time.time()) + 1
+    else:
+        seconds = RATE_PAUSE_S
+    return max(1, min(seconds, RATE_PAUSE_MAX_S))
+
+
 class GitHub:
     """The REST API as the public copy's token (urllib: the runner has no gh)."""
 
     def __init__(self, token: str, opener: Callable[..., Any] | None = None) -> None:
         self._token = token
         self._open = opener or urllib.request.build_opener(_NoRedirect).open
+        self.rate_limited = False
+        """A read met GitHub's rate limit and waited it out (`read`)."""
 
     def call(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         request = urllib.request.Request(
@@ -391,7 +433,21 @@ class GitHub:
 
     def read(self, path: str) -> Any:
         """A call that only reads, tried again after `RETRY_S` on a server
-        error or a dropped connection."""
+        error or a dropped connection, and after GitHub's rate limit lifts,
+        as often as it takes (1997): a limit is a wait, never a failure.
+        An expired or wrong token (401, or a 403 not a limit) still fails."""
+        while True:
+            try:
+                return self._read(path)
+            except urllib.error.HTTPError as error:
+                pause = rate_limit_pause(error)
+                if pause is None:
+                    raise
+            self.rate_limited = True
+            print(f"  GitHub's rate limit: again in {pause} s", flush=True)
+            time.sleep(pause)
+
+    def _read(self, path: str) -> Any:
         for attempt, pause in enumerate(RETRY_S, 1):
             try:
                 return self.call("GET", path)
@@ -532,19 +588,28 @@ def link(run_id: int) -> str:
 def wait(
     github: GitHub, runs: dict[str, int], sleep: Callable[[float], None] = time.sleep
 ) -> None:
-    """Until every run has finished, saying when each job does."""
+    """Until every run has finished, saying when each job does: one call a
+    pending run a look, its jobs read when it completes and every
+    `JOBS_EVERY` looks for progress (1997)."""
     seen: set[tuple[str, str]] = set()
     began = time.monotonic()
     pending = dict(runs)
     missing_since: dict[str, float] = {}
+    looks: dict[str, int] = {}
     while pending:
         now = time.monotonic()
         for name, run_id in list(pending.items()):
+            looks[name] = looks.get(name, 0) + 1
             try:
-                jobs_answer = github.read(
-                    f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
-                )
                 run_answer = github.read(f"/repos/{PUBLIC}/actions/runs/{run_id}")
+                status = (
+                    run_answer.get("status") if isinstance(run_answer, dict) else None
+                )
+                jobs_answer: Any = {"jobs": []}  # not read this look
+                if status == "completed" or looks[name] % JOBS_EVERY == 0:
+                    jobs_answer = github.read(
+                        f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
+                    )
             except urllib.error.HTTPError as error:
                 if error.code != 404:
                     raise
@@ -557,7 +622,6 @@ def wait(
                     ) from error
                 continue
             jobs = jobs_answer.get("jobs") if isinstance(jobs_answer, dict) else None
-            status = run_answer.get("status") if isinstance(run_answer, dict) else None
             if not isinstance(jobs, list) or not isinstance(status, str):
                 print(f"  {name} run {run_id} isn't ready yet", flush=True)
                 continue
@@ -575,8 +639,10 @@ def wait(
                 del pending[name]
         if pending:
             if now - began > WAIT_S:
+                limited = getattr(github, "rate_limited", False)
                 raise CheckError(
                     f"waited {WAIT_S // 60} min for the public copy: {', '.join(pending)} not done"
+                    + (" (GitHub's rate limit held the reads back)" if limited else "")
                 )
             sleep(POLL_S)
 
@@ -621,6 +687,89 @@ def missing_reports(plan: Plan, reports: list[Path]) -> list[str]:
             else [str(shard)]
         )
     return [name for name in expected if name not in have]
+
+
+def diagnose_missing_reports(
+    github: GitHub, runs: dict[str, int], missing: Sequence[str]
+) -> None:
+    """Describe public jobs that produced no JUnit without echoing their logs.
+
+    Job logs may contain arbitrary workflow input, so only fixed metadata and an
+    allowlisted process exit marker are emitted. The run link remains useful when
+    GitHub refuses the optional diagnostic calls.
+    """
+    for item in missing:
+        kind, _, shard = item.partition(" ")
+        run_id = runs.get(kind)
+        if run_id is None:
+            continue
+        run_link = link(run_id)
+        print(f"NO REPORT {item}: {run_link}")
+        try:
+            answer = github.read(
+                f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
+            )
+            jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
+            shard_number = shard.split("-", 1)[0]
+            job = next(
+                (
+                    candidate
+                    for candidate in jobs
+                    if isinstance(candidate, dict)
+                    and re.search(
+                        rf"(?:^|\s){re.escape(shard_number)}$",
+                        str(candidate.get("name", "")),
+                    )
+                ),
+                next(
+                    (
+                        candidate
+                        for candidate in jobs
+                        if isinstance(candidate, dict)
+                        and candidate.get("conclusion") == "failure"
+                    ),
+                    None,
+                ),
+            )
+            if not job:
+                continue
+            job_name = str(job.get("name") or "public job")[:120]
+            job_link = str(job.get("html_url") or run_link)
+            failed_step = next(
+                (
+                    str(step.get("name"))[:120]
+                    for step in job.get("steps", [])
+                    if isinstance(step, dict) and step.get("conclusion") == "failure"
+                ),
+                "unknown step",
+            )
+            print(f"  {job_name}: failed step {failed_step} ({job_link})")
+            job_id = job.get("id")
+            if not isinstance(job_id, int):
+                continue
+            raw = github.call("GET", f"/repos/{PUBLIC}/actions/jobs/{job_id}/logs")
+            location = raw.get("location") if isinstance(raw, dict) else None
+            if isinstance(location, str) and location:
+                raw = urllib.request.urlopen(location, timeout=60).read()
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", "replace")
+            if not isinstance(raw, str):
+                continue
+            exits = re.findall(
+                r"(?i)(?:process completed with )?exit code\s+([0-9]{1,3})", raw
+            )
+            for code in exits[-5:]:
+                print(f"  diagnostic: process exit code {code}")
+        except (
+            urllib.error.URLError,
+            urllib.error.HTTPError,
+            TimeoutError,
+            ValueError,
+            TypeError,
+            AttributeError,
+        ):
+            # Missing JUnit is already a failure; diagnostics must never mask it.
+            continue
 
 
 # --- the results ------------------------------------------------------------------
@@ -876,6 +1025,7 @@ def check(
             reports = fetch_reports(github, run_id, STATE / str(run_id))
             missing += [f"{kind} {m}" for m in missing_reports(plans[kind], reports)]
             read_reports(reports, results)
+        diagnose_missing_reports(github, state["runs"], missing)
         remember(results, times_path, nodes_path)
         code = report(results, missing)
         write_summary([

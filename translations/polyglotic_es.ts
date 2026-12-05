@@ -3525,13 +3525,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Solo el habla sale de este PC. Nuestro servidor la convierte en subtítulos y traducciones, y no guarda ni estos ni el audio. La transcripción permanece en este PC hasta que sales, salvo que la guardes. Conservamos tu cuenta, tus minutos, un registro de cada sesión (nunca lo que se dijo) y las palabras que buscas, guardas o marcas. Las estadísticas de uso y los recuentos de palabras solo se comparten si los activas (Cuenta &gt; Elegir qué compartir). El aviso de privacidad contiene el resto.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Solo el habla sale de este PC. Nuestro servidor la convierte en subtítulos y traducciones, y no guarda ni estos ni el audio. La transcripción permanece en este PC hasta que sales, salvo que la guardes. Conservamos tu cuenta, tus minutos, un registro de cada sesión (nunca lo que se dijo) y las palabras que buscas, guardas o marcas. Tú eliges qué se comparte en Cuenta &gt; Elegir qué compartir. El aviso de privacidad contiene el resto.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Solo el habla sale de este Mac. Nuestro servidor la convierte en subtítulos y traducciones, y no guarda ni estos ni el audio. La transcripción permanece en este Mac hasta que sales, salvo que la guardes. Conservamos tu cuenta, tus minutos, un registro de cada sesión (nunca lo que se dijo) y las palabras que buscas, guardas o marcas. Las estadísticas de uso y los recuentos de palabras solo se comparten si los activas (Cuenta &gt; Elegir qué compartir). El aviso de privacidad contiene el resto.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Solo el habla sale de este Mac. Nuestro servidor la convierte en subtítulos y traducciones, y no guarda ni estos ni el audio. La transcripción permanece en este Mac hasta que sales, salvo que la guardes. Conservamos tu cuenta, tus minutos, un registro de cada sesión (nunca lo que se dijo) y las palabras que buscas, guardas o marcas. Tú eliges qué se comparte en Cuenta &gt; Elegir qué compartir. El aviso de privacidad contiene el resto.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7178,8 +7178,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>¿Aprendes también {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">¿Aprendes {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7568,6 +7568,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Usa una dirección de correo permanente.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">El inicio de sesión por correo no está disponible temporalmente. Inténtalo de nuevo después de {time} o usa un código de invitación.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">El inicio de sesión por correo no está disponible temporalmente. Inténtalo de nuevo más tarde o usa un código de invitación.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">El inicio de sesión por correo aún no está disponible en tu región. Usa un código de invitación.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">La solicitud agotó el tiempo de espera. Comprueba tu conexión e inténtalo de nuevo.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

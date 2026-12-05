@@ -1323,3 +1323,122 @@ def test_caption_window_click_on_line_copies_with_ctrl_c_and_hover_never_focuses
 
     front.close()
     front.deleteLater()
+
+
+@pytest.mark.parametrize("kind", ["word", "saved sentence"])
+def test_undo_after_delete_leaves_the_words_page_where_it_was(
+    qapp: QApplication, kind: str
+) -> None:
+    """1744 (the founder, 2026-12-04, on 0.1.16: "The undo ... still jumps
+    the screen to the top"). The real main window's Words, several screens
+    long, scrolled to the middle: a visible row picked, Delete, then the
+    toast's Undo - and again with Ctrl+Z - leaves the page within a row of
+    where it was, the restored row selected and in view, once every
+    deferred refresh has run. The window is active, as the learner's is:
+    the picked row holds focus, and a focused row hidden by the store's
+    refresh handed focus down the list, the page scrolling after it (1515's
+    test ran with no focus and a 50 ms settle, so never saw it)."""
+    from tests.ui.fakes import Built
+
+    from polyglotic_desktop.ui_next.saved_sentence_row import SentenceRow
+    from polyglotic_desktop.ui_next.word_table import Column
+
+    built = Built(tools=True)
+    try:
+        hub, tools = built.hub, built.desktop.tools
+        page = hub.words
+        assert tools is not None and page is not None
+        vocabulary = tools.vocabulary
+        clock = vocabulary._clock
+        assert isinstance(clock, Clock)
+        for n in range(80 if kind == "word" else 60):
+            clock.advance(seconds=1)
+            if kind == "word":
+                vocabulary.save(
+                    EntryId(f"undo-word-{n}"), f"词{n}", f"詞{n}", "",
+                    f"meaning {n}", "saved", LookupContext(""),
+                )  # fmt: skip
+            else:
+                vocabulary.save_sentence(
+                    (SentencePart(f"Public sentence {n}", "", (), "Video Player"),),
+                    f"Public sentence {n}", f"translation {n}", "saved", "en",
+                )  # fmt: skip
+        hub.show(picker=False)
+        hub.window.resize(900, 600)
+        hub.window.go_to("words")
+        words = page.first
+        table, card = words.saved, words.sentences
+        if kind == "word":
+            page.tabs.setCurrentIndex(1)
+            QTest.qWait(100)
+            if not words.all_saved:
+                words.saved_all.click()
+        else:
+            QTest.qWait(100)
+            card.more.click()
+            card.more.click()
+        QTest.qWait(200)
+        bar = page.verticalScrollBar()
+        viewport = page.viewport()
+        assert bar.maximum() >= 2 * viewport.height()  # three screens or more
+        bar.setValue(bar.maximum() // 2)
+        QTest.qWait(200)
+
+        def visible(top: int, height: int) -> bool:
+            return top >= 0 and top + height <= viewport.height()
+
+        def pick_visible() -> tuple[str, int]:
+            """Click a row wholly in view; its id and height."""
+            hub.window.activateWindow()
+            qapp.processEvents()
+            if kind == "word":
+                for row, item in enumerate(table.words.items):
+                    rect = table.visualRect(table.words.index(row, 0))
+                    top = table.viewport().mapTo(viewport, rect.topLeft()).y()
+                    if visible(top, rect.height()):
+                        _click_table_cell(table, row, Column.MEANING)
+                        assert table.picked_entries() == [item.entry_id]
+                        return item.entry_id, rect.height()
+            else:
+                for each in card._row_list:
+                    top = each.mapTo(viewport, each.rect().topLeft()).y()
+                    if visible(top, each.height()) and top >= each.height():
+                        QTest.mouseClick(each.original, Qt.MouseButton.LeftButton)
+                        assert each.hasFocus()  # as the learner's: focused
+                        return each.sentence_id, each.height()
+            raise AssertionError("no row in view")
+
+        def check_back(picked: str, before: int, height: int) -> None:
+            assert abs(bar.value() - before) <= height, (bar.value(), before)
+            if kind == "word":
+                assert table.picked_entries() == [picked]
+                at = [str(i.entry_id) for i in table.words.items].index(picked)
+                rect = table.visualRect(table.words.index(at, 0))
+                top = table.viewport().mapTo(viewport, rect.topLeft()).y()
+                assert visible(top, rect.height())
+            else:
+                assert [s.id for s in card.selected_sentences()] == [picked]
+                row = next(r for r in card._row_list if r.sentence_id == picked)
+                assert isinstance(row, SentenceRow)
+                top = row.mapTo(viewport, row.rect().topLeft()).y()
+                assert visible(top, row.height())
+
+        for route in ("toast", "ctrl_z"):
+            before = bar.value()
+            picked, height = pick_visible()
+            _send_key(QApplication.focusWidget() or page, Qt.Key.Key_Delete)
+            QTest.qWait(1000)
+            if route == "toast":
+                toast = current_toast()
+                assert toast is not None
+                QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
+            else:
+                _send_key(
+                    QApplication.focusWidget() or page,
+                    Qt.Key.Key_Z,
+                    Qt.KeyboardModifier.ControlModifier,
+                )
+            QTest.qWait(1000)  # store notices, relayouts and timer chains all run
+            check_back(picked, before, height)
+    finally:
+        built.close()

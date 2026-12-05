@@ -3507,13 +3507,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Hanya ucapan yang keluar dari PC ini. Server kami mengubahnya menjadi subtitle dan terjemahan serta tidak menyimpan hasilnya atau audio. Transkrip tetap di PC ini sampai kamu keluar, kecuali kamu menyimpannya. Kami menyimpan akunmu, menitmu, catatan setiap sesi (tidak pernah isi ucapan), dan kata yang kamu cari, simpan, atau tandai. Statistik penggunaan dan jumlah kata hanya dibagikan jika kamu mengaktifkannya (Akun &gt; Pilih yang dibagikan). Selebihnya ada di pemberitahuan privasi.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Hanya ucapan yang keluar dari PC ini. Server kami mengubahnya menjadi subtitle dan terjemahan serta tidak menyimpan hasilnya atau audio. Transkrip tetap di PC ini sampai kamu keluar, kecuali kamu menyimpannya. Kami menyimpan akunmu, menitmu, catatan setiap sesi (tidak pernah isi ucapan), dan kata yang kamu cari, simpan, atau tandai. Kamu memilih apa yang dibagikan di Akun &gt; Pilih data yang dibagikan. Selebihnya ada di pemberitahuan privasi.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Hanya ucapan yang keluar dari Mac ini. Server kami mengubahnya menjadi subtitle dan terjemahan serta tidak menyimpan hasilnya atau audio. Transkrip tetap di Mac ini sampai kamu keluar, kecuali kamu menyimpannya. Kami menyimpan akunmu, menitmu, catatan setiap sesi (tidak pernah isi ucapan), dan kata yang kamu cari, simpan, atau tandai. Statistik penggunaan dan jumlah kata hanya dibagikan jika kamu mengaktifkannya (Akun &gt; Pilih yang dibagikan). Selebihnya ada di pemberitahuan privasi.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Hanya ucapan yang keluar dari Mac ini. Server kami mengubahnya menjadi subtitle dan terjemahan serta tidak menyimpan hasilnya atau audio. Transkrip tetap di Mac ini sampai kamu keluar, kecuali kamu menyimpannya. Kami menyimpan akunmu, menitmu, catatan setiap sesi (tidak pernah isi ucapan), dan kata yang kamu cari, simpan, atau tandai. Kamu memilih apa yang dibagikan di Akun &gt; Pilih data yang dibagikan. Selebihnya ada di pemberitahuan privasi.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7139,8 +7139,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Belajar {language} juga?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Belajar {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7529,6 +7529,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Gunakan alamat email permanen.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Login dengan email untuk sementara tidak tersedia. Coba lagi setelah {time}, atau gunakan kode undangan.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Login dengan email untuk sementara tidak tersedia. Coba lagi nanti, atau gunakan kode undangan.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Login dengan email belum tersedia di wilayah Anda. Gunakan kode undangan sebagai gantinya.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Waktu permintaan habis. Periksa koneksi Anda dan coba lagi.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

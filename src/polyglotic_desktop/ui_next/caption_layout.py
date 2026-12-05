@@ -447,7 +447,7 @@ Coloured = tuple[int, int, QColor]
 
 @dataclass(slots=True)
 class _BarPaint:
-    tone: tuple[float, str | None, float] | None = None
+    tone: tuple[float, str | None, float, object] | None = None
     strokes: list[tuple[QColor, QRectF, float]] = field(default_factory=list)
 
 
@@ -458,7 +458,8 @@ class _LaidLinks:
     dot_overhang: float | None = None
 
     bars: dict[
-        tuple[int, int], tuple[list[Linked], list[tuple[QColor, QRectF]], _BarPaint]
+        tuple[int, int],
+        tuple[list[Linked], list[tuple[QColor, QRectF, int]], _BarPaint],
     ] = field(default_factory=dict)
     words: dict[tuple[int, int], tuple[_LinkTone, list[Linked], list[Coloured]]] = (
         field(default_factory=dict)
@@ -789,6 +790,7 @@ class CaptionLayout:
             strength(_line_alpha(line, ink), ink.contrast),
             self.style,
             None,
+            None,
         )
 
     def _fresh(self) -> None:
@@ -995,6 +997,7 @@ class CaptionLayout:
         marks: Marks | None = None,
         *,
         pair_opacity: dict[int, float] | None = None,
+        link_fades: dict[tuple[int, int], float] | None = None,
     ) -> None:
         """Draws `laid` (the layout of `line`) with its top left at `at`."""
         today = _line_alpha(line, ink)
@@ -1068,7 +1071,15 @@ class CaptionLayout:
                 else ink.translation_in_link_colours
             )
             words = (
-                _coloured_words(links, ink, color, laid.link_paint, row.visual_key)
+                _coloured_words(
+                    links,
+                    ink,
+                    color,
+                    laid.link_paint,
+                    row.visual_key,
+                    row.row.clause,
+                    link_fades,
+                )
                 if coloured and links
                 else []
             )
@@ -1130,6 +1141,8 @@ class CaptionLayout:
                     self.style,
                     laid.link_paint,
                     ink,
+                    row.row.clause,
+                    link_fades,
                 )
             if self.style.arrows and laid.poured:
                 flowed.append((row, QPointF(0, row.top), links))
@@ -1137,12 +1150,24 @@ class CaptionLayout:
                 if row.row.starts_clause:
                     above = _ends(row.layout, top_left, links, self.style, upper=True)
                 elif links and above:
-                    _arrows(painter, row, top_left, links, above, alpha, self.style)
+                    _arrows(
+                        painter,
+                        row,
+                        top_left,
+                        links,
+                        above,
+                        alpha,
+                        self.style,
+                        row.row.clause,
+                        link_fades,
+                    )
 
         if fading:
             painter.setOpacity(base_opacity)
         if flowed:
-            _flow_arrows(painter, at, flowed, alpha, self.style, laid.link_paint)
+            _flow_arrows(
+                painter, at, flowed, alpha, self.style, laid.link_paint, link_fades
+            )
 
     def _lay_out(
         self,
@@ -1988,7 +2013,7 @@ def _edge(
 
 def _whole_pixels(painter: QPainter) -> tuple[float, float]:
     """How many of the screen's pixels one of the painter's is, across and
-    down (the screen's scale, and a card's squash on the drum)."""
+    down (the screen's scale)."""
     to_device = painter.deviceTransform()
     return abs(to_device.m11()) or 1.0, abs(to_device.m22()) or 1.0
 
@@ -2018,20 +2043,30 @@ def _coloured_words(
     row: QColor,
     cache: _LaidLinks | None = None,
     index: tuple[int, int] = (0, 0),
+    clause: int = 0,
+    fades: dict[tuple[int, int], float] | None = None,
 ) -> list[Coloured]:
     """A row's linked words in their links' colours
     (`Ink.said_in_link_colours`, `Ink.translation_in_link_colours`), in
     the row's order."""
-    if cache is not None:
+    if cache is not None and fades is None:
         tone = (ink.panel, ink.panel_opacity, ink.contrast, row.alphaF())
         kept = cache.words.get(index)
         if kept is not None and kept[0] == tone and kept[1] == links:
             return kept[2]
-    found = [
-        (start, end, link_ink(colour, ink, row)) for start, end, colour, _ in links
-    ]
+    found = []
+    for start, end, colour, link in links:
+        final = link_ink(colour, ink, row)
+        share = fades.get((clause, link), 1.0) if fades is not None else 1.0
+        mixed = QColor.fromRgbF(
+            row.redF() + (final.redF() - row.redF()) * share,
+            row.greenF() + (final.greenF() - row.greenF()) * share,
+            row.blueF() + (final.blueF() - row.blueF()) * share,
+            row.alphaF() + (final.alphaF() - row.alphaF()) * share,
+        )
+        found.append((start, end, mixed))
     found.sort(key=lambda word: word[:2])
-    if cache is not None:
+    if cache is not None and fades is None:
         cache.words[index] = tone, links, found
     return found
 
@@ -2341,6 +2376,8 @@ def _underlines(
     style: CaptionStyle,
     cache: _LaidLinks | None,
     ink: Ink,
+    clause: int,
+    fades: dict[tuple[int, int], float] | None,
 ) -> None:
     """Word links' underlines under characters `[start, end)` of `layout`
     (drawn at `at`): below the font's descent - under the descenders, never
@@ -2352,10 +2389,11 @@ def _underlines(
         if cache is not None:
             cache.bars[row.visual_key] = kept
     _, bars, paint = kept
-    tone = (alpha, ink.panel, ink.panel_opacity)
+    fade_tone = tuple(sorted(fades.items())) if fades is not None else ()
+    tone = (alpha, ink.panel, ink.panel_opacity, fade_tone)
     if paint.tone != tone:
         paint.tone = tone
-        paint.strokes = _bar_strokes(bars, alpha, ink)
+        paint.strokes = _bar_strokes(bars, alpha, ink, clause, fades)
     painter.save()
     painter.setPen(Qt.PenStyle.NoPen)
     for brush, rect, radius in paint.strokes:
@@ -2365,10 +2403,15 @@ def _underlines(
 
 
 def _bar_strokes(
-    bars: list[tuple[QColor, QRectF]], alpha: float, ink: Ink
+    bars: list[tuple[QColor, QRectF, int]],
+    alpha: float,
+    ink: Ink,
+    clause: int,
+    fades: dict[tuple[int, int], float] | None,
 ) -> list[tuple[QColor, QRectF, float]]:
     strokes = []
-    for color, rect in bars:
+    for color, rect, link in bars:
+        share = fades.get((clause, link), 1.0) if fades else 1.0
         bar = QColor(color)
         bar_alpha = alpha
         if ink.panel is not None:
@@ -2376,24 +2419,24 @@ def _bar_strokes(
             backing = class_backing(name, ink.panel, ink.panel_opacity)
             if backing is not None:
                 edge = QColor(backing)
-                edge.setAlphaF(alpha)
+                edge.setAlphaF(alpha * share)
                 margin = rect.height() * LINK_EDGE
                 border = rect.adjusted(-margin, -margin, margin, margin)
                 strokes.append((edge, border, border.height() / 2))
             elif alpha < 1.0 and ink.panel_opacity > 0:
                 bar_alpha = max(alpha, floor_alpha(name, ink.panel, ink.panel_opacity))
-        bar.setAlphaF(bar.alphaF() * bar_alpha)
+        bar.setAlphaF(bar.alphaF() * bar_alpha * share)
         strokes.append((bar, rect, rect.height() / 2))
     return strokes
 
 
 def _link_bars(
     layout: QTextLayout, links: list[Linked], style: CaptionStyle
-) -> list[tuple[QColor, QRectF]]:
+) -> list[tuple[QColor, QRectF, int]]:
     bars = []
     scale = max(0.5, layout.font().pixelSize() / 21.0)
     thick = style.link_px * scale
-    for start, end, color, _ in links:
+    for start, end, color, link in links:
         for i in range(layout.lineCount()):
             text_line = layout.lineAt(i)
             a = max(start, text_line.textStart())
@@ -2404,7 +2447,7 @@ def _link_bars(
             x2 = cursor_x(text_line, b)
             bottom = text_line.y() + text_line.ascent() + text_line.descent()
             y = bottom + style.link_gap * scale
-            bars.append((color, QRectF(x1, y, x2 - x1, thick)))
+            bars.append((color, QRectF(x1, y, x2 - x1, thick), link))
     return bars
 
 
@@ -2450,6 +2493,8 @@ def _arrows(
     above: dict[int, list[QPointF]],
     alpha: float,
     style: CaptionStyle,
+    clause: int,
+    fades: dict[tuple[int, int], float] | None,
 ) -> None:
     """Arrows (F7): from each linked word of a clause's upper row (`above`)
     a curve down to its counterpart on `row`, its translation row, in the
@@ -2467,7 +2512,8 @@ def _arrows(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     for link, ends in _ends(layout, at, links, style, False, row.band).items():
         color = QColor(colors[link])
-        color.setAlphaF(color.alphaF() * 0.9 * alpha)
+        share = fades.get((clause, link), 1.0) if fades else 1.0
+        color.setAlphaF(color.alphaF() * 0.9 * alpha * share)
         pen.setColor(color)
         painter.setPen(pen)
         for end in ends:
@@ -2516,6 +2562,7 @@ def _flow_arrows(
     alpha: float,
     style: CaptionStyle,
     cache: _LaidLinks | None,
+    fades: dict[tuple[int, int], float] | None,
 ) -> None:
     """Arrows in the one layout (340): a curve from each linked word of
     what was said down to its counterpart, wherever both are - drawn when
@@ -2536,6 +2583,10 @@ def _flow_arrows(
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.translate(at)
+    # Flowed curve cache has no link identity, so derive curves afresh while a
+    # fade is active; this keeps overlapping links' alpha independent.
+    if fades is not None:
+        curves = _arrow_curves(rows, style, fades)
     for color, width, curve in curves:
         tint = QColor(color)
         tint.setAlphaF(tint.alphaF() * 0.9 * alpha)
@@ -2547,7 +2598,9 @@ def _flow_arrows(
 
 
 def _arrow_curves(
-    rows: list[tuple[LaidRow, QPointF, list[Linked]]], style: CaptionStyle
+    rows: list[tuple[LaidRow, QPointF, list[Linked]]],
+    style: CaptionStyle,
+    fades: dict[tuple[int, int], float] | None = None,
 ) -> list[tuple[QColor, float, QPainterPath]]:
     curves = []
     said: dict[tuple[int, int], list[tuple[QRectF, QColor, float]]] = {}
@@ -2558,8 +2611,13 @@ def _arrow_curves(
         drop = (style.link_gap + style.link_px) * scale
         for start, end, color, link in links:
             for rect in _local_span_rects(row.layout, start, end):
+                tint = QColor(color)
+                if fades is not None:
+                    tint.setAlphaF(
+                        tint.alphaF() * fades.get((row.row.clause, link), 1.0)
+                    )
                 said.setdefault((row.row.clause, link), []).append(
-                    (rect.translated(at), color, drop)
+                    (rect.translated(at), tint, drop)
                 )
     for row, at, links in rows:
         if row.row.kind is not RowKind.TRANSLATION:

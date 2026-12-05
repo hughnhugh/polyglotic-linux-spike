@@ -3702,6 +3702,7 @@ class Hub:
         self.learning.load.lab_wanted.connect(self.open_lab_load)
         windows.all_settings_wanted.connect(self.open_caption_settings)
         windows.saved_sentences_wanted.connect(self.open_saved_sentences)
+        windows.saved_sentence_wanted.connect(self.open_saved_sentence)
         windows.customise_wanted.connect(self.open_presets)
         windows.preset_step.connect(self.name_preset)  # its naming steps (587)
         self.settings.interface_language_chosen.connect(
@@ -4370,13 +4371,27 @@ class Hub:
         self.show(picker=False)
         QTimer.singleShot(0, self._to_saved_sentences)
 
-    def _to_saved_sentences(self) -> None:
+    def open_saved_sentence(self, language: str, sentence_id: str) -> None:
+        """The Saved toast's "Open in Polyglotic" (1744): Words on the section
+        holding that sentence, it centred and lit (`WordsPage.open_sentence`);
+        one no longer saved: as the Saved sentences button."""
+        at = self.words.open_sentence(language, sentence_id) if self.words else None
+        if at is None:
+            self.open_saved_sentences()
+            return
+        self.window.go_to("words")
+        self.show(picker=False)
+        QTimer.singleShot(0, lambda: self._to_saved_sentences(at, sentence_id))
+
+    def _to_saved_sentences(self, at: int = 0, sentence_id: str | None = None) -> None:
         page = self.words
         inner = page.widget() if page is not None else None
         if page is None or inner is None:
             return
-        card = page.first.sentences
-        newest = card.select_newest()
+        card = page.languages[at].sentences
+        newest = (
+            card.select_sentence(sentence_id) if sentence_id else card.select_newest()
+        )
         holders: list[QWidget] = []  # the boxes it is in, the outermost first
         holder = card.parentWidget()
         while holder is not None and holder is not page:
@@ -4389,7 +4404,9 @@ class Hub:
             # The row can gain its final wrapped height only after this event
             # returns (notably when an oldest-first list expands past SHOWN).
             # Reveal against that settled geometry, not its provisional place.
-            card.reveal_after_layout(page, newest)
+            card.reveal_after_layout(page, newest, centre=sentence_id is not None)
+            if sentence_id is not None:
+                card.light(newest)
         else:
             top = card.mapTo(inner, QPoint(0, 0)).y()
             page.verticalScrollBar().setValue(max(0, top - style.px(16)))

@@ -5,12 +5,14 @@ import logging
 import threading
 from collections.abc import Callable
 from contextlib import suppress
+from datetime import UTC, datetime, timedelta, tzinfo
 from functools import partial
 from http import HTTPStatus
 from typing import cast
 
 import shiboken6
 from PySide6.QtCore import (
+    QDateTime,
     QEventLoop,
     QLocale,
     QObject,
@@ -69,13 +71,39 @@ def system_time_zone() -> str:
     return bytes(QTimeZone.systemTimeZoneId().data()).decode("ascii") or "UTC"
 
 
-def account_error(error: AccountError) -> str:
+def account_error(
+    error: AccountError,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    local_zone: tzinfo | None = None,
+) -> str:
     if error.code == "malformed_code":
         return _tr("That code isn't valid. Check it and try again.")
     if error.code == "code_not_valid":
         return _tr("Check the code in your email or request a new one.")
     if error.code == "email_not_allowed":
         return _tr("Use a permanent email address.")
+    if error.code == "email_unavailable":
+        if error.retry_after is not None and error.retry_after >= 0:
+            retry_at = clock() + timedelta(seconds=error.retry_after)
+            local_retry_at = retry_at.astimezone(local_zone)
+            local_time = QLocale().toString(
+                QDateTime(local_retry_at), QLocale.FormatType.ShortFormat
+            )
+            return _tr(
+                "Email sign-in is temporarily unavailable. Try again after {time}, "
+                "or use an invite code."
+            ).format(time=local_time)
+        return _tr(
+            "Email sign-in is temporarily unavailable. Try again later, or use an "
+            "invite code."
+        )
+    if error.code == "country_closed":
+        return _tr(
+            "Email sign-in isn’t available in your region yet. Use an invite code "
+            "instead."
+        )
+    if error.code == "request_timed_out":
+        return _tr("The request timed out. Check your connection and try again.")
     if error.code in {"too_many_attempts", "rate_limited"}:
         seconds = error.retry_after
         if seconds is not None and 0 <= seconds <= 2_147_483_647:  # Qt's signed int
@@ -282,6 +310,8 @@ class EmailSignIn(TextDialog):
         restoring: bool = False,
         again: bool = False,
         first_run: bool = False,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        local_zone: tzinfo | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("EmailSignIn")
@@ -294,6 +324,8 @@ class EmailSignIn(TextDialog):
         self._verify = verify
         self._redeem = redeem
         self._again = again
+        self._clock = clock
+        self._local_zone = local_zone
         self.account: Account | None = None
         self._challenge: str | None = None
         self._work = AccountWork(self)
@@ -460,7 +492,9 @@ class EmailSignIn(TextDialog):
             }:
                 self._consent_needed(True)
             else:
-                self.message.setText(account_error(result))
+                self.message.setText(
+                    account_error(result, self._clock, self._local_zone)
+                )
         else:
             self._challenge = result
             self.code.show()

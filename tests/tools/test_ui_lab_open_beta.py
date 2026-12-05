@@ -1,5 +1,6 @@
 """The open-beta UI lab states' deterministic setup."""
 
+import threading
 from pathlib import Path
 
 import pytest
@@ -108,3 +109,117 @@ def test_sign_in_focus_failure_is_a_named_lab_finding(
             first_run._focus(state_lab, dialog, dialog.email)
     finally:
         _close(state_lab, dialog)
+
+
+def test_sign_in_focus_holds_with_leftover_windows_in_the_process(
+    tmp_path: Path,
+) -> None:
+    """Windows an earlier test left behind can win activation from the lab's
+    dialog; its email field still holds the dialog's focus at every capture
+    (1722 FINDINGS item 2)."""
+    leftovers = [QLineEdit() for _ in range(20)]
+    for leftover in leftovers:
+        leftover.show()
+    last = leftovers[-1]
+    last.activateWindow()
+    last.setFocus()
+    app = lab.application()
+
+    def runner_gives_activation_back(window: object) -> None:
+        # A runner's desktop raises the last-activated leftover again,
+        # after the lab's dialog asked for activation.
+        if window is not None and window is not last.windowHandle():
+            QTimer.singleShot(0, last.activateWindow)
+
+    app.focusWindowChanged.connect(runner_gives_activation_back)
+    try:
+        for build in range(50):
+            state_lab = lab.Lab(lab.application(), tmp_path)
+            dialog = open_beta.sign_in(state_lab, mainland=build % 2 == 1)
+            try:
+                assert isinstance(dialog, EmailSignIn)
+                assert dialog.focusWidget() is dialog.email
+            finally:
+                _close(state_lab, dialog)
+    finally:
+        app.focusWindowChanged.disconnect(runner_gives_activation_back)
+        for leftover in leftovers:
+            leftover.close()
+            leftover.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def _region_read_held_by(
+    gate: threading.Event, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sign-in's region read answers only once `gate` is set, as a slow
+    runner's worker thread does; the dialog keeps its fields disabled until
+    then."""
+    region = open_beta.Region
+
+    def held(country: str) -> open_beta.Region:
+        gate.wait(timeout=10)
+        return region(country)
+
+    monkeypatch.setattr(open_beta, "Region", held)
+
+
+def _email_sign_ins() -> list[QWidget]:
+    return [
+        widget
+        for widget in QApplication.topLevelWidgets()
+        if type(widget).__name__ == "EmailSignIn"
+    ]
+
+
+def test_sign_in_focus_lands_after_a_slow_region_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The region's answer comes after the lab first sets the email focus,
+    which the still-disabled field dropped; the lab sets it again (1860)."""
+    gate = threading.Event()
+    _region_read_held_by(gate, monkeypatch)
+    QTimer.singleShot(200, gate.set)
+    state_lab = lab.Lab(lab.application(), tmp_path)
+    dialog = open_beta.sign_in(state_lab, mainland=False)
+    try:
+        assert gate.is_set()
+        assert dialog.focusWidget() is dialog.email
+        assert QApplication.focusWidget() is dialog.email
+    finally:
+        _close(state_lab, dialog)
+
+
+def test_each_sign_in_build_leaves_no_dialog_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Builds across both modes, some missing their focus as on a runner too
+    slow for the lab's wait, each closed as the lab closes a state: no earlier
+    build's dialog is left to win activation from the next (1860)."""
+    gate = threading.Event()
+    _region_read_held_by(gate, monkeypatch)
+    try:
+        for build in range(20):
+            missed = build % 4 >= 2
+            monkeypatch.setattr(first_run, "FOCUS_WAIT_MS", 0 if missed else 500)
+            if missed:
+                gate.clear()
+            else:
+                gate.set()
+            state_lab = lab.Lab(lab.application(), tmp_path)
+            current: list[QWidget] = []
+            if missed:
+                with pytest.raises(first_run.LabFocusFinding):
+                    open_beta.sign_in(state_lab, mainland=build % 2 == 1)
+            else:
+                current.append(open_beta.sign_in(state_lab, mainland=build % 2 == 1))
+            shown = [widget for widget in _email_sign_ins() if widget.isVisible()]
+            assert shown == current, f"build {build}"
+            gate.set()
+            for close in state_lab.closing:
+                close()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            state_lab.pump()
+    finally:
+        gate.set()
+    assert _email_sign_ins() == []

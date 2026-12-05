@@ -374,10 +374,19 @@ def test_gap_drag_preserves_precise_range_at_every_move(
     # neither endpoint depends on a global search through clipped captions.
     start = point(shown_, second.key, SAID, 2)
     end = point(shown_, first.key, SAID, 0)
+    # A reading band stands over its text line, inside the row: the line is
+    # set a band below the row's top (`caption_layout`), so the band's middle
+    # is half a band above the line. Half a band above the row's top is the
+    # gap over the band, with no character in it; there, on a Mac's fonts,
+    # the nearest text was the caption before, by 0.15 px (polyglotic-hq 2250).
+    first_line = blocks[first.key].y() + first_row.top + first_row.layout.lineAt(0).y()
+    second_line = (
+        blocks[second.key].y() + second_row.top + second_row.layout.lineAt(0).y()
+    )
     over_pinyin = QPointF(point(shown_, first.key, SAID, 4))
-    over_pinyin.setY(blocks[first.key].y() + first_row.top - first_row.band / 2)
+    over_pinyin.setY(first_line - first_row.band / 2)
     second_pinyin = QPointF(start)
-    second_pinyin.setY(blocks[second.key].y() + second_row.top - second_row.band / 2)
+    second_pinyin.setY(second_line - second_row.band / 2)
     between = QPointF(
         point(shown_, second.key, SAID, 0).x(),
         (blocks[first.key].bottom() + blocks[second.key].top()) / 2,

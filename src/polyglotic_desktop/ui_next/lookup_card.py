@@ -29,7 +29,7 @@ lookup (`ui.lookup`) in 109's shape:
   polyglotic-hq 199): the word, what's wrong and how to fix it
   (`dictionary_out`, the words Home and Help use too) - never "not in the
   dictionary", which it can't know.
-- **"Learning Japanese too?"** on a pinned word in a language not being
+- **"Learning Japanese?"** on a pinned word in a language not being
   learned that has a dictionary - asked once: Learn Japanese too adds it
   to Learning's list, Not now isn't asked again (DECISIONS.md #65,
   polyglotic-hq 262; `views.lookup.LanguagesOffer`, `main`'s).
@@ -853,7 +853,7 @@ class LookupCard(QWidget):
 
     def refresh(self) -> None:
         """Learning changed elsewhere (the Words page, another device)."""
-        if self.isVisible():
+        if self.model.finish_saves() and self.isVisible():
             self._render()
 
     def following(self, source: QObject) -> tuple[int, int, int, int] | None:
@@ -1177,7 +1177,7 @@ class LookupCard(QWidget):
             return
         name = learned_name(card.offer)
         painted.text(
-            in_sentence(_tr("Learning {language} too?"), language=name),
+            in_sentence(_tr("Learning {language}?"), language=name),
             _ui(12),
             DIM,
         )
@@ -1464,7 +1464,7 @@ class LookupCard(QWidget):
             (None, QColor(saved.color) if saved else QColor(LINE)),
             "save",
         )
-        pieces = [add, known, save]
+        pieces = [add, known, save] if card.status is not None else [save]
         if saved is not None:
             pieces.append(_Piece(_tr("Remove"), _ui(12), DIM, (None, None), "remove"))
         pieces.append(  # the word, its reading and meaning (333)
@@ -1794,7 +1794,7 @@ class LookupCard(QWidget):
             elif what == "back":
                 model.back()
             elif what == "save":
-                self._saving = not self._saving
+                self._saving = not (model.save() or self._saving)
             elif what.startswith("part:"):
                 index = int(what.removeprefix("part:"))
 

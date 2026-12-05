@@ -3543,13 +3543,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">З цього ПК надсилається лише мовлення. Наш сервер перетворює його на субтитри й переклади та не зберігає їх чи аудіо. Розшифровка залишається на цьому ПК до виходу з програми, якщо ви її не збережете. Ми зберігаємо ваш обліковий запис, хвилини, запис кожного сеансу (ніколи не сказане) і слова, які ви шукаєте, зберігаєте чи позначаєте. Статистика використання й кількість слів передаються лише після ввімкнення (Обліковий запис &gt; Вибрати, чим ділитися). Решта міститься в повідомленні про конфіденційність.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">З цього ПК надсилається лише мовлення. Наш сервер перетворює його на субтитри й переклади та не зберігає їх чи аудіо. Розшифровка залишається на цьому ПК до виходу з програми, якщо ви її не збережете. Ми зберігаємо ваш обліковий запис, хвилини, запис кожного сеансу (ніколи не сказане) і слова, які ви шукаєте, зберігаєте чи позначаєте. Що надсилати, ви вибираєте в розділі Обліковий запис &gt; Вибрати дані для надсилання. Решта міститься в повідомленні про конфіденційність.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">З цього Mac надсилається лише мовлення. Наш сервер перетворює його на субтитри й переклади та не зберігає їх чи аудіо. Розшифровка залишається на цьому Mac до виходу з програми, якщо ви її не збережете. Ми зберігаємо ваш обліковий запис, хвилини, запис кожного сеансу (ніколи не сказане) і слова, які ви шукаєте, зберігаєте чи позначаєте. Статистика використання й кількість слів передаються лише після ввімкнення (Обліковий запис &gt; Вибрати, чим ділитися). Решта міститься в повідомленні про конфіденційність.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">З цього Mac надсилається лише мовлення. Наш сервер перетворює його на субтитри й переклади та не зберігає їх чи аудіо. Розшифровка залишається на цьому Mac до виходу з програми, якщо ви її не збережете. Ми зберігаємо ваш обліковий запис, хвилини, запис кожного сеансу (ніколи не сказане) і слова, які ви шукаєте, зберігаєте чи позначаєте. Що надсилати, ви вибираєте в розділі Обліковий запис &gt; Вибрати дані для надсилання. Решта міститься в повідомленні про конфіденційність.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7217,8 +7217,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Вчите й мову «{language}»?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Вчите мову «{language}»?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7607,6 +7607,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Використовуйте постійну адресу електронної пошти.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Вхід за допомогою електронної пошти тимчасово недоступний. Спробуйте ще раз після {time} або скористайтеся кодом запрошення.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Вхід за допомогою електронної пошти тимчасово недоступний. Спробуйте ще раз пізніше або скористайтеся кодом запрошення.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Вхід за допомогою електронної пошти ще недоступний у вашому регіоні. Натомість скористайтеся кодом запрошення.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Час очікування запиту минув. Перевірте з’єднання та спробуйте ще раз.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

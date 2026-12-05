@@ -107,10 +107,10 @@ from polyglotic_desktop.ui_next.views.tone import caption_text_colour, vibrant
 from polyglotic_desktop.ui_next.word_classes import APART_FROM_TEXT, class_colour
 
 LINK_COLORS = (
-    "#ff9f43",
+    "#ff974f",
     "#b388ff",
     "#4dd0e1",
-    "#ff6e9c",
+    "#ff82b0",
     "#36bf13",
     "#5c9dff",
     "#ff5252",
@@ -721,7 +721,21 @@ class CaptionMarks:
         format_ = QTextCharFormat()
         if kind == "link":  # drawn by the layout, below the descenders (F14)
             format_.setProperty(LINK_MARK, link)  # its number: Arrows' ends meet
-            format_.setUnderlineColor(QColor(color))
+            # Link curves are text-like detail, not decoration: the light Paper
+            # panel needs their dark effective shades rather than the swatches
+            # selected for the default dark panel.  Work this out once in the
+            # existing format cache, never in the per-word paint path.
+            format_.setUnderlineColor(
+                QColor(
+                    readable_on(
+                        color,
+                        self.panel.background,
+                        LINK_CONTRAST
+                        if QColor(self.panel.background).lightnessF() > 0.5
+                        else AA_TEXT,
+                    )
+                )
+            )
         else:
             format_.setUnderlineStyle(
                 {

@@ -1159,18 +1159,18 @@ def questions() -> list[tuple[str, str]]:
                     "translations and doesn't store them or the audio. Your transcript "
                     "stays on this PC until you quit, unless you save it. We keep your "
                     "account, your minutes, a record of each session (never what was "
-                    "said) and the words you look up, save or mark. Usage statistics and "
-                    "word counts are shared only if you turn them on (Account > Choose "
-                    "what to share). The privacy notice has the rest."
+                    "said) and the words you look up, save or mark. You choose what's "
+                    "shared in Account > Choose shared data. The privacy notice has the "
+                    "rest."
                 ),
                 _tr(
                     "Only speech leaves this Mac. Our server turns it into captions and "
                     "translations and doesn't store them or the audio. Your transcript "
                     "stays on this Mac until you quit, unless you save it. We keep your "
                     "account, your minutes, a record of each session (never what was "
-                    "said) and the words you look up, save or mark. Usage statistics and "
-                    "word counts are shared only if you turn them on (Account > Choose "
-                    "what to share). The privacy notice has the rest."
+                    "said) and the words you look up, save or mark. You choose what's "
+                    "shared in Account > Choose shared data. The privacy notice has the "
+                    "rest."
                 ),
             ),
         ),

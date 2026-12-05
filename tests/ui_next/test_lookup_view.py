@@ -422,11 +422,13 @@ def test_a_basic_dictionarys_word_is_read_only_and_kept_out_of_learning() -> Non
     tools = with_spanish()
     seen: list[object] = []
     tools.vocabulary.subscribe(seen.append)
-    model = Lookup(tools)
+    model = Lookup(tools, Offer())  # as `main` has it: the languages learned
     model.show("casa", LookupContext("Mi casa."), pinned=True, language="es")
     card = model.card()
     assert card.basic and card.shows is Shows.ENTRY
-    assert not card.actions and card.status is None and card.categories == ()
+    # Save alone shows (polyglotic-hq 1783): no status, deck or category
+    assert card.actions and card.saves_to == "es"
+    assert card.status is None and card.categories == ()
     assert model.entry() is None and model.add_to_deck() is None
     assert model.known() is None
     assert not any(isinstance(e, WordLookedUp) for e in seen)  # nothing reported

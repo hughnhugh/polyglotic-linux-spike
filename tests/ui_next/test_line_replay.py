@@ -1,31 +1,82 @@
 """The permanent motion gate. The same streams are inputs for the Rust replay."""
 
+import random
 import string
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 import shiboken6
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QColor, QFontMetricsF
 from PySide6.QtWidgets import QApplication
 from tests.ui_next.line_replay import FIXTURES, FRAME, load, measure
 from tests.ui_next.paint_detector import (
     PaintDetector,
     RowTrackKey,
+    _ink_pixel_count,
+    _rgba,
+    capture_frame,
     fast_2x_caption_stream,
 )
 from tests.ui_next.test_caption_window import window_of
+from tools.scene_replay import drive, properties, streams
 from tools.scene_replay.streams import line_update
 
 from polyglotic_desktop.core.listening.display import RowKind
 from polyglotic_desktop.ui_next.caption_surface import PAD
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow
+from polyglotic_desktop.ui_next.views.arrivals import WRAP_WAIT_MOST_SEC
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
 from polyglotic_desktop.ui_next.views.cards import GLIDE_FASTEST
 from polyglotic_desktop.ui_next.views.row_positions import run_on_stack
 
 CASES = [*string.ascii_lowercase[:14], "motion"]
+
+
+def _reading_regions_have_ink(window: CaptionWindow) -> dict[RowTrackKey, bool]:
+    """Measure reading marks separately from their original-text row."""
+    image = window.grab().toImage()
+    pixels = _rgba(image)
+    dpr = image.devicePixelRatio()
+    origin = window.canvas.pos()
+    background = QColor(window.look.background)
+    bg_rgb = (background.red(), background.green(), background.blue())
+    result: dict[RowTrackKey, bool] = {}
+    for line, laid, placed in window.canvas.placed:
+        for row in laid.rows:
+            marks = (*row.above, *row.below)
+            if not marks:
+                continue
+            ink = 0
+            for mark in marks:
+                font = mark.font or row.above_font or row.below_font
+                assert font is not None
+                box = (
+                    QFontMetricsF(font)
+                    .tightBoundingRect(mark.text)
+                    .translated(placed.x() + mark.x, placed.y() + row.top + mark.y)
+                )
+                ink += _ink_pixel_count(
+                    pixels,
+                    bg_rgb,
+                    int((origin.x() + box.left()) * dpr),
+                    int((origin.y() + box.top()) * dpr),
+                    int((origin.x() + box.right()) * dpr + 0.999),
+                    int((origin.y() + box.bottom()) * dpr + 0.999),
+                )
+            key = (line.key, row.row.clause, row.row.kind, row.visual_line)
+            result[key] = ink > 0
+    return result
+
+
+def _row_ink_bounds(row: Any, y: float) -> QRectF:
+    box = QRectF()
+    for line_number in range(row.layout.lineCount()):
+        box = box.united(row.layout.lineAt(line_number).naturalTextRect())
+    return box.translated(0, y + row.top)
 
 
 def _event(
@@ -143,6 +194,7 @@ def test_detector_rejects_one_hidden_row_frame(
                     marks: Any = None,
                     *,
                     pair_opacity: dict[int, float] | None = None,
+                    link_fades: dict[tuple[int, int], float] | None = None,
                 ) -> None:
                     if line.key == picked[0]:
                         kept = tuple(
@@ -160,6 +212,7 @@ def test_detector_rejects_one_hidden_row_frame(
                         ink,
                         marks,
                         pair_opacity=pair_opacity,
+                        link_fades=link_fades,
                     )
 
                 monkeypatch.setattr(window.canvas.engine, "paint", hide_target_row)
@@ -277,6 +330,209 @@ def test_fading_wrapped_row_is_not_rehidden_when_next_caption_arrives(
         assert window.bursts == 0
         report = detector.report()
         assert report.ok, report
+    finally:
+        window.close()
+        shiboken6.delete(window)
+
+
+@pytest.mark.parametrize("width", [360, 440, 520])
+@pytest.mark.parametrize("with_pinyin", [False, True])
+def test_a_caption_that_wraps_while_live_paints_every_line_without_a_hover(
+    qapp: QApplication, width: int, with_pinyin: bool
+) -> None:
+    """A live rewrap must finish revealing without a pointer event."""
+    short = "我们今天一起学习"
+    final = "我们今天一起学习新的语言然后在安静的房间里面练习很长的句子"
+    translation = (
+        "Today we learn a new language together and then practise a very long "
+        "sentence in a quiet room."
+    )
+    events = [
+        _event(0.0, 1, short, live=True, translation="Today we learn together."),
+        _event(0.8, 1, final, live=True, translation=translation),
+    ]
+    if with_pinyin:
+        for event in events:
+            event["language"] = "zh"
+        events[-1]["clauses"][0]["reading"] = ["pīn"] * len(final)
+    final_state: tuple[dict[Any, Any], bool] | None = None
+    final_rows: dict[RowTrackKey, bool] = {}
+    final_readings: dict[RowTrackKey, bool] = {}
+
+    def observe(window: CaptionWindow, now: float) -> None:
+        nonlocal final_state, final_rows, final_readings
+        final_state = (window._wrap_fades.copy(), window.arriving)
+        if final_state == ({}, False):
+            snapshot, _ = capture_frame(window, 0, now)
+            final_rows = {key: row.inked for key, row in snapshot.rows.items()}
+            final_readings = _reading_regions_have_ink(window)
+
+    measure(
+        {"window": {"width": width, "height": 460, "arrows": False}, "events": events},
+        qapp,
+        observe=observe,
+    )
+    assert final_state == ({}, False)
+    expected_kinds = {RowKind.ORIGINAL, RowKind.TRANSLATION}
+    actual = {
+        key: inked
+        for key, inked in final_rows.items()
+        if key[0] == 1 and key[2] in expected_kinds
+    }
+    assert actual
+    assert {key[2] for key in actual} == expected_kinds
+    assert all(sum(key[2] is kind for key in actual) >= 2 for kind in expected_kinds), (
+        actual
+    )
+    assert all(actual.values()), actual
+    if with_pinyin:
+        assert len(final_readings) >= 2
+        assert all(final_readings.values()), final_readings
+    else:
+        assert not final_readings
+
+    reference_rows: dict[RowTrackKey, bool] = {}
+    reference_readings: dict[RowTrackKey, bool] = {}
+
+    def observe_reference(window: CaptionWindow, now: float) -> None:
+        nonlocal reference_rows, reference_readings
+        snapshot, _ = capture_frame(window, 0, now)
+        reference_rows = {
+            key: row.inked
+            for key, row in snapshot.rows.items()
+            if key[0] == 1 and key[2] in expected_kinds
+        }
+        reference_readings = _reading_regions_have_ink(window)
+
+    measure(
+        {
+            "window": {"width": width, "height": 460, "arrows": False},
+            "events": [{**events[-1], "t": 0.0}],
+        },
+        qapp,
+        observe=observe_reference,
+    )
+    assert actual.keys() == reference_rows.keys()
+    assert all(reference_rows.values()), reference_rows
+    assert final_readings.keys() == reference_readings.keys()
+    assert all(reference_readings.values()), reference_readings
+
+
+def test_a_waiting_wrapped_row_is_released_once_nothing_moves(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stationary 1 px overlap cannot leave a wrapped row waiting forever."""
+    look = replace(
+        CaptionLook(), lab=replace(CaptionLook().lab, arrival_gap=0, line_gap=0)
+    )
+    window = window_of(qapp, captions=0, look=look, show_mic=True)
+    now = 0.0
+    try:
+        window.resize(360, 460)
+        qapp.processEvents()
+        window.clock = lambda: now
+        short = _event(
+            now,
+            1,
+            "We start with a short caption.",
+            live=True,
+            translation="Empezamos con un subtítulo corto.",
+        )
+        window.receive(line_update(short))
+        for _ in range(90):
+            now += FRAME
+            window._tick()
+            qapp.processEvents()
+
+        grown = _event(
+            now,
+            1,
+            "We start with a short caption and continue until it wraps onto another line.",
+            live=True,
+            translation=(
+                "Empezamos con un subtítulo corto y seguimos hasta que ocupa otra línea."
+            ),
+        )
+        window.receive(line_update(grown))
+        assert window._wrap_fades
+        target = next(key for key in window._wrap_fades if key[1][1] > 0)
+        real_reveal = window.canvas._reveal_wraps
+        saw_moving_hold = False
+        arranged_overlap = False
+
+        def with_one_pixel_overlap(
+            page: Any, rest: Any, *, moving: bool | None = None
+        ) -> Any:
+            nonlocal saw_moving_hold, arranged_overlap
+            if moving is None:
+                moving = bool(window.glide.to(now))
+            target_row = next(
+                (
+                    (row, y)
+                    for line, laid, y in page
+                    for row in laid.rows
+                    if (
+                        line.key,
+                        (
+                            2 * row.row.clause
+                            + int(row.row.kind is RowKind.TRANSLATION),
+                            row.visual_line,
+                        ),
+                    )
+                    == target
+                ),
+                None,
+            )
+            if target_row is None:
+                return real_reveal(page, rest, moving=moving)
+            target_box = _row_ink_bounds(*target_row)
+
+            def overlap(items: Any) -> Any:
+                nonlocal arranged_overlap
+                changed = []
+                used = False
+                for line, laid, y in items:
+                    rows = list(laid.rows)
+                    for index, row in enumerate(rows):
+                        key = (
+                            line.key,
+                            (
+                                2 * row.row.clause
+                                + int(row.row.kind is RowKind.TRANSLATION),
+                                row.visual_line,
+                            ),
+                        )
+                        if not used and key != target:
+                            box = _row_ink_bounds(row, y)
+                            rows[index] = replace(
+                                row, top=row.top + target_box.top() + 1 - box.bottom()
+                            )
+                            used = arranged_overlap = True
+                    changed.append((line, replace(laid, rows=tuple(rows)), y))
+                return changed
+
+            shifted_page, shifted_rest = overlap(page), overlap(rest)
+            result = real_reveal(shifted_page, shifted_rest, moving=moving)
+            if moving and target in window._wrap_fades:
+                saw_moving_hold = True
+            return result
+
+        monkeypatch.setattr(window.canvas, "_reveal_wraps", with_one_pixel_overlap)
+        for _ in range(180):
+            now += FRAME
+            window._tick()
+            qapp.processEvents()
+            if not window.arriving:
+                break
+
+        assert arranged_overlap
+        assert saw_moving_hold
+        assert window._wrap_fades == {}
+        assert not window.arriving
+        snapshot, _ = capture_frame(window, 0, now)
+        kind = RowKind.TRANSLATION if target[1][0] % 2 else RowKind.ORIGINAL
+        observed = (target[0], target[1][0] // 2, kind, target[1][1])
+        assert snapshot.rows[observed].inked
     finally:
         window.close()
         shiboken6.delete(window)
@@ -526,3 +782,235 @@ def test_a_final_split_keeps_shown_characters_on_their_line(qapp: QApplication) 
     """A strict xfail until 984: a new row now waits where it stays, so a
     final split no longer moves shown characters to another line."""
     assert measure(load(FIXTURES / "a.json"), qapp).rewrap == 0
+
+
+JOIN_WIDTH = 360
+"""Narrow enough that each 2x caption below wraps onto a second row."""
+_HANZI = (
+    (
+        "我们今天一起学习新的语言然后在安静的房间里面练习很长的句子",
+        "Today we learn a new language together, then practise long sentences.",
+    ),
+    (
+        "下雨以后很多人骑着自行车沿着大街一直走到旧码头去看大海",
+        "After the rain many people ride bicycles along the avenue to the pier.",
+    ),
+    (
+        "这本书讲了几个山里的小村子早上还能听到铜钟的声音",
+        "This book tells of mountain villages where bronze bells ring at dawn.",
+    ),
+)
+
+
+def _hanzi_event(
+    t: float, key: int, said: str, *, live: bool, translation: str = ""
+) -> dict[str, Any]:
+    event = _event(t, key, said, live=live, translation=translation)
+    event["language"] = "zh"
+    event["clauses"][0]["reading"] = ["pīn"] * len(said)
+    return event
+
+
+def _hanzi_2x_stream(seed: int = 1950, duration: float = 16.0) -> dict[str, Any]:
+    """Chinese with its pinyin at 2x speech pace (`fast_2x_caption_stream`'s
+    rates): each caption grows through live updates onto a second row,
+    finishes, and its translation comes while the next caption starts."""
+    rng = random.Random(seed)
+    events = []
+    cursor, key = 0.0, 1
+    while cursor < duration:
+        gap = rng.uniform(0.8, 1.2)
+        said, translation = _HANZI[key % len(_HANZI)]
+        steps = rng.randint(2, 4)
+        span = min(gap * 0.65, 0.95)
+        for step in range(steps):
+            shown = said[: round(len(said) * (step + 1) / (steps + 1))]
+            events.append(
+                _hanzi_event(cursor + span * step / steps, key, shown, live=True)
+            )
+        done = cursor + span
+        events.append(_hanzi_event(done, key, said, live=False))
+        events.append(
+            _hanzi_event(
+                done + rng.uniform(0.2, 0.45),
+                key,
+                said,
+                live=False,
+                translation=translation,
+            )
+        )
+        cursor += gap
+        key += 1
+    events.sort(key=lambda e: (e["t"], e["key"]))
+    window = {"width": JOIN_WIDTH, "height": 420, "arrows": False}
+    return {"window": window, "events": events}
+
+
+JOIN_STREAMS = {
+    "hanzi+pinyin": _hanzi_2x_stream,
+    "spanish": lambda: fast_2x_caption_stream(
+        seed=1950, duration=16.0, width=JOIN_WIDTH
+    ),
+}
+
+
+@dataclass
+class Joins:
+    """How a replay's rows joined, judged at every paint from what the
+    window laid out and what it drew."""
+
+    frames: int = 0
+    waited: int = 0
+    """Paints with a row in view laid out but not drawn."""
+    waited_gliding: int = 0
+    out_of_order: int = 0
+    """Rows drawn below one that came no later and isn't drawn yet."""
+    first: list[str] = field(default_factory=list)
+    longest: float = 0.0
+    """The longest a row in view went undrawn after it came, in s."""
+    slowest: tuple[float, Any] | None = None
+    tallest: float = 0.0
+    """The canvas's height, in px: the most a glide can have left to go."""
+
+
+def _row_id(line: Any, row: Any) -> tuple[int, int, int]:
+    side = 2 * row.row.clause + int(row.row.kind is RowKind.TRANSLATION)
+    return line.key, side, row.visual_line
+
+
+def _joins(replay: dict[str, Any], qapp: QApplication) -> Joins:
+    """Replay at 60 Hz; at each paint, compare the rows the canvas laid out
+    (what it hands `_reveal_wraps`) with the rows it drew (`placed`)."""
+    joins = Joins()
+    came: dict[tuple[int, int, int], float] = {}
+    pages: list[Any] = []
+    watching: list[CaptionWindow] = []
+
+    def observe(window: CaptionWindow, now: float) -> None:
+        canvas = window.canvas
+        if not watching:
+            watching.append(window)
+
+            def laid_out(page: Any, rest: Any, *, moving: bool) -> Any:
+                pages.append((page, rest))
+                return type(canvas)._reveal_wraps(canvas, page, rest, moving=moving)
+
+            canvas._reveal_wraps = laid_out  # type: ignore[method-assign]
+            return
+        if not pages:
+            return
+        page, rest = pages[-1]
+        pages.clear()
+        joins.frames += 1
+        joins.tallest = max(joins.tallest, float(canvas.height()))
+        drawn = {_row_id(ln, row) for ln, laid, _ in canvas.placed for row in laid.rows}
+        top_edge, foot = canvas.clear_top, PAD + canvas._seen_height()
+        in_view = []
+        # reading order is where a row comes to rest (1950's desk); the page
+        # loses rows clipped at the top after `_reveal_wraps`, so match by key
+        resting = {
+            _row_id(line, row): (at, row)
+            for line, laid, at in rest
+            for row in laid.rows
+        }
+        for line, laid, y in page:
+            leaving = y < top_edge - 0.5  # cut at the top edge, not arriving
+            for row in laid.rows:
+                key = _row_id(line, row)
+                at, still = resting.get(key, (y, row))
+                arrived = came.setdefault(key, now)
+                for n in range(row.layout.lineCount() * (not leaving)):
+                    top = y + row.top + row.layout.lineAt(n).y()
+                    if top_edge - 0.5 <= top and top + 1.0 < foot:
+                        lines = still.layout.lineCount()
+                        place = (
+                            at + still.top + still.layout.lineAt(min(n, lines - 1)).y()
+                        )
+                        in_view.append((place, key in drawn, arrived, key))
+        undrawn = [seen for seen in in_view if not seen[1]]
+        joins.waited += bool(undrawn)
+        joins.waited_gliding += bool(undrawn) and window.glide.px != 0.0
+        for top, _, arrived, key in undrawn:
+            if now - arrived > joins.longest:
+                joins.longest, joins.slowest = now - arrived, (now, key)
+            for below, inked, other_came, other in in_view:
+                if inked and below > top + 1.0 and other_came >= arrived:
+                    joins.out_of_order += 1
+                    if len(joins.first) < 5:
+                        joins.first.append(
+                            f"{now:.3f} s: {other} (came {other_came:.3f} s) drawn"
+                            f" below {key} (came {arrived:.3f} s), not drawn yet"
+                        )
+
+    measure(replay, qapp, observe=observe)
+    return joins
+
+
+@pytest.mark.parametrize("stream", sorted(JOIN_STREAMS))
+def test_a_2x_caption_paints_its_rows_top_down_while_gliding(
+    qapp: QApplication, stream: str
+) -> None:
+    """The founder's 2x report (1950): rows lower in a caption, or in a later
+    one, were drawn while a row above them waited. No row is drawn below one
+    that came with it or before it and isn't drawn yet."""
+    joins = _joins(JOIN_STREAMS[stream](), qapp)
+    assert joins.waited_gliding, f"no row waited while gliding: {joins}"
+    assert joins.out_of_order == 0, joins.first
+
+
+@pytest.mark.parametrize("stream", sorted(JOIN_STREAMS))
+def test_a_waiting_2x_row_is_drawn_within_its_wait_while_gliding(
+    qapp: QApplication, stream: str
+) -> None:
+    """However long the captions glide, a row in view is drawn at most
+    `WRAP_WAIT_MOST_SEC` after it came, plus the rest of the glide at its
+    top speed: never more than the window's height (1950)."""
+    joins = _joins(JOIN_STREAMS[stream](), qapp)
+    assert joins.waited_gliding, f"no row waited while gliding: {joins}"
+    finish = joins.tallest / GLIDE_FASTEST.value
+    assert joins.longest <= WRAP_WAIT_MOST_SEC.value + finish + FRAME, joins.slowest
+
+
+JOIN_SETUPS = {"hanzi+pinyin": "panel+readings", "spanish": "panel"}
+
+
+@pytest.mark.parametrize("stream", sorted(JOIN_STREAMS))
+def test_a_2x_row_that_stops_waiting_is_never_drawn_over_another_rows_ink(
+    qapp: QApplication, stream: str
+) -> None:
+    """At 2x the glide hardly stops: a row that has waited its most is
+    still never drawn over the text passing its place (984's rule, judged
+    as `test_movement` judges it), in any frame (1950's desk)."""
+    frames = list(
+        drive.play(
+            streams._lines(stream, JOIN_STREAMS[stream]()),
+            drive.Setup.named(JOIN_SETUPS[stream]),
+        )
+    )
+    assert len(frames) > 600
+    overlaps = [b for b in properties.waits_then_fades(frames) if "overlaps" in b.what]
+    assert overlaps == [], overlaps[:5]
+
+
+def test_a_new_clauses_original_is_drawn_while_its_translation_waits(
+    qapp: QApplication,
+) -> None:
+    """Reading order is where rows come to rest: a new clause's translation
+    waiting at its place never hides the clause's own text, still gliding
+    up from below it (lines/b, 1950's desk)."""
+    seen: list[float] = []
+
+    def observe(window: CaptionWindow, now: float) -> None:
+        if now < 0.5 or (1, (3, 0)) not in window._wrap_fades:
+            return
+        drawn = {
+            _row_id(ln, row)
+            for ln, laid, _ in window.canvas.placed
+            for row in laid.rows
+        }
+        if (1, 3, 0) not in drawn:
+            seen.append(now)
+            assert (1, 2, 0) in drawn, f"{now:.3f} s: the original waits behind it"
+
+    measure(load(FIXTURES / "b.json"), qapp, observe=observe)
+    assert seen, "the translation never waited: nothing was tested"

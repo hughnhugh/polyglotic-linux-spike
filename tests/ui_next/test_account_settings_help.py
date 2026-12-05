@@ -41,6 +41,7 @@ from polyglotic_desktop.core.shared.papers import (
     WITHDRAW_PURCHASE,
 )
 from polyglotic_desktop.main import show_keys_in_help
+from polyglotic_desktop.ui.consent import USAGE_DEFAULT_COUNTRIES
 from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next import account_page, help_page, os_words
 from polyglotic_desktop.ui_next.account_page import AccountPage
@@ -494,6 +495,29 @@ def test_help_says_what_the_privacy_notice_v2_says_and_links_it(
     names = ("help.privacy_notice", "help.tester_agreement")
     page = HelpPage(lambda: facts_with(True))
     assert opened_by(page, names, monkeypatch) == [PRIVACY_NOTICE, TESTER_AGREEMENT]
+
+
+def test_help_says_the_learner_chooses_whats_shared_on_a_pc_and_a_mac(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Polyglotic-hq 2030 (2026-12-05): usage statistics and word sharing
+    start on in `USAGE_DEFAULT_COUNTRIES` (RULES #25, #29), so no Help answer
+    says they're shared only if turned on. The PC's and the Mac's "What we
+    keep" say the same, and both send the learner to the Account page's own
+    button (910 renamed it "Choose shared data")."""
+    assert USAGE_DEFAULT_COUNTRIES
+    kept: dict[bool, str] = {}
+    for mac in (False, True):
+        monkeypatch.setattr(os_words, "on_a_mac", lambda mac=mac: mac)
+        answers = help_page.set_up() + help_page.questions()
+        for title, text in answers:
+            assert "only if you turn them on" not in text, title
+        kept[mac] = dict(answers)["What we keep"]
+    page = AccountPage()  # kept, so its action outlives the read
+    button = page.your_data.text()
+    for text in kept.values():
+        assert f"You choose what's shared in Account > {button}." in text
+    assert kept[False].replace("this PC", "this Mac") == kept[True]
 
 
 def test_help_says_songs_are_captioned_in_part_best_on_detect() -> None:

@@ -3543,13 +3543,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">С этого ПК отправляется только речь. Наш сервер превращает её в субтитры и переводы и не хранит ни их, ни аудио. Расшифровка остаётся на этом ПК до выхода из приложения, если вы её не сохраните. Мы храним вашу учётную запись, минуты, запись о каждом сеансе (никогда не сказанное) и слова, которые вы ищете, сохраняете или отмечаете. Статистика использования и количество слов передаются, только если вы включите эту функцию (Учётная запись &gt; Выбрать, чем делиться). Остальное указано в уведомлении о конфиденциальности.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">С этого ПК отправляется только речь. Наш сервер превращает её в субтитры и переводы и не хранит ни их, ни аудио. Расшифровка остаётся на этом ПК до выхода из приложения, если вы её не сохраните. Мы храним вашу учётную запись, минуты, запись о каждом сеансе (никогда не сказанное) и слова, которые вы ищете, сохраняете или отмечаете. Чем делиться, вы выбираете в разделе Аккаунт &gt; Выбрать, чем делиться. Остальное указано в уведомлении о конфиденциальности.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">С этого Mac отправляется только речь. Наш сервер превращает её в субтитры и переводы и не хранит ни их, ни аудио. Расшифровка остаётся на этом Mac до выхода из приложения, если вы её не сохраните. Мы храним вашу учётную запись, минуты, запись о каждом сеансе (никогда не сказанное) и слова, которые вы ищете, сохраняете или отмечаете. Статистика использования и количество слов передаются, только если вы включите эту функцию (Учётная запись &gt; Выбрать, чем делиться). Остальное указано в уведомлении о конфиденциальности.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">С этого Mac отправляется только речь. Наш сервер превращает её в субтитры и переводы и не хранит ни их, ни аудио. Расшифровка остаётся на этом Mac до выхода из приложения, если вы её не сохраните. Мы храним вашу учётную запись, минуты, запись о каждом сеансе (никогда не сказанное) и слова, которые вы ищете, сохраняете или отмечаете. Чем делиться, вы выбираете в разделе Аккаунт &gt; Выбрать, чем делиться. Остальное указано в уведомлении о конфиденциальности.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -7217,8 +7217,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Учите и {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Учите {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7607,6 +7607,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Используйте постоянный адрес электронной почты.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Вход по электронной почте временно недоступен. Повторите попытку после {time} или используйте код приглашения.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Вход по электронной почте временно недоступен. Повторите попытку позже или используйте код приглашения.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Вход по электронной почте пока недоступен в вашем регионе. Используйте вместо него код приглашения.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Время ожидания запроса истекло. Проверьте подключение и повторите попытку.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>

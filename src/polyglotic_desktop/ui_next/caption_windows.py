@@ -292,6 +292,8 @@ class CaptionWindows(QObject):
     transcript_wanted = Signal(str, object)
     all_settings_wanted = Signal()
     saved_sentences_wanted = Signal()
+    saved_sentence_wanted = Signal(str, str)
+    """A window's Saved toast: Words at that sentence (language, id; 1744)."""
     opacity_wanted = Signal(float)
     links_wanted = Signal(bool, tuple)
     class_colours_wanted = Signal(bool)
@@ -716,6 +718,7 @@ class CaptionWindows(QObject):
         window.hide_wanted.connect(self.hide_wanted)
         window.all_settings_wanted.connect(self.all_settings_wanted)
         window.saved_sentences_wanted.connect(self.saved_sentences_wanted)
+        window.saved_sentence_wanted.connect(self.saved_sentence_wanted)
         window.opacity_wanted.connect(
             lambda opacity: self._set_opacity(window, opacity)
         )

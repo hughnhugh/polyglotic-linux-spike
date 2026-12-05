@@ -432,7 +432,7 @@ class Transcripts(QObject):
 
     # -- the windows -------------------------------------------------------------------
 
-    def show(self, key: str, line: int | None = None) -> None:
+    def show(self, key: str, line: CaptionId | None = None) -> None:
         """App `key`'s transcript window, opened beside its caption window -
         or brought forward."""
         found = self.transcripts.get(key)
@@ -453,7 +453,7 @@ class Transcripts(QObject):
             )
             shown.show()
             if line is not None:
-                shown.show_line(line)
+                shown.show_caption(line)
             shown.raise_()
             shown.activateWindow()
         self.opened.emit()

@@ -75,8 +75,8 @@
     {
       "path": "fixtures/rebuild/learning/cards-view.json",
       "kind": "learning_rebuild",
-      "sha256": "1cf718294ae6d39d886fcc2de7d6c10b98c1b2f38ebe87fd8524a269d8b00759",
-      "commit": "bb5c542fae1b5357057725c7e1e50b03ec804497",
+      "sha256": "230314a96e203da683e0bbb53b3ef7a214c4a6e272e67767ceeacde5cadeaaeb",
+      "commit": "456498f70fa78891faf101c4d4dcab1b7765af92",
       "held_out": false
     },
     {

@@ -63,6 +63,26 @@ change is being confirmed.
 
 ### Fixed
 
+## 0.1.17 - 2026-12-05
+
+### New
+
+- Click a caption to open its line in the transcript.
+- Look up a word in a language you're not learning, then save it to that language or copy it.
+
+### Better
+
+- Steady and Calm's older lines now scroll up flat, without turning away.
+- At 2x speed, new caption rows paint from the top down, never over earlier text.
+- Linked words and their connectors fade in as they arrive.
+- Translations in the transcript window are amber, like the captions' translations.
+- Help's What we keep now points to Account > Choose shared data.
+
+### Fixed
+
+- Long, wrapped captions now paint in full without your mouse over them.
+- Open in Polyglotic on a saved sentence now lands on that sentence.
+
 ## 0.1.16 - 2026-12-04
 
 ### New
