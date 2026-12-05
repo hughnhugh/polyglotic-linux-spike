@@ -169,11 +169,11 @@ def test_finished_speech_never_sent_is_told_so_its_caption_ends() -> None:
 
 
 def test_the_pieces_of_a_cut_meet_without_overlapping() -> None:
-    """polyglotic-hq 291: nonstop speech cut at Steady's 6s limit was sent
+    """polyglotic-hq 291: nonstop speech cut at the 6s breath limit was sent
     with 0.2s more audio each side of every cut, so 0.4s - a word or two of
     fast speech - went to both pieces. Now the audio has no margin at a cut:
     the pieces' audio adds up to the whole stretch, with its two margins."""
-    timing = CaptionTiming(None, rules=CaptionMode.WHOLE.rules)
+    timing = CaptionTiming(None, rules=CaptionMode.INSTANT.rules)
     pipeline = SpeechPipeline(LoudnessDetector, timing)
     pipeline.add_source(
         APP, FakeCapture(pattern((0.5, False), (13.0, True), (1.5, False)))

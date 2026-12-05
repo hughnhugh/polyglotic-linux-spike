@@ -410,16 +410,17 @@ def test_the_hub_shows_a_language_opened_during_the_run(qapp: QApplication) -> N
 # -- each language's own choices (polyglotic-hq 323) --------------------------------------
 
 
-def test_each_open_language_has_its_own_window_and_links(qapp: QApplication) -> None:
-    """323 keeps a learning window and word links per language: with both
+def test_each_open_language_has_its_own_links(qapp: QApplication) -> None:
+    """323 keeps word links per language (the window's size went in 1663
+    U5): with both
     open, each language's own tools hold its own - set on the main tools,
     handed on, and to a language opened after they were set."""
     from polyglotic_desktop.core.learning.levels import LanguageChoices, LinkChoice
 
     zh, en = chinese(), english()
     zh.learn_beside(en)
-    mine = LanguageChoices(window_size=500)
-    theirs = LanguageChoices(window_size=2000, links=LinkChoice.OFF)
+    mine = LanguageChoices(links=LinkChoice.PAST_KNOWN, links_from=500)
+    theirs = LanguageChoices(links=LinkChoice.OFF)
     zh.set_choices(mine, {"zh": mine, "en": theirs})
     assert (zh.choices, en.choices) == (mine, theirs)
     assert zh.choices_of("en") == en.choices_of("en") == theirs
@@ -513,8 +514,8 @@ def test_every_language_has_the_main_tools_basic_packs(
 def test_with_the_load_mode_on_another_languages_row_is_drawn_as_without_it(
     qapp: QApplication,
 ) -> None:
-    """324's learning load follows the language in use (the main tools'
-    rules, `DesktopApp._follow_load_rules`): with the Lab's mode on, an
+    """324's colours follow the language in use (the main tools'): with the
+    Lab's mode on, an
     English row beside Chinese is drawn exactly as with the mode off - its
     own new words, deck and saved colours - not in load colours."""
     from polyglotic_desktop.core.learning.highlights import WordIntroductions

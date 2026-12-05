@@ -125,15 +125,13 @@ def test_moving_to_the_next_button_says_it_at_once_and_a_press_hides_it(
     leave(window.buttons["stop"])
 
 
-def test_each_chip_icon_says_its_full_value_and_opens_its_dropdown(
+def test_the_chip_icon_says_its_full_value_and_opens_its_dropdown(
     window: CaptionWindow,
 ) -> None:
     window.set_timing(CaptionMode.INSTANT)
     window.resize(window._minimum().width, window.height())
     for chip, name, popup in (
         (window.chip, "Languages: Detect → English", "languages"),
-        (window.preset_chip, "Preset: Everyday", "presets"),
-        (window.timing_chip, "Timing: Instant", "timings"),
     ):
         assert chip.isVisible() and not chip.icon().isNull() and chip.text() == ""
         enter(chip)

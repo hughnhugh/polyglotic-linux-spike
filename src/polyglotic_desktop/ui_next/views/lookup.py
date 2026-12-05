@@ -60,10 +60,9 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Protocol
 
-from polyglotic_desktop.core.learning.knowledge import Knowledge
+from polyglotic_desktop.core.learning.knowing import WordKnowledge
 from polyglotic_desktop.core.learning.languages import Tier, learned_code, tier_of
 from polyglotic_desktop.core.learning.levels import LanguageChoices
-from polyglotic_desktop.core.learning.load import Stage
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.saved_words import Category
 from polyglotic_desktop.core.learning.vocabulary import EntryText, Vocabulary
@@ -89,7 +88,8 @@ from polyglotic_desktop.core.listening.display import (
     counterpart,
 )
 from polyglotic_desktop.core.listening.history import Caption
-from polyglotic_desktop.core.shared import EntryFacts, EntryId, WordInLine, WordStatus
+from polyglotic_desktop.core.shared import EntryFacts, WordInLine, WordStatus
+from polyglotic_desktop.core.shared.language_rules import ReadingLine, rules
 from polyglotic_desktop.ports.dictionary import DictionaryProblem
 from polyglotic_desktop.ui_next.views.placement import Rect, Size
 
@@ -230,9 +230,9 @@ class Learner(Protocol):
         read from (`reading_lines.reader`; polyglotic-hq 1010)."""
         ...
 
-    def knowledge_of(self, language: str | None) -> Knowledge | None:
-        """What the learner knows in a row's `language`: the one answer per
-        word (polyglotic-hq 373) - None where no dictionary here knows its
+    def knowledge_of(self, language: str | None) -> WordKnowledge | None:
+        """What the learner knows in a row's `language`: the one model
+        (polyglotic-hq 1721 §2.6) - None where no dictionary here knows its
         words."""
         ...
 
@@ -247,10 +247,6 @@ class Learner(Protocol):
         ...
 
     def facts(self, entry: DictionaryEntry) -> EntryFacts: ...
-
-    def add_to_load(self, entry_id: EntryId) -> bool:
-        """One word into the learning load by hand (polyglotic-hq 324)."""
-        ...
 
     @property
     def dictionary_problem(self) -> DictionaryProblem | None:
@@ -358,13 +354,6 @@ class Card:
     meaning: str = ""
     """Not in the dictionary (Chinese): its words' meanings joined."""
     heard: int = 0
-    load_stage: Stage | None = None
-    """Its stage in the learning load, while the mode is on and it is in
-    it (polyglotic-hq 324), with its meetings in that stage of those a
-    stage takes; `load_offer`: it isn't in it and could be added."""
-    load_heard: int = 0
-    load_step: int = 0
-    load_offer: bool = False
     parts_title: PartsTitle | None = None
     parts: tuple[Part, ...] = ()
     categories: tuple[Category, ...] = ()
@@ -377,7 +366,7 @@ class Card:
     """From a dictionary pack (decision 0035): marked so - open data, its
     meanings checked by no person. Its language learned, the card has a
     status and the actions like any entry (decision 0175); not learned,
-    nothing to do with it but read."""
+    Save alone (`saves_to`)."""
     language: str | None = None
     """A pack's language (for its script's font); None for Chinese's and
     English's own dictionaries."""
@@ -390,6 +379,10 @@ class Card:
     """The language just added from this card (its code): said once."""
     added_pack: int = 0
     """Its dictionary's download, in bytes, offered on Learning (0: none)."""
+    saves_to: str = ""
+    """A pinned pack word whose language isn't learned yet: its Save learns
+    that language too and keeps the word there (its code; polyglotic-hq
+    1783) - "" for none. Not now stops the question, never the Save."""
     counterpart: str = ""
     """What the word is in its line's translation - "Here: ngân hàng"
     (polyglotic-hq 328) - hovered or pinned, whatever else the card
@@ -405,9 +398,10 @@ class Card:
     @property
     def actions(self) -> bool:
         """The actions show: pinned, on an entry of a language learned -
-        one with a status (a pack's word in a language not learned has
-        none)."""
-        return self.pinned and self.shows is Shows.ENTRY and self.status is not None
+        one with a status - every one; on a pack's word in a language not
+        learned (no status), Save alone (`saves_to`)."""
+        learned = self.status is not None or bool(self.saves_to)
+        return self.pinned and self.shows is Shows.ENTRY and learned
 
     @property
     def known(self) -> bool:
@@ -508,6 +502,7 @@ class Lookup:
         self.offer = offer
         self.pinned = False
         self._shown: _Shown | None = None
+        self._to_save: list[_Shown] = []  # Save's words, waiting (`save`)
 
     @property
     def word(self) -> str:
@@ -560,6 +555,7 @@ class Lookup:
         )
         self._shown = _Shown(word, context, at, language=chosen, answered_by=answered)
         self.pinned = pinned
+        self.finish_saves()
         self._report()
 
     @property
@@ -656,10 +652,48 @@ class Lookup:
     def learn_too(self) -> None:
         """ "Learn X too": the language this card asks about is learned too
         (Learning's list), and the card says so."""
-        code = self.card().offer
+        self._learn_too(self.card().offer)
+
+    def _learn_too(self, code: str) -> None:
         if code and self.offer is not None and self._shown is not None:
             self.offer.learn_too(code)
             self._shown.added = code
+
+    def save(self) -> bool:
+        """Save on a pack's word whose language isn't learned (`Card.saves_to`):
+        that language learned too, as "Learn it too" adds it - once - and the
+        word kept in its first category (Saved) when its learning data opens,
+        a moment later (`finish_saves`). False on any other card: its Save
+        picks a category. A lookup alone keeps nothing (DECISIONS #65)."""
+        code = self.card().saves_to
+        shown = self._shown
+        if not code or shown is None:
+            return False
+        waiting = any(learned_code(s.language or "") == code for s in self._to_save)
+        if shown.added != code and not waiting:  # not added by Learn it too, either
+            self._learn_too(code)
+        self._to_save.append(replace(shown, history=[]))
+        self.finish_saves()
+        return True
+
+    def finish_saves(self) -> bool:
+        """The words Save kept waiting (`save`), each into its language's first
+        category once its learning data is open (`main` opens it after the
+        language is added), card up or not: `LearningTools.changed` reaches it
+        via the card's `refresh` (M1). True while a word is shown: draw again."""
+        ready = [s for s in self._to_save if not self.learner.is_basic(s.language)]
+        if not ready:
+            return self._shown is not None
+        self._to_save = [s for s in self._to_save if s not in ready]
+        shown, pinned = self._shown, self.pinned
+        try:
+            for each in ready:
+                self._shown, self.pinned = each, True
+                for first in self._tools().vocabulary.categories[:1]:
+                    self.save_to(first.id)
+        finally:
+            self._shown, self.pinned = shown, pinned
+        return self._shown is not None
 
     def not_now(self) -> None:
         """ "Not now": not asked about this language again."""
@@ -679,21 +713,6 @@ class Lookup:
             vocabulary.set_status(entry.entry_id, WordStatus.NEW)
         else:
             vocabulary.learn(entry.entry_id, self._text(entry), self._shown.context)
-        return entry
-
-    def load_check(self, knows: bool) -> DictionaryEntry | None:
-        """The learning load's check for a word ready to check: "I know
-        this" graduates it, "Not yet" sends it back (polyglotic-hq 324)."""
-        entry = self.entry()
-        if entry is not None:
-            self._tools().vocabulary.check_word(entry.entry_id, knows)
-        return entry
-
-    def load_add(self) -> DictionaryEntry | None:
-        """ "Add to my load"."""
-        entry = self.entry()
-        if entry is not None:
-            self._tools().add_to_load(entry.entry_id)
         return entry
 
     def known(self) -> DictionaryEntry | None:
@@ -772,6 +791,7 @@ class Lookup:
         so - not "not in the dictionary", which it can't know. Asked after
         the card's own lookups: one of them may be what finds the file
         damaged (polyglotic-hq 199)."""
+        self.finish_saves()
         shown = self._shown
         if shown is None:
             return Card("", Shows.NOT_FOUND, False)
@@ -797,6 +817,8 @@ class Lookup:
                 word_class=shown.context.word_class,
             )
         offer = self.offer
+        if offer is not None and self.basic and found.shows is Shows.ENTRY:
+            found = replace(found, saves_to=learned_code(shown.language or ""))
         asked = offer.asks_about(shown.language) if offer and self.pinned else None
         if asked or shown.added:
             size = offer.pack_size(shown.added) if offer and shown.added else 0
@@ -855,10 +877,6 @@ class Lookup:
         shown_entries = _machine_last(entries)
         readings = tuple(self._reading(e, word, pinned) for e in shown_entries[:limit])
         title, parts = (None, ()) if not pinned else self._parts(word, found=True)
-        load = vocabulary.load
-        in_load = load.word(first.entry_id) if pinned and load.rules else None
-        if in_load is not None and not in_load.in_load:
-            in_load = None
         return Card(
             word,
             Shows.ENTRY,
@@ -875,15 +893,6 @@ class Lookup:
             readings=readings,
             more_readings=max(0, len(entries) - limit) if pinned else 0,
             heard=vocabulary.exposures(first.entry_id).heard if pinned else 0,
-            load_stage=in_load.stage if in_load else None,
-            load_heard=in_load.meetings if in_load else 0,
-            load_step=load.rules.step if load.rules else 0,
-            load_offer=(
-                pinned
-                and load.rules is not None
-                and in_load is None
-                and vocabulary.could_be_in_load(self.learner.facts(first))
-            ),
             parts_title=title,
             parts=parts,
             categories=tuple(vocabulary.categories) if pinned else (),
@@ -895,8 +904,7 @@ class Lookup:
     def _learned(self, shown: _Shown, card: Card) -> Card:
         """A pack's `card` with what the learner keeps of its word, where
         its language is learned (decision 0175): its status, category,
-        times heard, place in the learning load and the line it was found
-        in - as an entry of Chinese's or English's has them."""
+        times heard and the line it was found in - as an entry of Chinese's or English's has them."""
         if self.basic or card.shows is not Shows.ENTRY:
             return card
         entry = self.entry()
@@ -906,25 +914,12 @@ class Lookup:
         tools = self._tools()
         vocabulary = tools.vocabulary
         saved = vocabulary.saved_word(entry.entry_id)
-        load = vocabulary.load
-        in_load = load.word(entry.entry_id) if pinned and load.rules else None
-        if in_load is not None and not in_load.in_load:
-            in_load = None
         context = shown.context if pinned and not shown.history else None
         return replace(
             card,
             status=self._status(entry),
             saved_in=vocabulary.category(saved.category_id) if saved else None,
             heard=vocabulary.exposures(entry.entry_id).heard if pinned else 0,
-            load_stage=in_load.stage if in_load else None,
-            load_heard=in_load.meetings if in_load else 0,
-            load_step=load.rules.step if load.rules else 0,
-            load_offer=(
-                pinned
-                and load.rules is not None
-                and in_load is None
-                and vocabulary.could_be_in_load(tools.facts(entry))
-            ),
             categories=tuple(vocabulary.categories) if pinned else (),
             context=context,
             found_at=shown.at if context is not None else None,
@@ -947,9 +942,9 @@ class Lookup:
             # the reading as the pack has it: kana, IPA with its slashes, or
             # the word with its stress marked
             reading = entry.reading
-            if language and language.split("-")[0] == "ar" and entry.traditional:
+            if rules(language).vowel_marks and entry.traditional:
                 reading = f"{entry.traditional}  {reading}".strip()
-            if language and language.split("-")[0] == "ja" and reading:
+            if rules(language).reading is ReadingLine.FURIGANA and reading:
                 latin = romaji(reading)
                 if self.japanese_reading is JapaneseReading.ROMAJI:
                     reading = latin

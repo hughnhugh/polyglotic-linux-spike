@@ -59,9 +59,13 @@ def test_the_new_pages_stand_in_for_todays(hub: tuple[DesktopApp, Hub]) -> None:
     assert isinstance(pages["settings"], SettingsPage)
     assert isinstance(pages["help"], HelpPage)
     assert "transcript" not in pages  # the transcripts are windows of their own
-    assert [
-        k for k, b in built.window.nav_buttons.items() if b.objectName() == "NavButton"
-    ] == ["home", "words", "learning", "account"]  # Learning: polyglotic-hq 262
+    key_of = {b: k for k, b in built.window.nav_buttons.items()}
+    assert [key_of[b] for b in built.window.top_buttons] == [
+        "home",
+        "words",
+        "learning",
+        "account",
+    ]  # as shown (row 41); `learning` is named Languages, History is off
     assert (
         built.words is not None and built.words.first.card is not None
     )  # the windows' card

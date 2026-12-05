@@ -111,7 +111,8 @@ class HistoryPage(QWidget):
         title = QHBoxLayout()
         title.addWidget(QLabel(_tr("History")))
         title.addStretch()
-        title.addWidget(QLabel(_tr("Kept until you delete them")))
+        self.kept = QLabel()
+        title.addWidget(self.kept)
         self.change = QPushButton(_tr("Change"))
         title.addWidget(self.change)
         layout.addLayout(title)
@@ -133,6 +134,9 @@ class HistoryPage(QWidget):
         )
         for value, words in choices:
             self.keep_for.addItem(words, value)
+        # Restore the saved choice before connecting the change handler.
+        self.keep_for.setCurrentIndex(self.keep_for.findData(self._retention.keep_for))
+        self._show_keep_choice()
         self.keep_for.hide()
         self.change.clicked.connect(self.keep_for.show)
         layout.addWidget(self.keep_for)
@@ -180,6 +184,7 @@ class HistoryPage(QWidget):
         self.delete_existing.clicked.connect(self._delete_existing)
         self.keep_existing.clicked.connect(self._keep_existing)
         self.list.itemChanged.connect(self._renamed)
+        self.list.itemDelegate().closeEditor.connect(self._editor_closed)
         self.list.itemActivated.connect(self._activate_session)
         self.list.currentItemChanged.connect(self._selection_changed)
         self.refresh()
@@ -194,7 +199,17 @@ class HistoryPage(QWidget):
         self.keep.setVisible(
             header is not None
             and not header.keep
-            and self.keep_for.currentData() is not KeepFor.NEVER
+            and self.keep_for.currentData() in (KeepFor.DAYS_7, KeepFor.DAYS_30)
+        )
+
+    def _show_keep_choice(self) -> None:
+        keep_for = self.keep_for.currentData()
+        self.kept.setText(
+            _tr("Kept until you delete them")
+            if keep_for is KeepFor.FOREVER
+            else _tr("Not kept")
+            if keep_for is KeepFor.NEVER
+            else _trn("Kept for %n days", keep_for.value)
         )
 
     def _learning_changed(self, event: LearningEvent | VocabularyChanged) -> None:
@@ -324,11 +339,21 @@ class HistoryPage(QWidget):
     def _renamed(self, item: QListWidgetItem) -> None:
         session_id = item.data(Qt.ItemDataRole.UserRole)
         if session_id and self._editing:
-            # The editable text is only the name; the display is rebuilt after it is kept.
+            # The editable text is only the name; the row is rebuilt once its editor closes.
             self.archive.update_session(session_id, title=item.text())
-            self._editing = False
-            self.list.setUniformItemSizes(True)
-            self.refresh()
+
+    def _editor_closed(self) -> None:
+        """Rebuild the edited row whether the name was kept (Enter) or left (Esc)."""
+        if not self._editing:
+            return
+        session_id = self._selected_id()
+        self._editing = False
+        self.list.setUniformItemSizes(True)
+        self.refresh()
+        for row in range(self.list.count()):
+            if self.list.item(row).data(Qt.ItemDataRole.UserRole) == session_id:
+                self.list.setCurrentRow(row)
+                break
 
     def delete_current(self) -> None:
         session_id = self._selected_id()
@@ -356,14 +381,15 @@ class HistoryPage(QWidget):
             self.refresh()
 
     def _keep_choice_changed(self) -> None:
+        self._show_keep_choice()
         self._selection_changed()
-        if self.keep_for.currentData() is KeepFor.NEVER:
-            has_sessions = bool(self.archive.list_sessions(limit=1))
-            self.keep_question.setVisible(has_sessions)
-            if not has_sessions:
-                self._apply_retention(KeepFor.NEVER)
-        else:
-            self.keep_question.hide()
+        choice = self.keep_for.currentData()
+        needs_confirmation = choice is KeepFor.NEVER and bool(
+            self.archive.list_sessions(limit=1)
+        )
+        self.keep_question.setVisible(needs_confirmation)
+        if not needs_confirmation and choice is not self._retention.keep_for:
+            self._apply_retention(choice)
 
     def _apply_retention(self, keep_for: KeepFor) -> None:
         self._retention = Retention(keep_for, self._retention.never_keep_from)
@@ -517,7 +543,7 @@ class HistoryPage(QWidget):
         self.list.blockSignals(False)
         self.list.setVisible(bool(headers))
         self.empty.setVisible(not headers)
-        self._keep_choice_changed()
+        self._selection_changed()
 
     def _refresh_day(self) -> None:
         """Refresh relative headings after the named zone crosses midnight."""

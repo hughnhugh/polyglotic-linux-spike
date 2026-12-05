@@ -249,6 +249,23 @@ def test_the_strip_and_the_popover_offer_it(
     assert wanted and wanted[0][0] is False
 
 
+def test_a_stored_choice_of_the_retired_load_is_kept_and_not_offered(
+    shown: CaptionWindows, qapp: QApplication
+) -> None:
+    """1663 U5: the learning load went, its quiet-view choice with it; an
+    older file's "load" choice stays in the look (and on disk), but the
+    popover offers only what's left - it raised on the choice before."""
+    window = shown.windows["app"]
+    shown.set_look(
+        replace(QUIET, quiet_words=frozenset({ChosenWords.LOAD, ChosenWords.SAVED}))
+    )
+    qapp.processEvents()
+    assert "quiet_load" not in window.controls
+    assert window.controls["quiet_saved"].isChecked()
+    assert not window.controls["quiet_curriculum"].isChecked()
+    assert window.look.quiet_words == {ChosenWords.LOAD, ChosenWords.SAVED}
+
+
 def test_a_blue_words_reading_is_blue_and_the_rest_gold(qapp: QApplication) -> None:
     from polyglotic_desktop.ui_next.caption_layout import _coloured_readings
     from polyglotic_desktop.ui_next.reading_lines import Placed
@@ -326,14 +343,6 @@ def test_the_quiet_view_is_kept_with_the_settings_and_read_leniently() -> None:
     newer = AppSettings.from_stored({"quiet_words": ["saved", "a newer kind"]})
     assert caption_look(newer).quiet_words == {ChosenWords.SAVED}
     assert AppSettings.from_stored({"curriculum_size": 0}).curriculum_size == 50
-
-
-def test_the_load_is_kept_up_while_the_quiet_view_shows_its_words() -> None:
-    from polyglotic_desktop.ui.settings import AppSettings
-
-    assert AppSettings().load_rules_for("zh") is None  # the Lab's mode off
-    chosen = AppSettings(quiet_words=("curriculum", "load"))
-    assert chosen.load_rules_for("zh") is not None
 
 
 def test_words_at_your_edge_are_on_for_a_new_learner_and_a_choice_is_kept() -> None:

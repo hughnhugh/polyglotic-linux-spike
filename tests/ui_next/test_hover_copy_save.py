@@ -107,8 +107,8 @@ def test_hover_tints_only_that_caption_and_shows_save_and_copy_without_layout_sh
     assert shown.line_actions.isVisible()
     assert shown.line_save_button.isVisible()
     assert shown.line_copy_button.isVisible()
-    assert shown.line_save_button.toolTip() == "Save caption"
-    assert shown.line_copy_button.toolTip() == "Copy"
+    assert shown.line_save_button.toolTip() == "Save caption (S)"
+    assert shown.line_copy_button.toolTip() == "Copy (Ctrl+C)"
     assert shown.line_save_button.accessibleName() == "Save caption"
     assert shown.line_copy_button.accessibleName() == "Copy"
     # Zero layout shift: canvas width and placed caption geometry stay identical.
@@ -130,7 +130,7 @@ def test_hover_tints_only_that_caption_and_shows_save_and_copy_without_layout_sh
     assert abs(_mean_luma(after_leave, *sample_first) - first_before) < 1.0
 
 
-def test_hover_tint_honours_panel_opacity_and_stays_off_over_video_subtitles(
+def test_hover_tint_honours_panel_opacity(
     windows: CaptionWindows, qapp: QApplication
 ) -> None:
     shown = window(windows)
@@ -146,19 +146,6 @@ def test_hover_tint_honours_panel_opacity_and_stays_off_over_video_subtitles(
     shown.canvas.repaint()
     after = _grab(shown.canvas)
     assert abs(_mean_luma(after, *sample) - _mean_luma(before, *sample)) < 0.5
-
-    # Video subtitles -> neither hover block nor side buttons appear.
-    windows.set_look(replace(windows.look, opacity=0.85))
-    shown.set_video(True)
-    shown.canvas.repaint()
-    qapp.processEvents()
-    assert shown.hovered_line is None
-    assert not shown.line_actions.isVisible()
-    if shown.canvas.placed:
-        mouse(shown, "move", shown.canvas.placed[-1][2].center(), held=False)
-        qapp.processEvents()
-        assert shown.hovered_line is None
-        assert not shown.line_actions.isVisible()
 
 
 def test_word_hover_lookup_still_opens_inside_hovered_caption(
@@ -261,13 +248,14 @@ def test_hover_save_stores_the_whole_caption_in_saved(
     assert toast_text() == "Saved — Open in Polyglotic"
     assert shown._line_save_glyph() is Glyph.SAVE_FILLED
 
-    opened: list[bool] = []
-    shown.saved_sentences_wanted.connect(lambda: opened.append(True))
+    # 1744: the toast opens this very sentence, in its language
+    opened: list[tuple[str, str]] = []
+    shown.saved_sentence_wanted.connect(lambda *at: opened.append(at))
     toast = current_toast()
     assert toast is not None
     QTest.mouseClick(toast, Qt.MouseButton.LeftButton)
     qapp.processEvents()
-    assert opened == [True]
+    assert opened == [(cards.tools(windows).language, saved.id)]
 
     shown.line_save_button.click()
     qapp.processEvents()
@@ -377,7 +365,7 @@ def test_transcript_line_save_toggles_on_the_spot(
     assert shown.save_line(line)
     assert line.key in shown._saved_occurrences
     assert len(vocabulary.sentences) == 1
-    assert shown.line_menu(line).actions()[-1].text() == "Unsave caption"
+    assert shown.line_menu(line).actions()[0].text() == "Unsave caption"
 
     assert shown.save_line(line)
     assert line.key not in shown._saved_occurrences
@@ -397,7 +385,7 @@ def test_transcript_bookmark_fills_and_unsaves_on_second_click(
     QTest.mouseMove(shown, point)
     QTest.mouseClick(shown, Qt.MouseButton.LeftButton, pos=point)
     assert line.key in shown._saved_occurrences
-    assert shown.line_menu(line).actions()[-1].text() == "Unsave caption"
+    assert shown.line_menu(line).actions()[0].text() == "Unsave caption"
 
     QTest.mouseClick(shown, Qt.MouseButton.LeftButton, pos=point)
     assert line.key not in shown._saved_occurrences
@@ -422,7 +410,7 @@ def test_a_transcript_bookmark_empties_once_its_sentence_is_unsaved_elsewhere(
     vocabulary.unsave_sentence(saved.id)  # the Words page's Remove
 
     assert shown.save_glyph(line.key) is Glyph.SAVE
-    assert shown.line_menu(line).actions()[-1].text() == "Save caption"
+    assert shown.line_menu(line).actions()[0].text() == "Save caption"
     assert shown.save_line(line)  # saved again, not a second unsave
     assert len(vocabulary.sentences) == 1
     hide_toast()
@@ -457,10 +445,24 @@ def test_saved_bar_button_requests_saved_sentences_on_the_words_page(
     saved: list[bool] = []
     shown.saved_sentences_wanted.connect(lambda: saved.append(True))
 
-    shown.buttons["saved_sentences"].click()
+    shown.controls["saved_sentences"].trigger()  # 1673: on the menu now
 
     assert saved == [True]
-    assert shown.side_panel is None
+    assert not hasattr(shown, "side_panel")
+
+
+def test_transcript_bar_button_opens_the_transcript_without_a_side_panel(
+    windows: CaptionWindows,
+) -> None:
+    shown = window(windows)
+    wanted: list[bool] = []
+    shown.transcript_wanted.connect(lambda: wanted.append(True))
+
+    shown.buttons["transcript"].click()
+
+    assert wanted == [True]
+    assert not hasattr(shown, "side_panel")
+    assert shown.minimumWidth() <= shown.width()
 
 
 # -- Ctrl+C (selection and hovered caption, including over another app) ---------------

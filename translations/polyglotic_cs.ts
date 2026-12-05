@@ -317,26 +317,6 @@
 <context>
     <name>CaptionWindow</name>
     <message>
-        <location filename="../src/polyglotic_desktop/core/listening/preset_reading.py"/>
-        <source>Shows words right away for general listening.</source>
-        <translation>Zobrazuje slova hned pro běžný poslech.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/core/listening/preset_reading.py"/>
-        <source>Shows words with the least delay so you can reply in time.</source>
-        <translation>Zobrazuje slova s nejmenším zpožděním, abyste stihli odpovídat.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/core/listening/preset_reading.py"/>
-        <source>Keeps the previous subtitle above the next one when space allows.</source>
-        <translation>Pokud je dost místa, předchozí titulek zůstane nad následujícím.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/core/listening/preset_reading.py"/>
-        <source>Shows words right away as you study.</source>
-        <translation>Zobrazuje slova hned během učení.</translation>
-    </message>
-    <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Back to the newest captions</source>
         <translation>Zpět na nejnovější titulky</translation>
@@ -715,11 +695,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>Learning load</source>
-        <translation>Dávka učení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Saved words</source>
         <translation>Uložená slova</translation>
     </message>
@@ -961,15 +936,6 @@
         <extracomment>Accessible name and tooltip for your own speaking pace row (microphone icon).</extracomment>
         <translation>Vy: {now} slov za minutu, průměr {average}</translation>
     </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>%n saved sentence(s)</source>
-        <translation type="unfinished">
-            <numerusform>%n uložená věta</numerusform>
-            <numerusform>%n uložená věta</numerusform>
-            <numerusform>%n uložená věta</numerusform>
-        </translation>
-    </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Copy</source>
@@ -1004,138 +970,6 @@
             <numerusform>Zkopírováno %Ln titulků</numerusform>
         </translation>
     </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Steady</source>
-        <translation>Ustálené</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Whole captions</source>
-        <translation>Celé titulky</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Instant</source>
-        <translation>Okamžité</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Calm</source>
-        <translation>Klidné</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Scrolling</source>
-        <translation>Posouvání</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Words fill each line and continue on the next.</source>
-        <translation>Slova vyplňují řádek a pokračují na dalším.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Words appear one by one at the speaker&apos;s own pace, a moment behind, and rarely change once shown.</source>
-        <translation>Slova se objevují jedno po druhém v tempu mluvčího, o chvilku později, a po zobrazení se mění jen zřídka.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Words scroll sideways as the line fills.</source>
-        <translation>Když se řádek zaplní, slova se posouvají do strany.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Like Steady, but only words the speech model is sure of: later, and almost nothing changes once shown.</source>
-        <translation>Jako Ustálené, ale jen slova, kterými si je řečový model jistý: později, a po zobrazení se už skoro nic nemění.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Each sentence appears once, finished, about half a second after it ends. Nothing changes while you read.</source>
-        <translation>Každá věta se zobrazí jednou, hotová, asi půl sekundy po svém konci. Během výslovnost se nic nemění.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Words appear as they&apos;re said and rewrite themselves until the sentence ends - the quickest, but the words move.</source>
-        <translation>Slova se zobrazují, jak zaznívají, a přepisují se, dokud věta neskončí – nejrychlejší, ale slova se hýbou.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Word by word at the speaker&apos;s pace, a moment behind</source>
-        <translation>Slovo po slově v tempu mluvčího, s malým zpožděním</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Only words the speech model is sure of: later, but they stay put</source>
-        <translation>Jen slova, která model spolehlivě rozpozná. Zobrazí se později a už se nemění.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Each sentence once, finished: nothing moves as you read</source>
-        <translation>Každá věta jednou, hotová: při výslovnost se nic nehýbe</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Words as they&apos;re said: the quickest, but they change</source>
-        <translation>Slova tak, jak zaznívají: nejrychlejší, ale mění se</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Translation a moment later</source>
-        <translation>Překlad s krátkým zpožděním</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Translation with it</source>
-        <translation>Překlad současně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Each line first, its translation a moment later</source>
-        <translation>Nejdřív každý řádek, jeho překlad o chvíli později</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Each line and its translation together</source>
-        <translation>Každý řádek spolu s překladem</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Video uses {effective} when {requested} is selected.</source>
-        <translation>Při výběru režimu {requested} používá předvolba Video pro titulky režim {effective}.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Timing: {timing}</source>
-        <translation>Časování: {timing}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Recommended</source>
-        <extracomment>Quiet tag shown beside the timing option recommended for the active preset</extracomment>
-        <translation>Doporučeno</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Recommended for {preset}: {reason}</source>
-        <extracomment>{preset} is the active preset&apos;s name; {reason} is why this timing is recommended for it</extracomment>
-        <translation>Doporučeno pro předvolbu {preset}: {reason}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>{timing} doesn&apos;t suit {preset}: pick one of these</source>
-        <translation>{timing} se nehodí k {preset}: vyberte jedno z těchto</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Show original</source>
-        <translation>Zobrazit originál</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/timing_popover.py"/>
-        <source>Show translation</source>
-        <translation>Zobrazit překlad</translation>
-    </message>
 </context>
 <context>
     <name>CaptionWindows</name>
@@ -1148,26 +982,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/caption_windows.py"/>
         <source>Undo</source>
         <translation>Zpět</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_windows.py"/>
-        <source>Subtitles: along the bottom of the screen</source>
-        <translation>Titulky: dole na obrazovce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_windows.py"/>
-        <source>Back where you put it</source>
-        <translation>Zpátky tam, kam jste ho dali</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_windows.py"/>
-        <source>Didn&apos;t catch that? Hold {key} and say it.</source>
-        <translation>Nebylo rozumět? Podržte {key} a zopakujte to.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/caption_windows.py"/>
-        <source>Didn&apos;t catch that? Tap {key}, then hold it and say it.</source>
-        <translation>Nebylo rozumět? Stiskněte {key}, poté klávesu podržte a zopakujte to.</translation>
     </message>
 </context>
 <context>
@@ -1535,8 +1349,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
-        <source>Your sessions&apos; captions and translations, until you delete them. Audio only from clips you record. You can change this in Settings.</source>
-        <translation type="unfinished">Titulky a překlady vašich relací, dokud je nesmažete. Zvuk jen z klipů, které nahrajete. Můžete to změnit v Nastavení.</translation>
+        <source>Your words and transcripts, until you delete them. Recordings only of sessions and lines you keep. Change in Settings.</source>
+        <translation type="unfinished">Vaše slova a přepisy, dokud je nesmažete. Nahrávky jen z relací a řádků, které si ponecháte. Změníte v Nastavení.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
@@ -1550,8 +1364,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
-        <source>How you use the app: how long you listen, how quickly captions appear, how many words you look up, and which well-known app you listen to most (like Chrome, Spotify or Steam). Never the words themselves, never audio, never the name of any other app.</source>
-        <translation type="unfinished">Jak aplikaci používáte: jak dlouho posloucháte, jak rychle se titulky objevují, kolik slov vyhledáte a kterou známou aplikaci posloucháte nejvíc (třeba Chrome, Spotify nebo Steam). Nikdy samotná slova, nikdy zvuk, nikdy název jiné aplikace.</translation>
+        <source>How you use the app: how long you listen, how quickly captions appear, how many words you look up, and the kind of app you listen to (a browser, a video, a game or music). Never the words themselves, never audio, never an app&apos;s name.</source>
+        <translation type="unfinished">Jak aplikaci používáte: jak dlouho posloucháte, jak rychle se titulky objevují, kolik slov vyhledáte a druh aplikace, kterou posloucháte (prohlížeč, video, hra nebo hudba). Nikdy samotná slova, nikdy zvuk, nikdy název aplikace.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/consent.py"/>
@@ -1841,16 +1655,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/app.py"/>
-        <source>Dictation language</source>
-        <translation>Jazyk diktování</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui/app.py"/>
-        <source>More languages…</source>
-        <translation>Další jazyky…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui/app.py"/>
         <source>Lock all caption windows</source>
         <translation>Zamknout všechna okna titulků</translation>
     </message>
@@ -1866,13 +1670,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/app.py"/>
-        <source>Show each caption&apos;s delay</source>
-        <translation>Zobrazit zpoždění každého titulku</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui/app.py"/>
-        <source>Above each caption: how long after the speech started and ended it showed, and the server&apos;s share</source>
-        <translation>Nad každým titulkem: jak dlouho po začátku a konci řeči se zobrazil a jaký podíl na tom měl server</translation>
+        <source>Start at sign-in</source>
+        <translation type="unfinished">Spouštět po přihlášení</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/app.py"/>
@@ -1918,11 +1717,6 @@
         <location filename="../src/polyglotic_desktop/ui/app.py"/>
         <source>Sample</source>
         <translation>Ukázka</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui/app.py"/>
-        <source>Detect automatically</source>
-        <translation>Rozpoznat automaticky</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/app.py"/>
@@ -2447,21 +2241,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/dictation_sign.py"/>
-        <source>No answer from the server</source>
-        <translation>Server neodpověděl</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/dictation_sign.py"/>
-        <source>Not connected to the server</source>
-        <translation>Nepřipojeno k serveru</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/dictation_sign.py"/>
-        <source>Nothing else is being captioned to re-speak for</source>
-        <translation>Nic jiného se právě netitulkuje, není za koho přeříkávat</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/dictation_sign.py"/>
         <source>Dictation</source>
         <translation>Diktování</translation>
     </message>
@@ -2517,16 +2296,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/dictation_sign.py"/>
-        <source>Re-speaking for {name} - let go to caption</source>
-        <translation>Opakujete za {name} – uvolněním klávesy zobrazíte titulky</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/dictation_sign.py"/>
-        <source>Re-speaking</source>
-        <translation>Přeříkávání</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/dictation_sign.py"/>
         <source>Hold {key} and speak</source>
         <translation>Držte {key} a mluvte</translation>
     </message>
@@ -2546,16 +2315,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
         <source>Not kept: this app is on your never-keep list</source>
         <translation>Neuchováno: tato aplikace je na seznamu nikdy neuchovávat</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
-        <source>History keeps this game&apos;s captions.</source>
-        <translation type="unfinished">Historie uchovává titulky z této hry.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
-        <source>Never keep this game</source>
-        <translation type="unfinished">Tuto hru nikdy neuchovávat</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/end_session.py"/>
@@ -3522,20 +3281,6 @@
         <source>macOS asks for microphone access.</source>
         <translation>macOS požádá o přístup k mikrofonu.</translation>
     </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>%Ln second(s)</source>
-        <translation>
-            <numerusform>%Ln sekundu</numerusform>
-            <numerusform>%Ln sekundy</numerusform>
-            <numerusform>%Ln sekund</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>{seconds} s</source>
-        <translation>{seconds} s</translation>
-    </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
         <source>What we keep</source>
@@ -3543,13 +3288,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this PC until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Z tohoto počítače odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Přepis zůstává na tomto počítače do ukončení aplikace, pokud jej neuložíte. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Statistiky používání a počty slov se sdílejí jen tehdy, když je zapnete (Účet &gt; Zvolit, co sdílet). Zbytek je v oznámení o ochraně soukromí.</translation>
+        <source>Only speech leaves this PC. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcripts and recordings stay on this PC, kept or deleted as you choose. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Z tohoto počítače odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Vaše přepisy a nahrávky zůstávají na tomto počítači a uchováte je nebo smažete podle svého. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Co se sdílí, si zvolíte v Účet &gt; Zvolit, co sdílet. Zbytek je v oznámení o ochraně soukromí.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcript stays on this Mac until you quit, unless you save it. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. Usage statistics and word counts are shared only if you turn them on (Account &gt; Choose what to share). The privacy notice has the rest.</source>
-        <translation type="unfinished">Z tohoto Mac odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Přepis zůstává na tomto Mac do ukončení aplikace, pokud jej neuložíte. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Statistiky používání a počty slov se sdílejí jen tehdy, když je zapnete (Účet &gt; Zvolit, co sdílet). Zbytek je v oznámení o ochraně soukromí.</translation>
+        <source>Only speech leaves this Mac. Our server turns it into captions and translations and doesn&apos;t store them or the audio. Your transcripts and recordings stay on this Mac, kept or deleted as you choose. We keep your account, your minutes, a record of each session (never what was said) and the words you look up, save or mark. You choose what&apos;s shared in Account &gt; Choose shared data. The privacy notice has the rest.</source>
+        <translation type="unfinished">Z tohoto Macu odchází pouze řeč. Náš server ji převede na titulky a překlady a neukládá je ani zvuk. Vaše přepisy a nahrávky zůstávají na tomto Macu a uchováte je nebo smažete podle svého. Uchováváme váš účet, minuty, záznam každé relace (nikdy ne to, co bylo řečeno) a slova, která vyhledáte, uložíte nebo označíte. Co se sdílí, si zvolíte v Účet &gt; Zvolit, co sdílet. Zbytek je v oznámení o ochraně soukromí.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -3558,8 +3303,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Captions and translations are made by machine and can be wrong, most of all with names, slang, music behind a voice and several people talking at once. Add slang, memes and names you hear often - rizz, yyds, a streamer&apos;s name - in Names and slang, under Settings &gt; Speech, so they&apos;re spelled your way.</source>
-        <translation>Titulky a překlady vytváří stroj a mohou být chybné, hlavně u jmen, slangu, hudby za hlasem a když mluví víc lidí naráz. Slang, memy a jména, která často slyšíte – rizz, yyds, jméno streamera –, přidejte do Jména a slang v Nastavení &gt; Řeč, aby se psala po vašem.</translation>
+        <source>Captions and translations are made by machine and can be wrong, most of all with names, slang, music behind a voice and several people talking at once.</source>
+        <translation type="unfinished">Titulky a překlady vytváří stroj a mohou být chybné, hlavně u jmen, slangu, hudby za hlasem a když mluví víc lidí naráz.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -3570,16 +3315,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
         <source>In part. Polyglotic is made for speech: in a song it catches some of the lines sung, and a few come out wrong. Songs work best with Spoken language on Detect: with a language chosen there, a song in another language comes out as a translation into it. Music without words isn&apos;t captioned.</source>
         <translation>Zčásti. Polyglotic je určený pro řeč: z písně zachytí jen některé zpívané řádky a pár z nich vyjde špatně. Písně fungují nejlépe, když je Mluvený jazyk nastavený na Rozpoznat: se zvoleným jazykem vyjde píseň v jiném jazyce jako překlad do něj. Hudba beze slov se netitulkuje.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>When do captions appear?</source>
-        <translation>Kdy se titulky objeví?</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>Instant, the default: words appear as they&apos;re said and may change until the sentence ends. Whole captions shows each finished sentence at once. Steady follows the speaker&apos;s pace with a short delay. Calm waits for words the speech model is sure of. Choose a mode in Settings &gt; Timing or from the caption bar. The longest wait for text is {wait} by default.</source>
-        <translation>Ve výchozím režimu „Okamžité“ se slova zobrazují při vyslovení a mohou se měnit do konce věty. „Celé titulky“ zobrazí dokončenou větu najednou. „Ustálené“ sleduje tempo řeči s mírným zpožděním. „Klidné“ čeká na slova, která řečový model rozpozná s jistotou. Režim zvolte v Nastavení &gt; Časování nebo na liště titulků. Výchozí nejdelší čekání je {wait}.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
@@ -3623,11 +3358,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
         <source>History</source>
         <translation type="unfinished">Historie</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
-        <source>Kept until you delete them</source>
-        <translation type="unfinished">Uchovávají se, dokud je nesmažete</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
@@ -3707,6 +3437,25 @@
         <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
         <source>Start captioning</source>
         <translation type="unfinished">Spustit titulkování</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Kept until you delete them</source>
+        <translation type="unfinished">Uchovávají se, dokud je nesmažete</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Not kept</source>
+        <translation type="unfinished">Neuchovávají se</translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Kept for %n days</source>
+        <translation type="unfinished">
+            <numerusform>Uchovávají se %n den</numerusform>
+            <numerusform>Uchovávají se %n dny</numerusform>
+            <numerusform>Uchovávají se %n dní</numerusform>
+        </translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
@@ -3790,6 +3539,41 @@
 <context>
     <name>Home</name>
     <message>
+        <location filename="../src/polyglotic_desktop/ui_next/alpha_notice.py"/>
+        <source>Sign in</source>
+        <translation>Přihlásit se</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/alpha_notice.py"/>
+        <source>Upgrade</source>
+        <translation>Přejít na vyšší tarif</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/alpha_notice.py"/>
+        <source>Dismiss</source>
+        <translation type="unfinished">Zavřít</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/alpha_notice.py"/>
+        <source>Thank you for testing Polyglotic. Your alpha now runs until {date}.</source>
+        <translation type="unfinished">Děkujeme, že testujete Polyglotic. Vaše alfa verze nyní poběží do {date}.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/alpha_notice.py"/>
+        <source>Sign in with your email to keep the alpha price.</source>
+        <translation type="unfinished">Přihlaste se pomocí e-mailu a zachovejte si cenu pro alfa verzi.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/alpha_notice.py"/>
+        <source>Your alpha has ended. More free listening every day: about an hour or more. Sign in to keep the alpha price.</source>
+        <translation type="unfinished">Vaše alfa verze skončila. Více poslechu zdarma každý den: přibližně hodinu nebo déle. Přihlaste se a zachovejte si cenu pro alfa verzi.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/alpha_notice.py"/>
+        <source>Your alpha has ended. More free listening every day: about an hour or more.</source>
+        <translation type="unfinished">Vaše alfa verze skončila. Více poslechu zdarma každý den: přibližně hodinu nebo déle.</translation>
+    </message>
+    <message>
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
         <source>Polyglotic can&apos;t update itself in this folder. Move it to your Applications folder (~/Applications) and start it from there.</source>
         <translation>Polyglotic se v této složce nemůže sám aktualizovat. Přesuňte ho do své složky Applications (~/Applications) a spusťte ho odtud.</translation>
@@ -3828,16 +3612,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
         <source>Your learning data on this Mac was damaged, so changes aren&apos;t kept on this Mac until you restart Polyglotic. Your saved words then come back from your account.</source>
         <translation>Data učení v tomto Macu byla poškozená, takže se změny v tomto Macu neuchovávají, dokud Polyglotic nerestartujete. Uložená slova se pak vrátí z vašeho účtu.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
-        <source>Sign in</source>
-        <translation>Přihlásit se</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
-        <source>Upgrade</source>
-        <translation>Přejít na vyšší tarif</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/home.py"/>
@@ -4872,11 +4646,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui/app.py"/>
-        <source>Next preset</source>
-        <translation>Další předvolba</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui/app.py"/>
         <source>Caption text bigger</source>
         <translation>Větší text titulků</translation>
     </message>
@@ -4899,6 +4668,66 @@
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
         <source>Type what they said</source>
         <translation>Zapsat, co zaznělo</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Find</source>
+        <translation type="unfinished">Najít</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Back</source>
+        <translation type="unfinished">Zpět</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Rename</source>
+        <translation type="unfinished">Přejmenovat</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Side panel</source>
+        <translation type="unfinished">Postranní panel</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Open in Polyglotic</source>
+        <translation type="unfinished">Otevřít v Polyglotic</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Save</source>
+        <translation type="unfinished">Uložit</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Listen</source>
+        <translation type="unfinished">Poslechnout</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Copy</source>
+        <translation type="unfinished">Kopírovat</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Edit</source>
+        <translation type="unfinished">Upravit</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Show in transcript</source>
+        <translation type="unfinished">Zobrazit v přepisu</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Previous saved line</source>
+        <translation type="unfinished">Předchozí uložený řádek</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Next saved line</source>
+        <translation type="unfinished">Následující uložený řádek</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
@@ -4962,6 +4791,11 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Use it here instead</source>
+        <translation type="unfinished">Použít raději zde</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
         <source>Choose any key or combination, and whether it acts only in Polyglotic&apos;s windows or everywhere. Click a key, then press the one you want.</source>
         <translation type="unfinished">Vyberte libovolnou klávesu nebo kombinaci a zda má platit jen v oknech Polygloticu, nebo všude. Klikněte na pole klávesy a stiskněte požadovanou klávesu.</translation>
     </message>
@@ -4974,6 +4808,21 @@
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
         <source>Every hotkey back to its own key</source>
         <translation>Každá klávesová zkratka zpět na svou klávesu</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>Line keys</source>
+        <translation type="unfinished">Klávesy řádku</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>In a window</source>
+        <translation>V okně</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
+        <source>On a line</source>
+        <translation type="unfinished">Na řádku</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
@@ -5047,23 +4896,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
-        <source>Types what was said, or its translation, from the caption window you&apos;re watching. With no captions, it listens to the speakers chosen in Settings &gt; Speech.</source>
-        <translation>Napíše originál nebo překlad z okna titulků, které sledujete. Pokud titulky nejsou k dispozici, použije výstup zvuku vybraný v Nastavení › Řeč.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
-        <source>Type</source>
-        <translation>Zapsat</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
-        <source>What they said</source>
-        <translation>Co zaznělo</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
-        <source>Its translation</source>
-        <translation>Překlad</translation>
+        <source>Types what was said in the caption window you&apos;re watching. With no captions, it listens to the speakers chosen in Settings &gt; Speech.</source>
+        <translation type="unfinished">Napíše původní text z okna titulků, které sledujete. Pokud titulky nejsou k dispozici, použije výstup zvuku vybraný v Nastavení › Řeč.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
@@ -5127,11 +4961,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
-        <source>In a window</source>
-        <translation>V okně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/hotkeys_card.py"/>
         <source>While a caption window, a transcript or a word&apos;s card is the active window.</source>
         <translation>Když je aktivní okno titulků, přepisu nebo karty slova.</translation>
     </message>
@@ -5182,197 +5011,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/joined_window.py"/>
         <source>Each app&apos;s caption window back at its own place</source>
         <translation>Okno titulků každé aplikace zpět na své místo</translation>
-    </message>
-</context>
-<context>
-    <name>KnownMap</name>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>No change in the last %Ln day(s).</source>
-        <translation>
-            <numerusform>Za poslední %Ln den beze změny.</numerusform>
-            <numerusform>Za poslední %Ln dny beze změny.</numerusform>
-            <numerusform>Za posledních %Ln dní beze změny.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>In the last %Ln day(s): {green} green, {red} red.</source>
-        <translation>
-            <numerusform>Za poslední %Ln den: zelených {green}, červených {red}.</numerusform>
-            <numerusform>Za poslední %Ln dny: zelených {green}, červených {red}.</numerusform>
-            <numerusform>Za posledních %Ln dní: zelených {green}, červených {red}.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Within the about {words} words you know.</source>
-        <translation>V rámci asi {words} slov, která znáte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Past the about {words} words you know.</source>
-        <translation>Za hranicí asi {words} slov, která znáte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Your level isn&apos;t set yet, so that&apos;s a guess.</source>
-        <translation>Úroveň ještě není nastavena, takže je to odhad.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>You said you know it.</source>
-        <translation>Řekli jste, že ho znáte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Known from what you imported.</source>
-        <translation>Známé z toho, co jste importovali.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>A number written in numerals you know.</source>
-        <translation>Číslo zapsané číslicemi, které znáte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>You know the words it&apos;s made of.</source>
-        <translation>Znáte slova, ze kterých se skládá.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Not all the words it&apos;s made of are known.</source>
-        <translation>Ne všechna slova, ze kterých se skládá, jsou známá.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>In your deck.</source>
-        <translation>Ve vašem balíčku.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Looked up twice, so new to you for now.</source>
-        <translation>Vyhledáno dvakrát, takže je pro vás zatím nové.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>You said it&apos;s new to you.</source>
-        <translation>Řekli jste, že je pro vás nové.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Nothing says how common it is.</source>
-        <translation>Nic neříká, jak je běžné.</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Heard on %n day(s).</source>
-        <translation>
-            <numerusform>Slyšeno během %n dne.</numerusform>
-            <numerusform>Slyšeno během %n dnů.</numerusform>
-            <numerusform>Slyšeno během %n dnů.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Saved.</source>
-        <translation>Uloženo.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Looked up, then heard again without a lookup.</source>
-        <translation>Vyhledáno, pak znovu slyšeno bez vyhledání.</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Looked up in the last %Ln day(s).</source>
-        <translation>
-            <numerusform>Vyhledáno za poslední %Ln den.</numerusform>
-            <numerusform>Vyhledáno za poslední %Ln dny.</numerusform>
-            <numerusform>Vyhledáno za poslední %Ln dní.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Looked up twice since you said you know it.</source>
-        <translation>Vyhledáno dvakrát od chvíle, kdy jste řekli, že ho znáte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>{word} · No. {place}</source>
-        <translation>{word} · č. {place}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>A name, or a word you ignore: not coloured.</source>
-        <translation>Jméno nebo slovo, které ignorujete: bez barvy.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>About {percent} likely you know it.</source>
-        <translation>Asi {percent} šance, že ho znáte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>How well you know the language</source>
-        <translation>Jak dobře znáte jazyk</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Reading the language&apos;s words…</source>
-        <translation>Načítají se slova jazyka…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>This language&apos;s dictionary doesn&apos;t say how common its words are.</source>
-        <translation>Slovník tohoto jazyka neuvádí, jak běžná jsou jeho slova.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Its {count} most common words, one square each, commonest first. Point at a square to see its word and why it&apos;s that colour.</source>
-        <translation>Jeho {count} nejběžnějších slov, každé jeden čtvereček, nejběžnější první. Najeďte na čtvereček a uvidíte slovo a proč má tu barvu.</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>%Ln word(s) green</source>
-        <translation>
-            <numerusform>%Ln slovo zelené</numerusform>
-            <numerusform>%Ln slova zelená</numerusform>
-            <numerusform>%Ln slov zelených</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>%Ln word(s) between</source>
-        <translation>
-            <numerusform>%Ln slovo uprostřed</numerusform>
-            <numerusform>%Ln slova uprostřed</numerusform>
-            <numerusform>%Ln slov uprostřed</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>%Ln word(s) red</source>
-        <translation>
-            <numerusform>%Ln slovo červené</numerusform>
-            <numerusform>%Ln slova červená</numerusform>
-            <numerusform>%Ln slov červených</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>{share} of what you hear is green, by how often each word is said.</source>
-        <translation>{share} z toho, co slyšíte, je zelené, podle toho, jak často každé slovo zazní.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Red: never met, or far past what you know. The colours between: words you&apos;ve heard or partly know. Green: mastered. A native speaker&apos;s map is all green.</source>
-        <translation>Červená — nikdy nepotkané nebo daleko za tím, co znáte. Barvy mezi tím — slova, která jste slyšeli nebo znáte zčásti. Zelená — zvládnuté. Mapa rodilého mluvčího je celá zelená.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>How well you know {language}</source>
-        <translation>Jak dobře znáte jazyk: {language}</translation>
     </message>
 </context>
 <context>
@@ -5739,16 +5377,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
-        <source>{open} - its words, the check of what you know and its settings.</source>
-        <translation type="unfinished">{open} – slova, ověření znalostí a nastavení.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
-        <source>Open it on Learning</source>
-        <translation>Otevřít v sekci Učení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/lab_panel.py"/>
         <source>Red to green</source>
         <translation>Od červené k zelené</translation>
     </message>
@@ -6061,16 +5689,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/languages.py"/>
-        <source>Mandarin (Simplified characters)</source>
-        <translation>Mandarínština (zjednodušené znaky)</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/languages.py"/>
-        <source>Cantonese (Hong Kong characters)</source>
-        <translation>Kantonština (hongkongské znaky)</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/languages.py"/>
         <source>This sounds like {language}. Always hear it as {language}?</source>
         <translation>Zní to jako {language}. Vždy to slyšet jako jazyk {language}?</translation>
     </message>
@@ -6324,46 +5942,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
         <source>Marked in bulk. Reset takes your level back to: {level}.</source>
         <translation>Označeno hromadně. Obnovení vrátí vaši úroveň na: {level}.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>New words to highlight</source>
-        <translation>Nová slova ke zvýraznění</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Number of words</source>
-        <translation>Počet slov</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Number of new words to highlight</source>
-        <translation>Počet nových slov ke zvýraznění</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>{least} to {most}</source>
-        <translation>{least} až {most}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Highlights every word beyond your level, however rare. Hover or click any word to look it up.</source>
-        <translation>Zvýrazní všechna slova nad vaší úrovní, i ta nejméně běžná. Chcete-li slovo vyhledat, najeďte na něj nebo klikněte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Highlights this many words beyond your level. Rarer words are left alone; hover or click one to look it up.</source>
-        <translation>Zvýrazní tolik slov nad vaší úrovní. Méně běžná slova zůstanou bez zvýraznění. Vyhledáte je najetím nebo kliknutím.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Unlimited</source>
-        <translation>Neomezeně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
-        <source>Custom</source>
-        <translation>Vlastní</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/learning_page.py"/>
@@ -6699,208 +6277,6 @@
     </message>
 </context>
 <context>
-    <name>LearningLoad</name>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Red</source>
-        <translation>Červená</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Orange</source>
-        <translation>Oranžová</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Yellow</source>
-        <translation>Žlutá</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Green</source>
-        <translation>Zelená</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Ready to check</source>
-        <translation>Připraveno ke kontrole</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>{colour}: waiting for room in the next colour</source>
-        <translation>{colour}: čeká na místo v další barvě</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>{colour}: heard {heard} of {needed}</source>
-        <translation>{colour}: slyšeno {heard} z {needed}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>I know this</source>
-        <translation>Tohle znám</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Not yet</source>
-        <translation>Ještě ne</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Add to my load</source>
-        <translation>Přidat do mé dávky</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Learning load</source>
-        <translation>Dávka učení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>An experiment, turned on in {lab}, where you can turn it off.</source>
-        <translation>Experiment, zapnutý v {lab}, kde ho můžete vypnout.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Settings &gt; Lab</source>
-        <translation>Nastavení &gt; Laboratoř</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>In the load</source>
-        <translation>V dávce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Next to enter</source>
-        <translation>Další na řadě</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Graduated</source>
-        <translation>Dokončená</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>I know these</source>
-        <translation>Tato znám</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Not now</source>
-        <translation>Teď ne</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Show more</source>
-        <translation>Zobrazit víc</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Add the next words now</source>
-        <translation>Přidat další slova hned</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>They come in ahead of graduations, and the load grows by them.</source>
-        <translation>Přijdou dřív, než se jiná dokončí, a dávka se o ně zvětší.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Words in the load</source>
-        <translation>Počet slov v dávce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Raise it and the next words come in at once. Lower it and the words heard least leave first; they keep their counts and come back when there is room.</source>
-        <translation>Zvyšte ho a další slova přijdou hned. Snižte ho a nejdřív odejdou slova slyšená nejméně; počty jim zůstanou a vrátí se, až bude místo.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Times heard to change colour</source>
-        <translation>Kolikrát slyšet pro změnu barvy</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Red, orange, yellow, green: a word moves on each time it has been heard this often, then is ready to check.</source>
-        <translation>Červená, oranžová, žlutá, zelená: slovo postoupí pokaždé, když zazní tolikrát, a pak je připraveno ke kontrole.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>What counts as hearing a word</source>
-        <translation>Co se počítá jako slyšení slova</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Every time it is said</source>
-        <translation>Pokaždé, když zazní</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Once a caption</source>
-        <translation>Jednou za titulek</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Once a session</source>
-        <translation>Jednou za sezení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Once a day</source>
-        <translation>Jednou denně</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Only what your PC plays counts, in finished captions - not what you say.</source>
-        <translation>Počítá se jen to, co přehrává váš počítač, v dokončených titulcích - ne to, co říkáte vy.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Only what your Mac plays counts, in finished captions - not what you say.</source>
-        <translation>Počítá se jen to, co přehrává váš počítač, v dokončených titulcích - ne to, co říkáte vy.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>Most words in one colour</source>
-        <translation>Nejvíc slov v jedné barvě</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>No limit</source>
-        <translation>Bez omezení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>For orange, yellow and green. When a colour is full, a word waits in the one before it, the most heard first.</source>
-        <translation>Pro oranžovou, žlutou a zelenou. Když je barva plná, slovo čeká v té předchozí; první postupují nejčastěji slyšená.</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>In your load: {words} of {size}. Ready to check: {ready}. Graduated in the last %Ln day(s): {week}.</source>
-        <translation>
-            <numerusform>Ve vaší dávce: {words} z {size}. Připraveno ke kontrole: {ready}. Dokončeno za poslední %Ln den: {week}.</numerusform>
-            <numerusform>Ve vaší dávce: {words} z {size}. Připraveno ke kontrole: {ready}. Dokončeno za poslední %Ln dny: {week}.</numerusform>
-            <numerusform>Ve vaší dávce: {words} z {size}. Připraveno ke kontrole: {ready}. Dokončeno za posledních %Ln dní: {week}.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>This language&apos;s dictionary has no word frequencies yet, so it has no learning load.</source>
-        <translation>Slovník tohoto jazyka zatím nemá četnosti slov, takže pro něj dávka učení není.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>None yet. A word is ready to check once it has passed green; then one click here says whether you know it.</source>
-        <translation>Zatím žádná. Slovo je připraveno ke kontrole, jakmile projde zelenou; pak jedno kliknutí tady řekne, jestli ho znáte.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>No words here now.</source>
-        <translation>Teď tu žádná slova nejsou.</translation>
-    </message>
-</context>
-<context>
     <name>LevelPicker</name>
     <message>
         <location filename="../src/polyglotic_desktop/ui/level_picker.py"/>
@@ -6945,6 +6321,11 @@
 </context>
 <context>
     <name>LineActions</name>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
+        <source>{name} ({key})</source>
+        <translation type="unfinished">{name} ({key})</translation>
+    </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/line_actions.py"/>
         <source>Unsave caption</source>
@@ -7217,8 +6598,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
-        <source>Learning {language} too?</source>
-        <translation>Učíte se i jazyk {language}?</translation>
+        <source>Learning {language}?</source>
+        <translation type="unfinished">Učíte se jazyk {language}?</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/lookup_card.py"/>
@@ -7420,8 +6801,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
-        <source>Learning</source>
-        <translation>Učení</translation>
+        <source>Languages</source>
+        <translation type="unfinished">Jazyky</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/main.py"/>
@@ -7607,6 +6988,26 @@
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
         <source>Use a permanent email address.</source>
         <translation>Použijte trvalou e-mailovou adresu.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again after {time}, or use an invite code.</source>
+        <translation type="unfinished">Přihlášení e-mailem je dočasně nedostupné. Zkuste to znovu po {time} nebo použijte pozvánkový kód.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in is temporarily unavailable. Try again later, or use an invite code.</source>
+        <translation type="unfinished">Přihlášení e-mailem je dočasně nedostupné. Zkuste to znovu později nebo použijte pozvánkový kód.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>Email sign-in isn’t available in your region yet. Use an invite code instead.</source>
+        <translation type="unfinished">Přihlášení e-mailem zatím není ve vaší oblasti dostupné. Použijte místo něj pozvánkový kód.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
+        <source>The request timed out. Check your connection and try again.</source>
+        <translation type="unfinished">Vypršel časový limit požadavku. Zkontrolujte připojení a zkuste to znovu.</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui/open_beta.py"/>
@@ -7867,26 +7268,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Names and slang</source>
-        <translation>Jména a slang</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>e.g. rizz, no cap, yyds, 鸡你太美, 原神</source>
-        <translation>např. rizz, no cap, yyds, 鸡你太美, 原神</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Slang, memes and names the speech model might mishear, written your way and separated by commas. Used only to recognise speech; the server doesn&apos;t keep them.</source>
-        <translation>Slang, memy a jména, která by model řeči mohl přeslechnout, napsané po vašem a oddělené čárkami. Slouží jen k rozpoznání řeči; server si je neuchovává.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>For example slang - rizz, no cap, yyds (永远的神), 绝绝子; memes - 鸡你太美; a streamer&apos;s name or a game&apos;s - Valorant, 原神. Write each the way you want to see it.</source>
-        <translation>Například slang – rizz, no cap, yyds (永远的神), 绝绝子; memy – 鸡你太美; jméno streamera nebo hry – Valorant, 原神. Každé napište tak, jak ho chcete vidět.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
         <source>Translate into</source>
         <translation>Přeložit do</translation>
     </message>
@@ -7929,151 +7310,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
         <source>For windows translating into {language}, translate {language} lines into:</source>
         <translation>V oknech s překladem do jazyka {language} překládat řádky v jazyce {language} do:</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Timing</source>
-        <translation>Časování</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Caption timing</source>
-        <translation>Časování titulků</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Show the newest word too</source>
-        <translation>Zobrazit i nejnovější slovo</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>A quarter of a second sooner, but the newest word is the one most often corrected. Off: it waits until the next update confirms it.</source>
-        <translation>O čtvrt sekundy dřív, ale nejnovější slovo se opravuje nejčastěji. Vyp.: počká, až ho potvrdí další aktualizace.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Card stack</source>
-        <translation>Balíček karet</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Each line keeps its place, with its translation under it, and the lines roll up together as new ones come. Off: live lines below, earlier lines above.</source>
-        <translation>Každý řádek drží pohromadě s překladem pod ním. S novými řádky se posouvají nahoru společně. Vypnuto: živé řádky dole, dřívější nahoře.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Live lines below, earlier above</source>
-        <translation>Živé řádky dole, dřívější nahoře</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>The lines being spoken stay at the foot of the caption window; each caption moves up, with its translation, once it has been read. Off: one list of captions.</source>
-        <translation>Právě vyslovované řádky zůstávají dole v okně. Po přečtení se každý titulek i s překladem posune nahoru. Vypnuto: titulky v jednom seznamu.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Follow</source>
-        <translation>Sledování</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Both</source>
-        <translation>Obojí</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Acquisition</source>
-        <translation>Osvojování</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>What you read first</source>
-        <translation>Co čtete nejdřív</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Follow: the translation leads, and what was said is smaller. Acquisition: what was said first, its translation a moment after each part. Both: the two together.</source>
-        <translation>Sledování: vede překlad a to, co zaznělo, je menší. Osvojování: nejdřív to, co zaznělo, překlad chvilku po každé části. Obojí: oboje spolu.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Translation after</source>
-        <translation>Překlad po</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>How long after a part is shown its translation appears.</source>
-        <translation>Jak dlouho po zobrazení části se objeví její překlad.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Off</source>
-        <translation>Vypnuto</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Faint ahead</source>
-        <translation>Bledě napřed</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>With the newest word</source>
-        <translation>S nejnovějším slovem</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Words ahead</source>
-        <translation>Slova napřed</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>The words already heard wait in faint text, and each lights up at the speaker&apos;s pace.</source>
-        <translation>Už slyšená slova čekají bledým písmem a každé se rozsvítí v tempu mluvčího.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Live updates every</source>
-        <translation>Živé aktualizace každých</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Shorter: text sooner, and more of it changes.</source>
-        <translation>Kratší doba: text přijde dřív a víc se ho změní.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>The first update waits for a second of speech.</source>
-        <translation>První aktualizace počká na jednu sekundu řeči.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Longest wait for text</source>
-        <translation>Nejdelší čekání na text</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Shorter: text sooner while someone talks on, more half sentences - the same in every timing.</source>
-        <translation>Kratší: text dřív, když někdo mluví dál, víc polovičních vět – stejné při každém časování.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Text can still change for</source>
-        <translation>Text se ještě může měnit po dobu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>How long words on screen can still be corrected as more is heard. Shorter: fewer words change while you read, and more mistakes stay - most of all with live updates faster than every second.</source>
-        <translation>Jak dlouho se mohou slova na obrazovce opravovat podle další řeči. Při kratší době se toho při čtení méně mění, ale zůstane víc chyb, hlavně při živé aktualizaci častější než jednou za sekundu.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>A dim line comes first if the speaker talks on for {seconds} seconds.</source>
-        <translation>Nejdřív přijde bledý řádek, pokud mluvčí mluví dál {seconds} s.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Longest wait for text, below, is shorter, so text still comes every {seconds}.</source>
-        <translation>Nastavení Nejdelší čekání na text níže má kratší dobu. Text se proto stále zobrazí každých {seconds}.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
@@ -8189,6 +7425,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
         <source>Word links</source>
         <translation>Propojení slov</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
+        <source>Off</source>
+        <translation>Vypnuto</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
@@ -8347,16 +7588,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>Learning load</source>
-        <translation>Dávka učení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
-        <source>The words you&apos;re learning now, coloured as in the Lab&apos;s Learning load.</source>
-        <translation>Právě učená slova v barvách podle nastavení Dávka učení v Laboratoři.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
         <source>Saved words</source>
         <translation>Uložená slova</translation>
     </message>
@@ -8450,6 +7681,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
         <source>Romaji</source>
         <translation>Rómadži</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
+        <source>Both</source>
+        <translation>Obojí</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/panels.py"/>
@@ -8760,589 +7996,6 @@
     </message>
 </context>
 <context>
-    <name>Presets</name>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Everyday</source>
-        <translation>Každodenní</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Conversation</source>
-        <translation>Konverzace</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Video, film &amp; TV</source>
-        <translation>Video, filmy a TV</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Learning</source>
-        <translation>Učení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Custom</source>
-        <translation>Vlastní</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Every helper on: the app&apos;s defaults</source>
-        <translation>Všechny pomůcky jsou zapnuté podle výchozího nastavení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Conversations: your speech too</source>
-        <translation type="unfinished">Konverzace a chaty: i vaše řeč</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Subtitles along the bottom, large</source>
-        <translation>Velké titulky dole na obrazovce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Word links and fewer word introductions</source>
-        <translation>Propojení slov a méně nových slov k učení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Your settings from before presets</source>
-        <translation>Vaše nastavení z doby před předvolbami</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>One of your own</source>
-        <translation>Vaše vlastní</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Both</source>
-        <translation>Obojí</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Original only</source>
-        <translation>Jen originál</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Translation only</source>
-        <translation>Jen překlad</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Preset: {name}</source>
-        <translation>Předvolba: {name}</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>%n change(s) not saved</source>
-        <translation>
-            <numerusform>%n změna neuložena</numerusform>
-            <numerusform>%n změny neuloženy</numerusform>
-            <numerusform>%n změn neuloženo</numerusform>
-        </translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Now {name}. Changes to {before} weren&apos;t saved.</source>
-        <translation>Nyní {name}. Změny v {before} nebyly uloženy.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Changes to {name} discarded.</source>
-        <translation>Změny v {name} zahozeny.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>{name} is back to its defaults.</source>
-        <translation>{name}: výchozí nastavení obnoveno.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>{name} deleted.</source>
-        <translation>Smazáno: {name}.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Save changes to {name}</source>
-        <translation>Uložit změny do {name}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Save as new preset…</source>
-        <translation>Uložit jako novou předvolbu…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Discard changes</source>
-        <translation>Zahodit změny</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Restore {name}&apos;s defaults</source>
-        <translation>Obnovit výchozí nastavení předvolby {name}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Undo</source>
-        <translation>Zpět</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Preset</source>
-        <translation>Předvolba</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Show</source>
-        <translation>Zobrazit</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Lines shown</source>
-        <extracomment>How many subtitle lines remain on screen in Video mode.</extracomment>
-        <translation>Počet zobrazených řádků</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Helpers</source>
-        <translation>Pomůcky</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Word links</source>
-        <translation>Propojení slov</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Quiet view</source>
-        <translation>Tlumené zobrazení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Readings</source>
-        <translation>Výslovnost</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Pinyin, Jyutping or a respelling over the words</source>
-        <translation>Pinyin, jyutping nebo přepis výslovnosti nad slovy</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Rename…</source>
-        <translation>Přejmenovat…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Delete</source>
-        <translation>Smazat</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Customise presets…</source>
-        <translation>Upravit předvolby…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>Edit, rename, reset or add presets in Settings</source>
-        <translation>Upravit, přejmenovat, obnovit nebo přidat předvolby v Nastavení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Preset: {name} · {not_saved}</source>
-        <translation>Předvolba: {name} · {not_saved}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Using the preset {name}</source>
-        <translation>Používá se předvolba {name}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>The new preset&apos;s name</source>
-        <translation>Název nové předvolby</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Save</source>
-        <translation>Uložit</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Cancel</source>
-        <translation>Zrušit</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Save as new preset:</source>
-        <translation>Uložit jako novou předvolbu:</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Save to {name}</source>
-        <translation>Uložit do {name}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Five of your own at most: delete one first</source>
-        <translation>Nejvýš pět vlastních: nejdřív jednu smažte</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>On</source>
-        <translation>Zapnuto</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Off</source>
-        <translation>Vypnuto</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>{percent}%</source>
-        <translation>{percent} %</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Never</source>
-        <translation>Nikdy</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>{seconds} s</source>
-        <translation>{seconds} s</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>On hover</source>
-        <translation>Při najetí</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Underline</source>
-        <translation>Podtržení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Arrows</source>
-        <translation>Šipky</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>None</source>
-        <translation>Žádné</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Follow</source>
-        <translation>Sledování</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Acquisition</source>
-        <translation>Osvojování</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Steady</source>
-        <translation>Ustálené</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Whole captions</source>
-        <translation>Celé titulky</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Instant</source>
-        <translation>Okamžité</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Calm</source>
-        <translation>Klidné</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>The default</source>
-        <translation>Výchozí</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Soft shadow</source>
-        <translation>Jemný stín</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Outline</source>
-        <translation>Obrys</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Faint ahead</source>
-        <translation>Bledě napřed</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>With the newest word</source>
-        <translation>S nejnovějším slovem</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>A few</source>
-        <translation>Několik</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Every new word</source>
-        <translation>Každé nové slovo</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Each window&apos;s own</source>
-        <translation>Podle každého okna</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Custom choices</source>
-        <translation>Vlastní volby</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Default choices</source>
-        <translation>Výchozí volby</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>What was said</source>
-        <translation>Co zaznělo</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>The translation</source>
-        <translation>Překlad</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Show the language</source>
-        <translation>Zobrazit jazyk</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Show the source</source>
-        <translation>Zobrazit zdroj</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Fade after silence</source>
-        <translation>Skrýt po odmlce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Readings only past what you know</source>
-        <translation>Výslovnost jen nad rámec toho, co znáte</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Word introductions</source>
-        <translation>Představování slov</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>How many word introductions</source>
-        <translation>Kolik slov představovat</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Panel: how solid</source>
-        <translation>Panel: plnost</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>What was said&apos;s colour</source>
-        <translation>Barva toho, co zaznělo</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>The translation&apos;s colour</source>
-        <translation>Barva překladu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>The panel&apos;s colour</source>
-        <translation>Barva panelu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Around the letters</source>
-        <translation>Kolem písmen</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Thickness</source>
-        <translation>Tloušťka</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Contrast</source>
-        <translation>Kontrast</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Vibrance</source>
-        <translation>Živost</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Caption timing</source>
-        <translation>Časování titulků</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>What you read first</source>
-        <translation>Co čtete nejdřív</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Translation after</source>
-        <translation>Překlad po</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Show the newest word too</source>
-        <translation>Zobrazit i nejnovější slovo</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Words ahead</source>
-        <translation>Slova napřed</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Live lines below, earlier above</source>
-        <translation>Živé řádky dole, dřívější nahoře</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Card stack</source>
-        <translation>Balíček karet</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Subtitles along the bottom</source>
-        <translation>Titulky dole na obrazovce</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Subtitles&apos; text size</source>
-        <translation>Velikost textu titulků</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Subtitles&apos; width</source>
-        <translation>Šířka titulků</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>My speech</source>
-        <translation>Moje řeč</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Lyrics</source>
-        <translation>Texty písní</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Window languages</source>
-        <translation>Jazyky okna</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Second languages</source>
-        <translation>Druhé jazyky</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Presets</source>
-        <translation>Předvolby</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Pick one for what you&apos;re doing, here or on a caption window&apos;s bar. Changes on the bar are saved to the preset; changes here need Save.</source>
-        <translation>Předvolbu si vyberte tady nebo na liště okna titulků. Změny na liště se uloží do předvolby automaticky. Změny zde potvrďte tlačítkem Uložit.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>New preset</source>
-        <translation>Nová předvolba</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>The captions as they are now, as a preset of your own</source>
-        <translation>Titulky tak, jak jsou teď, jako vaše vlastní předvolba</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>In use</source>
-        <translation>Používá se</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Use</source>
-        <translation>Použít</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Use {name}</source>
-        <translation>Použít předvolbu {name}</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>The preset in use</source>
-        <translation>Používaná předvolba</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Its name</source>
-        <translation>Název</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>What it changes</source>
-        <translation>Co mění</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>What it changes from the app&apos;s defaults</source>
-        <translation>Co mění oproti výchozímu nastavení aplikace</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>What it changes from Everyday</source>
-        <translation>Co mění oproti předvolbě Každodenní</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Nothing yet.</source>
-        <translation>Zatím nic.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Back to the app&apos;s defaults</source>
-        <translation>Zpět na výchozí nastavení aplikace</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/presets_card.py"/>
-        <source>Your changes to it go; its built-in settings stay</source>
-        <translation>Vaše úpravy se smažou a obnoví se výchozí nastavení předvolby</translation>
-    </message>
-</context>
-<context>
     <name>ProblemReport</name>
     <message>
         <location filename="../src/polyglotic_desktop/ui/problem_report.py"/>
@@ -9503,23 +8156,8 @@
     <name>SavedSentences</name>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play</source>
-        <translation type="unfinished">Přehrát</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Play saved sentence aloud</source>
-        <translation type="unfinished">Přečíst uloženou větu nahlas</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
         <source>Move to…</source>
         <translation>Přesunout do…</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
-        <source>Remove</source>
-        <translation>Odebrat</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentence_row.py"/>
@@ -9626,18 +8264,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
-        <source>Restore as heard</source>
+        <source>Also fix it in the transcript</source>
+        <translation type="unfinished">Opravit i v přepisu</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
+        <source>Back to as heard</source>
         <translation type="unfinished">Obnovit, jak zaznělo</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
-        <source>Stop</source>
-        <translation type="unfinished">Zastavit</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
-        <source>Stop saved sentence</source>
-        <translation type="unfinished">Zastavit uloženou větu</translation>
     </message>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui_next/saved_sentences.py"/>
@@ -9960,11 +8593,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>A few parts change at the next start.</source>
-        <translation>Některé části se změní při příštím spuštění.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
         <source>Updates</source>
         <translation>Aktualizace</translation>
     </message>
@@ -9990,18 +8618,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Start at sign-in</source>
-        <translation>Spuštění po přihlášení</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
         <source>Start Polyglotic when you sign in to your computer</source>
         <translation>Spouštět Polyglotic po přihlášení k počítači</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Ready to caption from the moment you sign in.</source>
-        <translation>Titulky jsou připravené hned od přihlášení.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
@@ -10017,16 +8635,6 @@
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
         <source>Want to help build Polyglotic?</source>
         <translation>Chcete pomoct budovat Polyglotic?</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Text size</source>
-        <translation>Velikost textu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Menus, buttons, this window and word cards. Captions keep their own size: A- and A+ on each caption window and transcript.</source>
-        <translation>Platí pro nabídky, tlačítka, toto okno a karty slov. Velikost titulků změníte tlačítky A− a A+ v každém okně titulků nebo přepisu.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
@@ -10047,6 +8655,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
         <source>Largest</source>
         <translation>Největší</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Text size</source>
+        <translation>Velikost textu</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
@@ -10151,41 +8764,6 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Dictation&apos;s language</source>
-        <translation>Jazyk diktování</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Language</source>
-        <translation>Jazyk</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Choose a language or use {detect} for when your speech isn&apos;t captioned.</source>
-        <translation>Vyberte jazyk pro diktování bez titulků vlastní řeči, nebo použijte volbu {detect}.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>The tray&apos;s menu switches it too.</source>
-        <translation>Přepnout to jde i v nabídce oznamovací oblasti.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>The menu bar&apos;s menu switches it too.</source>
-        <translation>Přepnout to jde i v nabídce v řádku nabídek.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Australian spelling</source>
-        <translation>Australský pravopis</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>English comes out as colour, centre and organise.</source>
-        <translation>Angličtina vyjde jako colour, centre a organise.</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
         <source>Polyglotic isn&apos;t allowed to type into other apps, so nothing you say is typed. In System Settings, open Privacy &amp; Security, then Accessibility, and turn on Polyglotic.</source>
         <extracomment>macOS System Settings&apos; own names: keep them as the Mac shows them</extracomment>
         <translation>Polyglotic nemá povoleno psát do jiných aplikací, takže se nic z toho, co řeknete, nenapíše. V Nastavení systému otevřete „Soukromí a zabezpečení“, potom „Zpřístupnění“ a zapněte Polyglotic.</translation>
@@ -10212,14 +8790,58 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Presets</source>
-        <extracomment>Settings&apos; section of the presets for use cases (conversation, video...)</extracomment>
-        <translation>Předvolby</translation>
+        <source>App language</source>
+        <translation>Jazyk aplikace</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>Look</source>
-        <translation>Vzhled</translation>
+        <source>A few parts change at the next start.</source>
+        <translation>Některé části se změní při příštím spuštění.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>App text size</source>
+        <translation type="unfinished">Velikost textu aplikace</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Menus, buttons, this window and word cards. Captions keep their own size: A- and A+ on each caption window and transcript.</source>
+        <translation>Platí pro nabídky, tlačítka, toto okno a karty slov. Velikost titulků změníte tlačítky A− a A+ v každém okně titulků nebo přepisu.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Caption contrast</source>
+        <translation type="unfinished">Kontrast titulků</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Keyboard shortcuts</source>
+        <translation type="unfinished">Klávesové zkratky</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Keep sessions</source>
+        <translation type="unfinished">Uchovávat relace</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Recording mode</source>
+        <translation type="unfinished">Režim nahrávání</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Own-speech appearance</source>
+        <translation type="unfinished">Vzhled vlastní řeči</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Readings and links</source>
+        <translation type="unfinished">Výslovnost a propojení</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>All settings</source>
+        <translation type="unfinished">Všechna nastavení</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
@@ -10229,8 +8851,12 @@
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
         <source>Readings</source>
-        <extracomment>Settings&apos; section of reading lines over captions - pinyin above Chinese, Jyutping above Cantonese</extracomment>
         <translation>Výslovnost</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
+        <source>Look</source>
+        <translation>Vzhled</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
@@ -10259,8 +8885,8 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
-        <source>App language</source>
-        <translation>Jazyk aplikace</translation>
+        <source>Back to Settings</source>
+        <translation type="unfinished">Zpět do Nastavení</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/settings_page.py"/>
@@ -10532,46 +9158,6 @@
         <source>Open in Polyglotic</source>
         <translation type="unfinished">Otevřít v Polyglotic</translation>
     </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>This session</source>
-        <translation type="unfinished">Tato relace</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>Close panel</source>
-        <translation type="unfinished">Zavřít panel</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>Pop out</source>
-        <translation type="unfinished">Odpojit</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>Saved</source>
-        <translation type="unfinished">Uložené</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>Find in transcript</source>
-        <translation type="unfinished">Najít v přepisu</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>Transcript</source>
-        <translation type="unfinished">Přepis</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>All</source>
-        <translation>Vše</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/panel/side_panel.py"/>
-        <source>Save a caption to keep it here</source>
-        <translation>Uložte titulek, aby zde zůstal</translation>
-    </message>
 </context>
 <context>
     <name>SignInDialog</name>
@@ -10840,24 +9426,16 @@
     </message>
 </context>
 <context>
-    <name>SpokenNudge</name>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/spoken_nudge.py"/>
-        <source>Yes</source>
-        <translation>Ano</translation>
-    </message>
-    <message>
-        <location filename="../src/polyglotic_desktop/ui_next/spoken_nudge.py"/>
-        <source>Not now</source>
-        <translation>Teď ne</translation>
-    </message>
-</context>
-<context>
     <name>TranscriptWindow</name>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/session_page.py"/>
         <source>Back</source>
         <translation type="unfinished">Zpět</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_menus.py"/>
+        <source>Original only (no translation)</source>
+        <translation>Jen originál (bez překladu)</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
@@ -10878,6 +9456,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
         <source>No matches.</source>
         <translation>Žádné shody.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Nothing saved yet - press {key} on a caption to save it.</source>
+        <translation type="unfinished">Zatím nic uloženého – titulek uložíte stisknutím {key}.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
@@ -10906,6 +9489,16 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Transcript</source>
+        <translation type="unfinished">Přepis</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Saved ({count})</source>
+        <translation type="unfinished">Uloženo ({count})</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
         <source>Previous saved line</source>
         <translation type="unfinished">Předchozí uložený řádek</translation>
     </message>
@@ -10926,13 +9519,13 @@
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
-        <source>Original only (no translation)</source>
-        <translation>Jen originál (bez překladu)</translation>
+        <source>Pop out</source>
+        <translation type="unfinished">Oddělit</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
-        <source>Caption timing - for every window</source>
-        <translation>Časování titulků – pro všechna okna</translation>
+        <source>Pop out transcript</source>
+        <translation type="unfinished">Oddělit přepis</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
@@ -10983,6 +9576,16 @@
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
         <source>Settings</source>
         <translation>Nastavení</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Attach</source>
+        <translation type="unfinished">Připojit</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
+        <source>Attach transcript</source>
+        <translation type="unfinished">Připojit přepis</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/transcript_window.py"/>
@@ -11133,6 +9736,11 @@
         <location filename="../src/polyglotic_desktop/main.py"/>
         <source>Local prices are unavailable.</source>
         <translation>Místní ceny nejsou dostupné.</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/main.py"/>
+        <source>{plan} is on.</source>
+        <translation type="unfinished">{plan} je aktivní.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -11423,7 +10031,8 @@
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
         <source>A daily free allowance: about 20 minutes of listening.*
 *Available while capacity allows. The amount can vary and may be less at busy times.</source>
-        <translation type="unfinished">Denní bezplatný příděl: přibližně 20 minut poslechu.* *K dispozici podle aktuální kapacity. Doba se může lišit a ve špičce může být kratší.</translation>
+        <translation type="unfinished">Denní bezplatný příděl: přibližně 20 minut poslechu.*
+*K dispozici podle aktuální kapacity. Doba se může lišit a ve špičce může být kratší.</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/upgrade.py"/>
@@ -12026,6 +10635,11 @@
         <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
         <source>Ignored</source>
         <translation>Ignorované</translation>
+    </message>
+    <message>
+        <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>
+        <source>Add your note</source>
+        <translation type="unfinished">Přidejte poznámku</translation>
     </message>
     <message>
         <location filename="../src/polyglotic_desktop/ui_next/word_table.py"/>

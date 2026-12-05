@@ -15,10 +15,10 @@ import pytest
 
 from polyglotic_desktop.core.listening.sources import Source, SourceId
 from polyglotic_desktop.core.listening.timing import (
-    BREATH_CUTS,
     FINAL_MAX_SEC,
     FRAGMENT_SEC,
     FRAME_SEC,
+    INSTANT_BREATH,
     JOIN_GAP_SEC,
     LIVE_SECTION_SEC,
     ONSET_LEAD_IN_SEC,
@@ -705,7 +705,31 @@ def test_a_short_sound_not_sent_doesnt_shorten_the_lead_in() -> None:
 # -- Caption modes (polyglotic-hq DECISIONS.md #4, project 064) ----------------
 
 
-def mode_timing(mode: CaptionMode, chosen: float = 1.5) -> CaptionTiming:
+@dataclasses.dataclass(frozen=True)
+class Retired:
+    """A caption mode 0.2.0 retired (polyglotic-hq DECISIONS #325), as its
+    rules and interval: the timing machine still runs them - no live
+    updates, a hangover, the growing schedule - as the rule cases do."""
+
+    rules: TimingRules
+    interval: float | None
+
+    def live_update_interval(self, chosen: float) -> float | None:
+        return self.interval
+
+
+_WHOLE_RULES = TimingRules(
+    silence_hangover=0.6,
+    breath_cut=BreathCut(after=3.0, pause=0.3, limit=6.0),
+    join_only_under=FRAGMENT_SEC,
+)
+WHOLE = Retired(_WHOLE_RULES, None)
+"""0.1.x's Whole captions (Steady): each caption once, finished."""
+PREVIEW = Retired(dataclasses.replace(_WHOLE_RULES, schedule=LiveSchedule.GROWING), 1.5)
+"""0.1.x's Quick preview: Whole captions on the growing schedule."""
+
+
+def mode_timing(mode: CaptionMode | Retired, chosen: float = 1.5) -> CaptionTiming:
     return make_rules_timing(mode.live_update_interval(chosen), mode.rules)
 
 
@@ -723,7 +747,7 @@ def test_steady_is_each_caption_once_finished_at_a_0_6s_pause() -> None:
     (the proof of concept waited 0.8s), and the 2.2s caption before it is
     a sentence, not a fragment, so nothing is joined onto it. (Short of
     the breath cut's 3s: from there a 0.3s pause finishes it.)"""
-    timing = mode_timing(CaptionMode.WHOLE)
+    timing = mode_timing(WHOLE)
     timing.add_source(APP)
     decided: list[tuple[float, Decision]] = []
     for end, speech in frames(SENTENCE_THEN_MORE):
@@ -748,12 +772,12 @@ def test_steady_cuts_long_speech_at_a_breath_after_3s() -> None:
         (1.5, False),
     ]
     first, second = requests(
-        run(mode_timing(CaptionMode.WHOLE), {APP: pattern}), SpeechKind.FINISHED
+        run(mode_timing(WHOLE), {APP: pattern}), SpeechKind.FINISHED
     )
     assert first.speech_end == pytest.approx(T0 + 4.2, abs=FRAME_SEC)
     assert second.caption_id != first.caption_id and second.replaces == ()
     nonstop = run(
-        mode_timing(CaptionMode.WHOLE),
+        mode_timing(WHOLE),
         {APP: [(0.5, False), (17.0, True), (1.0, False)]},
     )
     assert [round(span(f)) for f in requests(nonstop, SpeechKind.FINISHED)][:2] == [
@@ -766,7 +790,7 @@ def test_continuous_speech_is_never_8s_without_a_caption() -> None:
     """The user's F34 in Steady (polyglotic-hq 268, from 243's phase 2):
     in continuous speech - no pause long enough for a breath - a caption
     arrives every 6s, not every 8s, in Steady and Quick preview alike."""
-    for mode in (CaptionMode.WHOLE, CaptionMode.PREVIEW):
+    for mode in (WHOLE, PREVIEW):
         timing = mode_timing(mode)
         timing.add_source(APP)
         shown = [T0 + 0.5]
@@ -785,7 +809,7 @@ def test_quick_preview_s_first_live_update_is_1_5s_in_replaced_by_the_finished()
     whatever the learner's live-update interval - under the caption's id,
     so the finished caption replaces it."""
     out = run(
-        mode_timing(CaptionMode.PREVIEW, chosen=0.5),
+        mode_timing(PREVIEW, chosen=0.5),
         {APP: [(0.5, False), (2.5, True), (1.5, False)]},
     )
     (live,) = requests(out, SpeechKind.LIVE)
@@ -793,20 +817,16 @@ def test_quick_preview_s_first_live_update_is_1_5s_in_replaced_by_the_finished()
     assert live.speech_end - FIRST_FRAME == pytest.approx(1.5, abs=FRAME_SEC)
     assert finished.caption_id == live.caption_id
     assert out.index(live) < out.index(finished)
-    # Its rules are Steady's, on the growing schedule (260)
-    assert CaptionMode.PREVIEW.rules == dataclasses.replace(
-        CaptionMode.WHOLE.rules, schedule=LiveSchedule.GROWING
-    )
 
 
 @pytest.mark.parametrize("mode", list(CaptionMode))
 def test_each_mode_s_breath_cut_is_tuned_in_one_place(mode: CaptionMode) -> None:
-    """polyglotic-hq 260: `BREATH_CUTS` is where a mode's breath cut is
+    """polyglotic-hq 260: `INSTANT_BREATH` is where the breath cut is
     tuned; the mode's rules follow it. 3/0.3/6 since 268 (243's phase 2:
     021's 4/0.3/8 showed nothing for 8.2s at a time in continuous
     speech) - Live updates too, since 296 (decision 0088)."""
-    assert mode.rules.breath_cut is BREATH_CUTS[mode]
-    assert BREATH_CUTS[mode] == BreathCut(after=3.0, pause=0.3, limit=6.0)
+    assert mode.rules.breath_cut is INSTANT_BREATH
+    assert BreathCut(after=3.0, pause=0.3, limit=6.0) == INSTANT_BREATH
 
 
 def test_live_updates_finish_unbroken_speech_in_pieces() -> None:
@@ -855,7 +875,7 @@ def test_quick_preview_keeps_updating_through_long_speech() -> None:
     again in each piece a breath cut starts (since 268 the cut's 6s limit
     comes before the schedule's 6s)."""
     out = run(
-        mode_timing(CaptionMode.PREVIEW),
+        mode_timing(PREVIEW),
         {APP: [(0.5, False), (5.5, True), (1.5, False)]},
     )
     lives = requests(out, SpeechKind.LIVE)
@@ -865,7 +885,7 @@ def test_quick_preview_keeps_updating_through_long_speech() -> None:
     assert {live.caption_id for live in lives} == {finished.caption_id}
     # nonstop past the breath cut's limit (6s): each piece updates again
     nonstop = run(
-        mode_timing(CaptionMode.PREVIEW),
+        mode_timing(PREVIEW),
         {APP: [(0.5, False), (14.0, True), (1.5, False)]},
     )
     lives = requests(nonstop, SpeechKind.LIVE)
@@ -886,7 +906,6 @@ def test_live_updates_are_the_proof_of_concepts_timing_at_the_chosen_interval() 
     rules = CaptionMode.INSTANT.rules
     assert rules.silence_hangover == SILENCE_HANGOVER_SEC
     assert CaptionMode.INSTANT.live_update_interval(1.0) == 1.0
-    assert CaptionMode.WHOLE.live_update_interval(1.0) is None
 
 
 @pytest.mark.parametrize("mode", list(CaptionMode))
@@ -918,7 +937,7 @@ def test_the_mode_can_change_while_listening() -> None:
     timing = mode_timing(CaptionMode.INSTANT)
     pattern: Pattern = [(0.5, False), (5.0, True), (1.5, False)]
     assert requests(run(timing, {APP: pattern}), SpeechKind.LIVE)
-    timing.change(CaptionMode.WHOLE.rules, None)
+    timing.change(WHOLE.rules, None)
     out = []
     for end, speech in frames(pattern, start=T0 + 10):
         out.extend(timing.frame(APP.id, end, speech))
@@ -931,7 +950,7 @@ def test_hearing_is_speech_under_way_long_enough_to_send() -> None:
     """What the listening mark shows is being heard: a source whose speech
     has gone on long enough to be sent (not a blip), until its pause has
     passed; nothing while paused."""
-    timing = mode_timing(CaptionMode.WHOLE)
+    timing = mode_timing(WHOLE)
     timing.add_source(APP)
     heard: list[tuple[float, frozenset[SourceId]]] = []
     for end, speech in frames([(0.5, False), (2.0, True), (1.0, False)]):
@@ -941,7 +960,7 @@ def test_hearing_is_speech_under_way_long_enough_to_send() -> None:
     assert under_way[0] == pytest.approx(0.5 + 0.4, abs=2 * FRAME_SEC)
     assert under_way[-1] == pytest.approx(2.5 + 0.6, abs=2 * FRAME_SEC)
     assert under_way == [at for at, _ in heard if under_way[0] <= at <= under_way[-1]]
-    blip = mode_timing(CaptionMode.WHOLE)
+    blip = mode_timing(WHOLE)
     blip.add_source(APP)
     for end, speech in frames([(0.5, False), (0.3, True), (1.0, False)]):
         blip.frame(APP.id, end, speech)
@@ -971,7 +990,7 @@ WITH_BREATHS: Pattern = [  # a talker who rarely stops: breaths, one short pause
 
 
 def waiting_timing(
-    mode: CaptionMode, max_wait: float | None, chosen: float = 1.5
+    mode: CaptionMode | Retired, max_wait: float | None, chosen: float = 1.5
 ) -> CaptionTiming:
     ids = (CaptionId(f"c{i}") for i in itertools.count(1))
     return CaptionTiming(
@@ -1004,15 +1023,15 @@ def longest_without_text(timing: CaptionTiming, pattern: Pattern) -> float:
 @pytest.mark.parametrize(
     ("mode", "chosen"),
     [
-        (CaptionMode.WHOLE, 1.5),
-        (CaptionMode.PREVIEW, 1.5),
+        (WHOLE, 1.5),
+        (PREVIEW, 1.5),
         (CaptionMode.INSTANT, 1.5),
         (CaptionMode.INSTANT, 10.0),  # a long interval chosen
     ],
 )
 @pytest.mark.parametrize("pattern", [NONSTOP, WITH_BREATHS], ids=["nonstop", "breaths"])
 def test_no_mode_runs_longer_than_the_longest_wait_without_text(
-    mode: CaptionMode, chosen: float, max_wait: float, pattern: Pattern
+    mode: CaptionMode | Retired, chosen: float, max_wait: float, pattern: Pattern
 ) -> None:
     """The user, 2026-11-11: "I just don't want these super long extended
     monologues causing the captioning to completely stop ... max 3s or
@@ -1028,10 +1047,10 @@ def test_steady_s_provisional_line_comes_at_the_longest_wait_and_no_sooner() -> 
     no live update at all; one that runs on gets one at the wait, under
     its own id, so the finished caption replaces it - and in nonstop speech
     one in each 6s piece the breath cut makes."""
-    short = run(waiting_timing(CaptionMode.WHOLE, 3.0), {APP: SENTENCE_THEN_MORE})
+    short = run(waiting_timing(WHOLE, 3.0), {APP: SENTENCE_THEN_MORE})
     assert requests(short, SpeechKind.LIVE) == []
     out = run(
-        waiting_timing(CaptionMode.WHOLE, 3.0),
+        waiting_timing(WHOLE, 3.0),
         {APP: [(0.5, False), (4.0, True), (1.5, False)]},
     )
     (live,) = requests(out, SpeechKind.LIVE)
@@ -1039,7 +1058,7 @@ def test_steady_s_provisional_line_comes_at_the_longest_wait_and_no_sooner() -> 
     assert live.speech_end - FIRST_FRAME == pytest.approx(3.0, abs=FRAME_SEC)
     assert live.caption_id == finished.caption_id
     assert out.index(live) < out.index(finished)
-    nonstop = run(waiting_timing(CaptionMode.WHOLE, 3.0), {APP: NONSTOP})
+    nonstop = run(waiting_timing(WHOLE, 3.0), {APP: NONSTOP})
     pieces = requests(nonstop, SpeechKind.FINISHED)
     lives = requests(nonstop, SpeechKind.LIVE)
     assert [round(span(p)) for p in pieces][:4] == [6, 6, 6, 6]
@@ -1054,9 +1073,9 @@ def test_steady_s_provisional_line_comes_at_the_longest_wait_and_no_sooner() -> 
 def test_a_longer_wait_gives_steady_fewer_lines() -> None:
     """At 6s, Steady's breath cut comes first: no provisional lines in
     nonstop speech, as before 277. At 2s, two in each 6s piece."""
-    six = run(waiting_timing(CaptionMode.WHOLE, 6.0), {APP: NONSTOP})
+    six = run(waiting_timing(WHOLE, 6.0), {APP: NONSTOP})
     assert requests(six, SpeechKind.LIVE) == []
-    two = run(waiting_timing(CaptionMode.WHOLE, 2.0), {APP: NONSTOP})
+    two = run(waiting_timing(WHOLE, 2.0), {APP: NONSTOP})
     first = requests(two, SpeechKind.FINISHED)[0]
     assert (
         len(
@@ -1085,7 +1104,7 @@ def test_live_updates_at_a_long_interval_still_update_within_the_wait() -> None:
 def test_the_pace_hint_stretches_the_wait_too() -> None:
     """A busy server's pace hint holds back every live update, the longest
     wait's too; finished captions never wait."""
-    timing = waiting_timing(CaptionMode.WHOLE, 3.0)
+    timing = waiting_timing(WHOLE, 3.0)
     timing.pace_hint = 5.0
     assert timing.paced_max_wait == 5.0
     out = run(timing, {APP: [(0.5, False), (5.5, True), (1.5, False)]})
@@ -1093,12 +1112,6 @@ def test_the_pace_hint_stretches_the_wait_too() -> None:
     assert live.speech_end - FIRST_FRAME == pytest.approx(5.0, abs=FRAME_SEC)
     timing.pace_hint = 2.0  # shorter than the learner's: theirs stands
     assert timing.paced_max_wait == 3.0
-
-
-def test_steady_and_quick_preview_lines_are_provisional() -> None:
-    assert CaptionMode.WHOLE.provisional_lines
-    assert CaptionMode.PREVIEW.provisional_lines
-    assert not CaptionMode.INSTANT.provisional_lines
 
 
 def test_after_the_first_second_live_updates_come_at_the_interval_chosen() -> None:
@@ -1140,7 +1153,7 @@ def test_a_cut_at_the_limit_falls_at_the_quietest_moment_before_it() -> None:
     """A tester's fast video (291): Steady cut it at 6.02s, mid-word. The
     quietest moment of the 1.5s before the limit - here a 0.1s dip 5.2s
     in - is where it's cut, and the next caption starts there."""
-    out = run_levels(mode_timing(CaptionMode.WHOLE), 9.0, quiet=[(5.2, 0.1)])
+    out = run_levels(mode_timing(WHOLE), 9.0, quiet=[(5.2, 0.1)])
     first, second = requests(out, SpeechKind.FINISHED)
     dip = FIRST_FRAME + 5.2 - 0.012  # the dip, on the frames' clock
     assert first.speech_end == pytest.approx(dip + 0.05, abs=2 * FRAME_SEC)
@@ -1148,7 +1161,7 @@ def test_a_cut_at_the_limit_falls_at_the_quietest_moment_before_it() -> None:
 
 
 def test_a_dip_before_the_last_1_5s_isnt_where_it_is_cut() -> None:
-    out = run_levels(mode_timing(CaptionMode.WHOLE), 9.0, quiet=[(3.5, 0.1)])
+    out = run_levels(mode_timing(WHOLE), 9.0, quiet=[(3.5, 0.1)])
     first = requests(out, SpeechKind.FINISHED)[0]
     assert span(first) == pytest.approx(6.0 + ONSET_LEAD_IN_SEC, abs=2 * FRAME_SEC)
 
@@ -1156,7 +1169,7 @@ def test_a_dip_before_the_last_1_5s_isnt_where_it_is_cut() -> None:
 def test_the_two_sides_of_a_cut_say_so_and_their_audio_doesnt_overlap() -> None:
     """291: each piece's audio ran 0.2s past the cut each side, so 0.4s -
     a word or two of fast speech - was heard, and captioned, twice."""
-    timing = mode_timing(CaptionMode.WHOLE)
+    timing = mode_timing(WHOLE)
     timing.max_wait = 2.0  # the friend's longest wait for text
     out = run_levels(timing, 14.0, quiet=[(5.2, 0.1)])
     pieces = requests(out, SpeechKind.FINISHED)
@@ -1196,14 +1209,14 @@ def test_a_long_speech_split_is_cut_at_its_quietest_moment_too() -> None:
 
 def test_a_pause_ends_a_caption_as_before_with_its_margins() -> None:
     """Only a cut while the speech goes on loses its margins."""
-    out = run_levels(mode_timing(CaptionMode.WHOLE), 4.0)
+    out = run_levels(mode_timing(WHOLE), 4.0)
     (finished,) = requests(out, SpeechKind.FINISHED)
     assert not finished.cut_before and not finished.cut_after
     assert finished.pads == (SLICE_PAD_SEC, SLICE_PAD_SEC)
 
 
 def test_without_loudness_the_cut_falls_at_the_limit_as_before() -> None:
-    timing = mode_timing(CaptionMode.WHOLE)
+    timing = mode_timing(WHOLE)
     timing.add_source(APP)
     out: list[Decision] = []
     for end, speech in frames([(0.5, False), (9.0, True), (1.5, False)]):

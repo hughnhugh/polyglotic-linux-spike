@@ -26,12 +26,9 @@ from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.controls import Card, Segmented
 from polyglotic_desktop.ui_next.home import HomePage
-from polyglotic_desktop.ui_next.preset_popover import PresetPopover
-from polyglotic_desktop.ui_next.presets_card import PresetLine
 from polyglotic_desktop.ui_next.settings_marks import GlyphTile, PinnedCard
 from polyglotic_desktop.ui_next.settings_page import SECTIONS, SettingsPage
 from polyglotic_desktop.ui_next.settings_popover import LANGUAGE_ROWS, SettingsPopover
-from polyglotic_desktop.ui_next.timing_popover import TimingPopover
 from polyglotic_desktop.ui_next.views.caption_window import StoredWindows, WindowChoices
 from polyglotic_desktop.ui_next.views.settings_map import (
     KNOWN_DUPLICATES,
@@ -46,27 +43,30 @@ from polyglotic_desktop.ui_next.views.settings_map import (
 def test_settings_audit(capsys: pytest.CaptureFixture[str]) -> None:
     ids = [entry.id for entry in SETTINGS_MAP]
     assert len(set(ids)) == len(ids)
+    # 1663 U4 retired spelling hints (S8), translated typing (D2), the
+    # dictation language (D7) and Australian spelling (D8): their rows went
+    retired = {"D2", "D7", "D8"}
     assert [
         entry.id for entry in SETTINGS_MAP if entry.place_today.startswith("settings:")
     ] == [
         f"{prefix}{number}"
         for prefix, first, count in (
-            ("P", 1, 6),
             ("L", 1, 14),
             ("W", 1, 12),
             ("R", 1, 13),
-            ("T", 1, 10),
             ("B", 1, 4),
-            ("S", 1, 8),
+            ("S", 1, 7),
             ("D", 1, 9),
-            ("H", 1, 13),
+            ("H", 1, 5),  # H6, Next preset, went with the presets (#325)
+            ("H", 7, 20),
             ("A", 0, 9),
             ("X", 1, 5),
             ("X", 7, 18),
         )
         for number in range(first, first + count)
+        if f"{prefix}{number}" not in retired
     ]
-    assert set(KNOWN_DUPLICATES) == set(range(1, 12))
+    assert set(KNOWN_DUPLICATES) == set(range(1, 11))
     assert all(set(item.rows) <= set(ids) for item in KNOWN_DUPLICATES.values())
     app_keys = {field.name for field in fields(AppSettings)} | {"start_at_sign_in"}
     window_keys = {
@@ -82,7 +82,7 @@ def test_settings_audit(capsys: pytest.CaptureFixture[str]) -> None:
     with capsys.disabled():
         print(summary())
     assert summary().splitlines()[0] == (
-        "121 Settings rows today; 9 Everyday choices, 76 More, 27 Lab, 8 leaving."
+        "113 Settings rows today; 7 Everyday choices, 76 More, 22 Lab, 8 leaving."
     )
 
 
@@ -119,11 +119,7 @@ def audit_ui(qapp: QApplication, tmp_path: Path) -> Iterator[dict[str, QWidget]]
     window = next(iter(built.windows.windows.values()))
     cog = SettingsPopover(window)
     language = SettingsPopover(window, rows=LANGUAGE_ROWS)
-    presets = PresetPopover(window)
-    timing = TimingPopover(window)
     try:
-        presets.refresh()
-        timing.refresh()
         for section in SECTIONS:
             built.settings.show_section(section)
             lab.pump()
@@ -141,15 +137,11 @@ def audit_ui(qapp: QApplication, tmp_path: Path) -> Iterator[dict[str, QWidget]]
             "home/windows": built.home,
             "cog": cog,
             "bar:language": language,
-            "bar:preset": presets,
-            "bar:timing": timing,
             "bar:mic": window,
         }
     finally:
         cog.close()
         language.close()
-        presets.close()
-        timing.close()
         for close in reversed(lab.closing):
             close()
 
@@ -194,12 +186,11 @@ def test_cards_and_marks_are_flat_and_inputs_keep_their_border(
         behind_pinned.setStyleSheet("background: #ff0000")
         behind_pinned.setGeometry(10, 50, 300, 50)
         pinned = PinnedCard(page)
-        preset = PresetLine(settings.preset_line.view, page)
         field = QLineEdit(page)
         mark = settings.findChild(GlyphTile, "CardMark")
         assert mark is not None
         glyph = GlyphTile(mark.glyph, parent=page)
-        for y, control in enumerate((card, pinned, preset, field, glyph)):
+        for y, control in enumerate((card, pinned, field, glyph)):
             control.move(10, 50 * y)
             control.adjustSize()
         page.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -209,7 +200,7 @@ def test_cards_and_marks_are_flat_and_inputs_keep_their_border(
         background = QColor(theme["BG"] if theme.dark else theme["SURFACE"])
         image = page.grab().toImage()
         scale = image.devicePixelRatio()
-        for control in (card, pinned, preset, glyph):
+        for control in (card, pinned, glyph):
             middle = round((control.x() + control.width() // 2) * scale)
             top = round(control.y() * scale)
             assert image.pixelColor(middle, top) == background, control.objectName()
@@ -282,12 +273,17 @@ CONTROLS = (
 # actions are constructed on You as well, where they are always hidden.
 NON_SETTINGS_CONTROLS = {
     "settings.section_picker",
+    "settings.all_settings",  # the former sections, listed (1870 r2)
+    "settings.back_to_rows",  # back to the rows (row 42)
+    *(f"settings.former.{key}" for key in SECTIONS),  # each one click away
     "picker.captions.you",
     "picker.language.you",
     "picker.mic.you",
     "picker.stop.you",
     "picker.transcript.you",
     "home.get_plus",
+    "home.alpha_notice.sign_in",
+    "home.alpha_notice.upgrade",
     "home.level.set",
     "home.listen_here",
     "home.sign_in",
@@ -312,6 +308,13 @@ def test_settings_map_walks_the_live_controls(audit_ui: dict[str, QWidget]) -> N
         place: {child.objectName() for child in root.findChildren(QWidget)}
         for place, root in audit_ui.items()
     }
+    # 2064: the alpha notice's Dismiss is a live Home control and a mapped key
+    assert "home.alpha_notice.dismiss" in names["home/windows"]
+    assert any(
+        row.object_names == ("home.alpha_notice.dismiss",)
+        and row.setting_keys == ("alpha_notice_dismissed_until",)
+        for row in SETTINGS_MAP
+    )
     missing = [
         (row.id, pattern)
         for row in SETTINGS_MAP
@@ -320,7 +323,7 @@ def test_settings_map_walks_the_live_controls(audit_ui: dict[str, QWidget]) -> N
     ]
     unmapped = set()
     for place, root in audit_ui.items():
-        if place in {"bar:preset", "bar:timing", "bar:mic"}:
+        if place == "bar:mic":
             continue  # supplemental bar rows are checked for existence above
         patterns = [
             pattern

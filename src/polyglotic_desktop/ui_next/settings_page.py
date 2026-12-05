@@ -1,12 +1,19 @@
-"""Settings, in the new main window, at the sidebar's foot with Help: one
-page with eight sections side by side at its top - **Look · Word links ·
-Readings · Timing · Speech · Dictation · App · Lab** - each named for what
-a learner comes to change, the most reached first and the experimental Lab
-last; nothing nested, so every setting is one click from the top (the
-user, 2026-11-13: "Categorise the settings better"; polyglotic-hq 304,
-which replaced 248's Captions · Learning · App - Captions had grown to five
-windows' height). A caption window's "All caption settings..." opens it
-on Look; the tray's "More languages…" on Dictation.
+"""Settings, in the new main window, at the sidebar's foot with Help.
+
+**Nine rows** (crosswalk row 42; DECISIONS #301, the founder, 2026-12-03:
+"the settings can be just about completely flattened"): the page opens on
+one column of rows, in `ROW_ORDER` - App language (with Start at sign-in
+and the third-party notices, a line each), Light/dark/system, App text
+size, Caption contrast, Keyboard shortcuts, Keep sessions, Recording mode
+(skipped until its setting is: `ROW_PROVIDERS`), Own-speech appearance,
+Readings and links. No search field, no preset band, no More list. Every
+field stays on disk (decision 0306).
+
+The sections below are what the rows replace; until the stacked changes
+after this one move their last ways in, `show_section` still opens one
+(a caption window's "All caption settings...", the tray's "More
+languages…"), with "All settings" back to the rows. What follows says how
+they were laid out (polyglotic-hq 304, 470).
 
 **Settings you can scan** (polyglotic-hq 470, 449's design 4A; the user,
 2026-11-17: "make each setting category very obvious as you scroll the
@@ -23,15 +30,14 @@ The caption windows' settings are the panels of `ui_next.panels`, bound
 to the same views as a transcript's rail, each with a line under its name
 where the name isn't enough (248's section 2.4, F18):
 
-- **Look** - how the captions look: the preview, the preset, the colours,
+- **Look** - how the captions look: the preview, the colour preset, the colours,
   the panel, the font, what each caption shows; Reset;
 - **Word links** - their style, and the way to the Learning page, where
   which words are new is chosen;
 - **Readings** - pinyin above Chinese, Jyutping above Cantonese (369,
   450): their size, words and colour;
-- **Timing** - when captions come and go: Timing (Steady, Quick preview,
-  Live updates and their waits) and Behaviour (how a new caption
-  arrives, fading after quiet);
+- **Timing** - when captions come and go: Behaviour (how a new caption
+  arrives, fading after quiet); Instant is the one timing;
 - **Speech** - what's heard: the speakers and the mic (Home's Sound, the
   same view: polyglotic-hq 372), the spoken language, second languages,
   names and slang;
@@ -74,9 +80,10 @@ sections 1.1 and 7; today's page, project 096):
 
 **Dictation (preview)**: on or off (off until turned on), the key held to
 speak - pressed in a box that listens for it, with Reset, refused with
-why when it can't be (polyglotic-hq 289, decision 0081) - the language it
-hears (Detect or one), Australian spelling (polyglotic-hq 283, decision
-0073).
+why when it can't be (polyglotic-hq 289, decision 0081; 283, decision
+0073). It hears Detect, or the language of the caption window showing
+your own speech; a forced language and Australian spelling were retired
+(1663 U4).
 
 Things about the account live on Account; what's learned, the level and
 word introductions on Learning (248's section 3.6), which Look's Word
@@ -86,6 +93,7 @@ settings' views, and connects what the page asks for.
 """
 
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import replace
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QResizeEvent, QShowEvent
@@ -99,6 +107,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
+    QSlider,
     QStyle,
     QToolButton,
     QVBoxLayout,
@@ -106,12 +115,12 @@ from PySide6.QtWidgets import (
 )
 
 from polyglotic_desktop.core.listening.captions import Language
-from polyglotic_desktop.core.listening.dictation import DICTATION_LANGUAGES
 from polyglotic_desktop.core.listening.dictation_keys import (
     DEFAULT_KEY,
     DictationKey,
     refusal,
 )
+from polyglotic_desktop.core.listening.display import READING_LANGUAGES, WordLinks
 from polyglotic_desktop.core.listening.hotkeys import (
     DICTATE,
     RESPEAK,
@@ -150,8 +159,6 @@ from polyglotic_desktop.ui_next.hotkeys_card import (
 )
 from polyglotic_desktop.ui_next.lab_panel import LabPanel
 from polyglotic_desktop.ui_next.languages import (
-    detect_name,
-    dictation_choices,
     language_name,
 )
 from polyglotic_desktop.ui_next.os_words import on_linux, pc_or_mac
@@ -162,13 +169,7 @@ from polyglotic_desktop.ui_next.panels import (
     QuietViewPanel,
     ReadingLinesPanel,
     ResetCard,
-    TimingPanel,
     WordLinksPanel,
-)
-from polyglotic_desktop.ui_next.presets_card import (
-    PresetLine,
-    PresetPanel,
-    PresetsPanel,
 )
 from polyglotic_desktop.ui_next.preview_pin import CLEAR_GAP, PreviewSlot
 from polyglotic_desktop.ui_next.settings_marks import PinnedCard, mark_card
@@ -184,19 +185,18 @@ from polyglotic_desktop.ui_next.views.captions import (
     CAPTION_TEXT_SIZES,
     TRANSCRIPT_LINES,
 )
+from polyglotic_desktop.ui_next.views.lab import OwnLabel
 from polyglotic_desktop.ui_next.views.panels import (
     DownloadsView,
     JapaneseReadingsView,
     LanguagesView,
     LookView,
-    TimingView,
 )
-from polyglotic_desktop.ui_next.views.preset_menu import PresetsView
 from polyglotic_desktop.ui_next.views.sound import SoundView
+from polyglotic_desktop.ui_next.views.tone import CONTRAST_RANGE
 from polyglotic_desktop.ui_next.views.transcript import ASK_FROM_LINES, TRANSCRIPT_HOURS
 
 SECTIONS = (
-    "presets",
     "look",
     "links",
     "readings",
@@ -209,11 +209,10 @@ SECTIONS = (
 )
 
 """The page's ten sections, left to right at its top (304; Word links
-and Readings out of Look, 470; Presets first, polyglotic-hq 556: the
-caption settings' top, where a caption window's "Customise presets…"
-lands; Hotkeys after Dictation, 567)."""
+and Readings out of Look, 470; Hotkeys after Dictation, 567; Presets and
+the Timing card gone with every timing but Instant, polyglotic-hq
+DECISIONS #325)."""
 MARKS = {
-    "presets": Glyph.FILL,
     "look": Glyph.LOOK,
     "links": Glyph.LINKS,
     "readings": Glyph.READINGS,
@@ -226,20 +225,36 @@ MARKS = {
 }
 """Each section's mark, beside its name on its tab (470)."""
 CAPTION_CARDS = {
-    "presets": ("presets", "preset"),
     "look": ("look", "faces", "reset"),
     "links": ("word_links", "quiet"),
     "readings": ("reading",),
-    "timing": ("timing", "behaviour"),
+    "timing": ("behaviour",),
     "speech": ("sound", "speech"),
     "lab": ("lab",),
 }
 """The caption windows' sections and their cards, as the page names them:
 each section's made the first time it's shown, or one of its cards asked
 for (`SettingsPage._make`, polyglotic-hq 544)."""
-"""The sections that hold a preset's settings, where the preset line shows
-(polyglotic-hq 587): not Speech, Dictation, Hotkeys, App or the Lab, whose
-settings are the same in every preset."""
+ROW_ORDER = (
+    "app_language",
+    "light_dark",
+    "text_size",
+    "caption_contrast",
+    "keyboard_shortcuts",
+    "keep_sessions",
+    "recording_mode",
+    "own_speech",
+    "readings_links",
+)
+"""The page's first screen: one column of rows, in this order (crosswalk
+row 42, DECISIONS #301). No search field, no preset band, no More list."""
+ROW_PROVIDERS: dict[str, Callable[[], QWidget]] = {}
+"""A row whose setting lives elsewhere, by its `ROW_ORDER` key: what makes
+its control. Recording mode has none yet (lane C adds the setting): until
+one is registered here, its row is skipped, never invented."""
+IN_ROWS = {"hotkeys": "keyboard_shortcuts"}
+"""The sections a row holds whole, and that row: `show_section` lands on
+the rows."""
 FORMER = {"captions": "look", "learning": "links"}
 """The sections' names before 304, still taken by `show_section`, so a way
 in written for them lands: Captions' first part was Look; Learning only
@@ -489,11 +504,8 @@ class SettingsPage(Page):
 
     learning_wanted = Signal()
     """The Learning page (its section points there)."""
-    lab_load_wanted = Signal()
     introductions_chosen = Signal(object)
     """Lab's experimental word-introduction choice, passed to settings."""
-    """Lab's "Open it on Learning" (its card's `load_wanted`), passed on:
-    the card is made when Lab is first shown (`CAPTION_CARDS`)."""
     check_for_updates = Signal()
     restart_wanted = Signal()
     """Updates' Restart now (or Quit now on Linux): `main` quits and installs
@@ -527,7 +539,7 @@ class SettingsPage(Page):
     (decision 0087): `main` opens the feedback form."""
     dictation_changes = Signal(dict)
     """Dictation's settings the learner changed, as `AppSettings` names
-    them ({"dictation": True}, {"dictation_language": "zh"}...)."""
+    them ({"dictation": True}...)."""
     dictation_key_wanted = Signal(str)
     """A key the learner pressed for dictation and nothing refuses, as
     `DictationKey` keeps it ("ctrl+alt+d"): `main` tries to take it, and
@@ -564,16 +576,14 @@ class SettingsPage(Page):
         languages: Sequence[tuple[str, str]] = (),
         *,
         look: LookView,
-        timing: TimingView,
         speech: LanguagesView,
         sound: SoundView | None = None,
         downloads: DownloadsView | None = None,
         japanese_readings: JapaneseReadingsView | None = None,
-        presets: PresetsView | None = None,
     ) -> None:
         """`themes`: each window theme's key and name;
         `work_with_us`: "Tell us"; `languages`: each interface language's
-        code and its own name ("简体中文"); `look`, `timing` and `speech`:
+        code and its own name ("简体中文"); `look` and `speech`:
         the caption settings' views (`main`'s `Panels`); `sound`: Home's
         Sound, shown again in Speech (polyglotic-hq 372)."""
         super().__init__(_tr("Settings"))
@@ -583,9 +593,6 @@ class SettingsPage(Page):
         self._sound = sound
         self._downloads = downloads
         self._japanese_readings = japanese_readings
-        self._presets = presets or PresetsView()
-        """The presets (polyglotic-hq 556): their section, and the line
-        saying which one is in use and what it hasn't saved (587)."""
         self.typing_allowed: Callable[[], bool] | None = None
         """Whether the OS lets the app type, where it asks (a Mac's
         Accessibility: `main` sets it, polyglotic-hq 438); None: it asks
@@ -605,6 +612,8 @@ class SettingsPage(Page):
         # a part of the page's own, over the room the viewport leaves at its
         # top (`_place_head`), lined up with the column
         self._placing = False
+        self._current = ""
+        """The section on show (`show_section`), or "": the rows."""
         self._head()
         self.pinned = PinnedCard(self)
         self.pinned.hide()
@@ -613,25 +622,18 @@ class SettingsPage(Page):
         self._row.setContentsMargins(margins)
         self.content.parentWidget().installEventFilter(self)  # type: ignore[union-attr]
         self.verticalScrollBar().valueChanged.connect(self._place_pinned)
-        # the language lines in one part, which takes the window's stylesheet
-        # once (`use_sheet`)
-        top = QWidget()
-        top.setObjectName("settings.top")
-        rows = QVBoxLayout(top)
-        rows.setContentsMargins(0, 0, 0, 0)
-        rows.setSpacing(self.content.spacing())
-        self._language_line(rows, languages)
-        # the preset in use, boxed off from the app's language above it, which
-        # no preset holds (587: "Changes here are saved in the preset" read
-        # as covering it)
-        self.preset_line = PresetLine(self._presets, top)
-        rows.addWidget(self.preset_line)
-        stops = (
-            self._presets.naming.subscribe(self._naming),
-            self._presets.subscribe(self._show_preset_line),
-        )
-        self.destroyed.connect(lambda *_: [stop() for stop in stops])
-        self.content.insertWidget(0, top)
+        self._landing, self._landed_at = "", 0  # a way in's row (`_land`)
+        self.verticalScrollBar().rangeChanged.connect(lambda *_: self._land())
+        self.verticalScrollBar().valueChanged.connect(self._scrolled)
+        # the nine rows, one column, the page's first screen (row 42)
+        self.rows_box = QWidget()
+        self.rows_box.setObjectName("settings.rows")
+        self._rows = QVBoxLayout(self.rows_box)
+        self._rows.setContentsMargins(0, 0, 0, 0)
+        self._rows.setSpacing(16)
+        self.rows: dict[str, Card] = {}
+        """Each row shown, by its `ROW_ORDER` key."""
+        self.content.addWidget(self.rows_box)
         self.section: dict[str, QWidget] = {}
         for key in SECTIONS:
             box = QWidget()
@@ -640,20 +642,18 @@ class SettingsPage(Page):
             column.setContentsMargins(0, 0, 0, 0)
             column.setSpacing(32)
             self.section[key] = box
-            self.content.addWidget(box)
+            if key not in IN_ROWS:  # the others are in a row (`_rows_made`)
+                self.content.addWidget(box)
         self._marks: dict[QWidget, Glyph] = {}
         """Each card's mark, beside its title (`settings_marks`, 470)."""
-        self._views = (look, timing, speech)
+        self._views = (look, speech)
         self._made: set[str] = set()
         """The caption sections whose cards are made (`_make`)."""
-        self._current = "look"
-        """The section on show (`show_section`)."""
         self._language_sizes: tuple[tuple[Language, float], ...] | None = None
         self._caption_now = 1.0
         """The caption windows' caption size (`show_caption_sizes`)."""
         self._translation_now = 1.0
         """The caption windows' translation size (`show_caption_sizes`)."""
-        self._show_preset_line()
         dictation = self._section_layout("dictation")
         self.dictation_for_others = DictationForOthersCard()
         dictation.addWidget(self._marked(self.dictation_for_others, Glyph.MIC))
@@ -688,7 +688,7 @@ class SettingsPage(Page):
             card.listening.connect(self.dictation_key_listening)
         keys.addWidget(self._marked(WindowKeysCard(), Glyph.APP))
         app = self._section_layout("app")
-        app.addWidget(self._marked(self._text_size(), Glyph.TEXT_SIZE))
+        self._text_size()
 
         appearance = Card(
             _tr("Appearance"),
@@ -711,16 +711,10 @@ class SettingsPage(Page):
         self.window_theme.changed.connect(
             lambda v: self.window_theme_chosen.emit(str(v))
         )
-        appearance.add(
-            Row(
-                _tr("Light or dark"),
-                _tr("A few parts change at the next start."),
-                self.window_theme,
-            )
-        )
+        self.window_theme.setAccessibleName(_tr("Light or dark"))
         app.addWidget(self._marked(appearance, Glyph.THEME))
 
-        app.addWidget(self._marked(self._transcripts(), Glyph.TRANSCRIPTS))
+        self.transcripts_card = self._transcripts()
         self.audio_clips = ClipSettings()
         app.addWidget(self._marked(self.audio_clips, Glyph.SPEAKER))
 
@@ -761,17 +755,22 @@ class SettingsPage(Page):
         app.addWidget(self._marked(updates, Glyph.UPDATES))
 
         # starting at sign-in, where the OS can (`offer_start_at_sign_in`):
-        # off by default, the installed app only (polyglotic-hq 571)
-        self.start_card = Card(_tr("Start at sign-in"))
+        # off by default, the installed app only (polyglotic-hq 571); one
+        # line in App language (1680's sign-off)
         self.start_at_sign_in = SwitchRow(
             _tr("Start Polyglotic when you sign in to your computer"),
-            _tr("Ready to caption from the moment you sign in."),
+            "",
             "settings.start_at_sign_in",
         )
         self.start_at_sign_in.switch.toggled.connect(self.start_at_sign_in_chosen)
-        self.start_card.add(self.start_at_sign_in)
-        self.start_card.setHidden(True)
-        app.addWidget(self._marked(self.start_card, Glyph.START))
+        self.start_at_sign_in.setHidden(True)
+        self.start_card = self.start_at_sign_in
+        """Start at sign-in's line, hidden where the OS can't (its name
+        from when it was a card)."""
+        # the third-party notices: one line in App language too
+        self.notices = _button(_tr("Third-party notices"), "settings.notices")
+        self.notices.setHidden(True)
+        self.notices.clicked.connect(self._show_notices)
 
         about = Card(_tr("About Polyglotic"))
         about.add(
@@ -781,10 +780,6 @@ class SettingsPage(Page):
                 wrap=True,
             )
         )
-        self.notices = _button(_tr("Third-party notices"), "settings.notices")
-        self.notices.setHidden(True)
-        self.notices.clicked.connect(self._show_notices)
-        about.add(right_row(self.notices))
         row = Flow(spacing=4)
         row.addWidget(label(_tr("Want to help build Polyglotic?"), "Faint"))
         tell_us = QToolButton()
@@ -796,20 +791,14 @@ class SettingsPage(Page):
         about.add(row)
         app.addWidget(self._marked(about, Glyph.ABOUT))
         self.content.addStretch(1)
-        self._show("look", make=False)  # its cards once the page is shown
+        self._rows_made(languages, look)
+        self.show_rows()
 
     # -- text size (polyglotic-hq 292) -------------------------------------------------
 
-    def _text_size(self) -> Card:
+    def _text_size(self) -> None:
         """The app's own text size: four steps, applied at once. A choice
         goes out as `text_size_chosen`."""
-        card = Card(
-            _tr("Text size"),
-            _tr(
-                "Menus, buttons, this window and word cards. Captions keep their "
-                "own size: A- and A+ on each caption window and transcript."
-            ),
-        )
         self.text_size = Segmented(
             [
                 ("smaller", _tr("Smaller")),
@@ -822,8 +811,6 @@ class SettingsPage(Page):
         self.text_size.setObjectName("settings.text_size")
         self.text_size.setAccessibleName(_tr("Text size"))
         self.text_size.changed.connect(lambda v: self.text_size_chosen.emit(str(v)))
-        card.add(self.text_size)
-        return card
 
     def show_text_size(self, size: str) -> None:
         """The app's text size as the settings have it ("normal")."""
@@ -895,7 +882,7 @@ class SettingsPage(Page):
     def offer_start_at_sign_in(self, on: bool) -> None:
         """Start at sign-in offered - the OS can, for this copy - as it is
         now (`on`), without saying it was chosen (polyglotic-hq 571)."""
-        self.start_card.setHidden(False)
+        self.start_at_sign_in.setHidden(False)
         self.start_at_sign_in.switch.set_quietly(on)
 
     def show_transcript_length(self, length: str, ask: bool = True) -> None:
@@ -907,9 +894,8 @@ class SettingsPage(Page):
     # -- dictation (polyglotic-hq 283) -------------------------------------------------
 
     def _dictation(self) -> Card:
-        """Dictation's card: on or off, its key, the language it hears, and
-        Australian spelling. A change goes out as `dictation_changes`; a
-        key pressed, as `dictation_key_wanted`."""
+        """Dictation's card: on or off, and its key. A change goes out as
+        `dictation_changes`; a key pressed, as `dictation_key_wanted`."""
         self._key_taken_shown = False
         card = Card(
             _tr("Dictation (preview)"),
@@ -974,45 +960,6 @@ class SettingsPage(Page):
         card.add(self.dictation_key_note)
         self.dictation_key_note.hide()  # after its parent: never a window of its own
         card.add(self._typing_permission())
-        self.dictation_language = Combo()
-        self.dictation_language.setObjectName("settings.dictation_language")
-        self.dictation_language.setAccessibleName(_tr("Dictation's language"))
-        # Detect, said as every spoken-language list says it (317)
-        self.dictation_language.addItem(detect_name(), "")
-        for code, name in dictation_choices(DICTATION_LANGUAGES):
-            self.dictation_language.addItem(name, code)
-        self.dictation_language.activated.connect(
-            lambda _i: self.dictation_changes.emit(
-                {"dictation_language": self.dictation_language.currentData() or None}
-            )
-        )
-        card.add(
-            Row(
-                _tr("Language"),
-                " ".join(
-                    (
-                        _tr(
-                            "Choose a language or use {detect} for when your "
-                            "speech isn't captioned."
-                        ).format(detect=detect_name()),
-                        pc_or_mac(
-                            _tr("The tray's menu switches it too."),
-                            _tr("The menu bar's menu switches it too."),
-                        ),
-                    )
-                ),
-                self.dictation_language,
-            )
-        )
-        self.dictation_australian = SwitchRow(
-            _tr("Australian spelling"),
-            _tr("English comes out as colour, centre and organise."),
-            "settings.dictation_australian",
-        )
-        self.dictation_australian.switch.toggled.connect(
-            lambda on: self.dictation_changes.emit({"dictation_australian": on})
-        )
-        card.add(self.dictation_australian)
         return card
 
     def _typing_permission(self) -> QWidget:
@@ -1056,19 +1003,11 @@ class SettingsPage(Page):
         self,
         on: bool,
         key: str,
-        language: str | None,
-        australian: bool,
         taken: bool = False,
     ) -> None:
         """Dictation's settings as they are now (changed here or in the
         tray); `taken`: another program has the key."""
         self.dictation_on.switch.set_quietly(on)
-        self.dictation_australian.switch.set_quietly(australian)
-        index = self.dictation_language.findData(language or "")
-        if index >= 0 and index != self.dictation_language.currentIndex():
-            blocked = self.dictation_language.blockSignals(True)
-            self.dictation_language.setCurrentIndex(index)
-            self.dictation_language.blockSignals(blocked)
         self.dictation_key.show_key(key)
         self.dictation_on.detail.setText(self._hold_words(key))
         self.dictation_key_reset.setEnabled(key != str(DEFAULT_KEY))
@@ -1124,6 +1063,232 @@ class SettingsPage(Page):
             key=key_words(key)
         )
 
+    # -- the rows (row 42) ----------------------------------------------------------
+
+    def _rows_made(self, languages: Sequence[tuple[str, str]], look: LookView) -> None:
+        """The first screen's rows, in `ROW_ORDER`: each a card, its title
+        the row's name. A row with neither a maker here nor a provider
+        (`ROW_PROVIDERS`) is skipped: Recording mode, until its setting is."""
+        makers: dict[str, Callable[[Card], None]] = {
+            "app_language": lambda card: self._app_language_row(card, languages),
+            "light_dark": lambda card: card.add(self.window_theme),
+            "text_size": lambda card: card.add(self.text_size),
+            "caption_contrast": lambda card: self._contrast_row(card, look),
+            "keyboard_shortcuts": lambda card: card.add(self.section["hotkeys"]),
+            "keep_sessions": lambda card: card.add(self.transcripts_card),
+            "own_speech": lambda card: self._own_speech_row(card, look),
+            "readings_links": lambda card: self._readings_links_row(card, look),
+        }
+        titles = {
+            "app_language": (_tr("App language"), ""),
+            "light_dark": (
+                _tr("Light or dark"),
+                _tr("A few parts change at the next start."),
+            ),
+            "text_size": (
+                _tr("App text size"),
+                _tr(
+                    "Menus, buttons, this window and word cards. Captions keep "
+                    "their own size: A- and A+ on each caption window and "
+                    "transcript."
+                ),
+            ),
+            "caption_contrast": (_tr("Caption contrast"), ""),
+            "keyboard_shortcuts": (_tr("Keyboard shortcuts"), ""),
+            "keep_sessions": (_tr("Keep sessions"), ""),
+            "recording_mode": (_tr("Recording mode"), ""),
+            "own_speech": (_tr("Own-speech appearance"), ""),
+            "readings_links": (_tr("Readings and links"), ""),
+        }
+        for key in ROW_ORDER:
+            make = makers.get(key)
+            provider = ROW_PROVIDERS.get(key)
+            if make is None and provider is None:
+                continue  # its setting isn't on this build yet
+            card = Card(*titles[key])
+            card.setObjectName(f"settings.row.{key}")
+            if make is not None:
+                make(card)
+            elif provider is not None:
+                card.add(provider())
+            self.rows[key] = card
+            self._rows.addWidget(card)
+        # the former sections, whole, until the later rounds retire them
+        # (1870 r2): All settings lists them, each one click away; on one,
+        # Back to Settings (the head) is the rows
+        self.all_settings = QToolButton()
+        self.all_settings.setObjectName("settings.all_settings")
+        self.all_settings.setText(_tr("All settings"))
+        self.all_settings.setProperty("kind", "ghost")
+        self.all_settings.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._rows.addWidget(self.all_settings, 0, Qt.AlignmentFlag.AlignLeft)
+        self.former = QWidget()
+        self.former.setObjectName("settings.former")
+        listed = Flow(self.former, spacing=4)
+        listed.setContentsMargins(0, 0, 0, 0)
+        for key in SECTIONS:
+            if key in IN_ROWS:  # a row holds it whole
+                continue
+            opens = QToolButton()
+            opens.setObjectName(f"settings.former.{key}")
+            opens.setText(self.section_picker.itemText(SECTIONS.index(key)))
+            opens.setProperty("kind", "ghost")
+            opens.setCursor(Qt.CursorShape.PointingHandCursor)
+            opens.clicked.connect(lambda _=False, k=key: self.show_section(k))
+            listed.addWidget(opens)
+        self.former.setHidden(True)
+        self._rows.addWidget(self.former)
+        self.all_settings.clicked.connect(
+            lambda: self.former.setVisible(self.former.isHidden())
+        )
+
+    def _app_language_row(
+        self, card: Card, languages: Sequence[tuple[str, str]]
+    ) -> None:
+        """The app's language, then a line each for Start at sign-in and the
+        third-party notices (1680's sign-off)."""
+        self._language_line(card.column, languages)
+        card.add(self.start_at_sign_in)
+        card.add(right_row(self.notices))
+
+    def _contrast_row(self, card: Card, look: LookView) -> None:
+        """One slider, soft to crisp, on every caption window's look
+        (`LookView.set_contrast`)."""
+        self.caption_contrast = QSlider(Qt.Orientation.Horizontal)
+        self.caption_contrast.setObjectName("settings.caption_contrast")
+        self.caption_contrast.setAccessibleName(_tr("Caption contrast"))
+        self.caption_contrast.setRange(*CONTRAST_RANGE)
+        self.caption_contrast.setPageStep(10)  # constant: a tenth of each side
+        self.caption_contrast.setValue(look.value.contrast)
+        self.caption_contrast.valueChanged.connect(look.set_contrast)
+        card.add(self.caption_contrast)
+
+        def follow() -> None:
+            blocked = self.caption_contrast.blockSignals(True)
+            self.caption_contrast.setValue(look.value.contrast)
+            self.caption_contrast.blockSignals(blocked)
+
+        stop = look.subscribe(follow)
+        self.destroyed.connect(lambda *_: stop())
+
+    def _own_speech_row(self, card: Card, look: LookView) -> None:
+        """Your own speech's look (305): on the right, tinted, a bar at its
+        side, its "You" label - the Lab's own words, its keys alone."""
+        self.own: dict[str, SwitchRow] = {}
+        for name, title, detail in (
+            (
+                "own_right",
+                QApplication.translate("Lab", "Your speech on the right"),
+                QApplication.translate(
+                    "Lab", "What you say lines up on the right, as in a chat."
+                ),
+            ),
+            (
+                "own_tint",
+                QApplication.translate("Lab", "A tint behind your speech"),
+                QApplication.translate(
+                    "Lab", "A soft panel of your label's colour behind what you say."
+                ),
+            ),
+            (
+                "own_bar",
+                QApplication.translate("Lab", "A bar beside your speech"),
+                QApplication.translate(
+                    "Lab", "A line of your label's colour at the side of what you say."
+                ),
+            ),
+        ):
+            row = SwitchRow(title, detail, f"settings.{name}")
+            row.switch.toggled.connect(
+                lambda on, name=name: look.set_lab(
+                    replace(look.value.lab, **{name: bool(on)})  # type: ignore[arg-type]
+                )
+            )
+            self.own[name] = row
+            card.add(row)
+        self.own_label = Segmented(
+            [
+                (OwnLabel.AS_NOW, QApplication.translate("Lab", "Default")),
+                (OwnLabel.BADGE, QApplication.translate("Lab", "Badge")),
+                (OwnLabel.NONE, QApplication.translate("Lab", "None")),
+            ]
+        )
+        self.own_label.setObjectName("settings.own_label")
+        self.own_label.changed.connect(
+            lambda v: look.set_lab(replace(look.value.lab, own_label=OwnLabel(v)))
+        )
+        card.add(
+            Row(
+                QApplication.translate("Lab", "Your speech's label"),
+                QApplication.translate(
+                    "Lab",
+                    '"You" over what you say: as usual, in a badge, or not shown.',
+                ),
+                self.own_label,
+            )
+        )
+
+        def follow() -> None:
+            lab = look.value.lab
+            for name, row in self.own.items():
+                row.switch.set_quietly(bool(getattr(lab, name)))
+            self.own_label.set_value(lab.own_label)
+
+        follow()
+        stop = look.subscribe(follow)
+        self.destroyed.connect(lambda *_: stop())
+
+    def _readings_links_row(self, card: Card, look: LookView) -> None:
+        """Reading lines over captions and word links, each on or off, as a
+        caption window's buttons turn them (`LookView`)."""
+        self.word_links_on = SwitchRow(_tr("Word links"), "", "settings.word_links_on")
+        self.word_links_on.switch.toggled.connect(look.set_links_shown)
+        card.add(self.word_links_on)
+        self.readings_on = SwitchRow(_tr("Readings"), "", "settings.readings_on")
+        self.readings_on.switch.toggled.connect(
+            lambda on: look.set_readings_shown(on, READING_LANGUAGES)
+        )
+        card.add(self.readings_on)
+
+        def follow() -> None:
+            value = look.value
+            self.word_links_on.switch.set_quietly(value.word_links is not WordLinks.OFF)
+            self.readings_on.switch.set_quietly(bool(value.reading_lines))
+
+        follow()
+        stop = look.subscribe(follow)
+        self.destroyed.connect(lambda *_: stop())
+
+    def show_rows(self) -> None:
+        """The first screen: the rows, at the top, the sections' tabs away."""
+        self._current = ""
+        self._landing = ""
+        for key, box in self.section.items():
+            if box.isHidden() == (key in IN_ROWS):
+                box.setVisible(key in IN_ROWS)
+        self._styled(self.rows_box)  # before it's shown: polished once
+        self.rows_box.setVisible(True)
+        self._fit_tabs()
+        self.verticalScrollBar().setValue(0)
+        self._place_pinned()
+
+    def _land(self) -> None:
+        """A way in's row (`IN_ROWS`) at the view's top, again as the rows
+        settle - a hidden window lays them out on show (1870 r2)."""
+        row = self.rows.get(self._landing)
+        if row is None:
+            return
+        bar = self.verticalScrollBar()
+        top = row.mapTo(self.viewport(), QPoint(0, 0)).y()
+        target = bar.value() + top - self.clear_line()  # recorded first: ours
+        self._landed_at = max(bar.minimum(), min(target, bar.maximum()))
+        bar.setValue(target)
+
+    def _scrolled(self, value: int) -> None:
+        """The learner scrolled: the row a way in asked for is left be."""
+        if self._landing and value != self._landed_at:
+            self._landing = ""
+
     # -- the sections ------------------------------------------------------------------
 
     def _head(self) -> None:
@@ -1141,8 +1306,6 @@ class SettingsPage(Page):
         head.setContentsMargins(0, 0, 0, 0)
         head.addWidget(heading)
         names = {
-            #: Settings' section of the presets for use cases (conversation, video...)
-            "presets": _tr("Presets"),
             "look": _tr("Look"),
             "links": _tr("Word links"),
             #: Settings' section of reading lines over captions - pinyin above Chinese, Jyutping above Cantonese
@@ -1173,6 +1336,16 @@ class SettingsPage(Page):
         )
         self.section_picker.setHidden(True)
         head.addWidget(self.section_picker)
+        # a section on show (All settings at the rows' foot, a caption
+        # window's "All caption settings...", the tray): back to the rows
+        self.back_to_rows = QToolButton()
+        self.back_to_rows.setObjectName("settings.back_to_rows")
+        self.back_to_rows.setText(_tr("Back to Settings"))
+        self.back_to_rows.setProperty("kind", "ghost")
+        self.back_to_rows.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.back_to_rows.clicked.connect(self.show_rows)
+        self.back_to_rows.setHidden(True)
+        head.addWidget(self.back_to_rows)
         self._ink_tabs()
         self.head.installEventFilter(self)
 
@@ -1248,10 +1421,7 @@ class SettingsPage(Page):
             assert column is not None
             left = column.mapTo(self, QPoint(0, 0)).x()
             width = column.width()
-            narrow = self.sections.sizeHint().width() > self.head_room()
-            if narrow != self.sections.isHidden():
-                self.sections.setHidden(narrow)
-                self.section_picker.setHidden(not narrow)
+            self._fit_tabs()
             layout = self.head.layout()
             assert layout is not None
             height = layout.heightForWidth(width)
@@ -1262,6 +1432,19 @@ class SettingsPage(Page):
         finally:
             self._placing = False
         self._place_pinned()
+
+    def _fit_tabs(self) -> None:
+        """On the rows, the title alone; on a section, its tabs or, where
+        they don't fit on one line, the dropdown - and Back to Settings."""
+        rows = not self._current
+        narrow = not rows and self.sections.sizeHint().width() > self.head_room()
+        for part, hidden in (
+            (self.sections, rows or narrow),
+            (self.section_picker, rows or not narrow),
+            (self.back_to_rows, rows),
+        ):
+            if part.isHidden() != hidden:
+                part.setHidden(hidden)
 
     def head_room(self) -> int:
         """The column's width once the page has settled - the room the tabs
@@ -1368,7 +1551,7 @@ class SettingsPage(Page):
         """The section's last card whose top is under the pinned name's
         line, if its own title is scrolled out of sight and some of it is
         still in view."""
-        if self.verticalScrollBar().value() == 0:
+        if self.verticalScrollBar().value() == 0 or not self._current:
             return None
         viewport = self.viewport()
         line = self.pinned.sizeHint().height()
@@ -1406,7 +1589,6 @@ class SettingsPage(Page):
         language by its own name, so it's found whatever language the app is
         in now."""
         line = Flow()
-        line.addWidget(label(_tr("App language"), "Dim"))
         self.language_picker = Combo()
         self.language_picker.setObjectName("settings.language_picker")
         self.language_picker.setAccessibleName(_tr("The app's language"))
@@ -1507,16 +1689,9 @@ class SettingsPage(Page):
         if key not in CAPTION_CARDS or key in self._made:
             return
         self._made.add(key)
-        look, timing, speech = self._views
+        look, speech = self._views
         placed: tuple[tuple[QWidget, Glyph], ...]
-        if key == "presets":
-            self._presets_panel = PresetsPanel(self._presets)
-            self._preset_panel = PresetPanel(self._presets)
-            placed = (
-                (self._presets_panel, Glyph.FILL),
-                (self._preset_panel, Glyph.LOOK),
-            )
-        elif key == "look":
+        if key == "look":
             self._look = LookPanel(look, notes=True, preview=True, languages=speech)
             # a row per language, its faces downloaded on choice (482)
             self._faces = FacesPanel(look, speech, self._downloads, notes=True)
@@ -1550,9 +1725,8 @@ class SettingsPage(Page):
             )
             placed = ((self._reading, Glyph.READINGS),)
         elif key == "timing":
-            self._timing = TimingPanel(timing, languages=speech, presets=self._presets)
             self._behaviour = BehaviourPanel(look, notes=True, hidden_windows=True)
-            placed = ((self._timing, Glyph.TIMING), (self._behaviour, Glyph.BEHAVIOUR))
+            placed = ((self._behaviour, Glyph.BEHAVIOUR),)
         elif key == "speech":
             # the speakers and the mic first, as Home's Sound (372): one view
             self._sound_card = (
@@ -1568,7 +1742,6 @@ class SettingsPage(Page):
                 placed = ((self._sound_card, Glyph.SPEAKER), *placed)
         else:  # experimental: a section of its own, last (284)
             self._lab = LabPanel(look, languages=speech)
-            self._lab.load_wanted.connect(self.lab_load_wanted)
             self._lab.introductions_chosen.connect(self.introductions_chosen)
             placed = ((self._lab, Glyph.LAB),)
         column = self._section_layout(key)
@@ -1577,27 +1750,6 @@ class SettingsPage(Page):
         if key == "look" and self._look.preview_slot is not None:
             # pinned over all of Look's tab: Fonts and Reset change it too (1110)
             self._look.preview_slot.contain(self.section[key])
-
-    @property
-    def presets(self) -> PresetsPanel:
-        self._make("presets")
-        return self._presets_panel
-
-    @property
-    def preset(self) -> PresetPanel:
-        self._make("presets")
-        return self._preset_panel
-
-    def _show_preset_line(self) -> None:
-        """Settings > Presets is where a learner saves a Settings draft."""
-        named = bool(self._presets.value.name)
-        self.preset_line.setVisible(named and self._current == "presets")
-
-    def _naming(self) -> None:
-        """Save as new preset… asked from a section without the line: it
-        shows on Presets, where the new one will be listed."""
-        if self._presets.naming.value and self._current != "presets":
-            self.show_section("presets")
 
     @property
     def look(self) -> LookPanel:
@@ -1634,11 +1786,6 @@ class SettingsPage(Page):
     def reading(self) -> ReadingLinesPanel:
         self._make("readings")
         return self._reading
-
-    @property
-    def timing(self) -> TimingPanel:
-        self._make("timing")
-        return self._timing
 
     @property
     def behaviour(self) -> BehaviourPanel:
@@ -1695,7 +1842,14 @@ class SettingsPage(Page):
         key = FORMER.get(key, key)
         if key not in self.section:
             raise ValueError(key)
+        if key in IN_ROWS:  # a row holds it: the rows, at that row
+            self.show_rows()
+            self._landing = IN_ROWS[key]
+            self._land()
+            return
+        self._landing = ""
         self._current = key
+        self.rows_box.setVisible(False)
         if make and key in CAPTION_CARDS and key not in self._made:
             # made hidden, so they're shown with it, in this frame: added to
             # a box on show, Qt shows each card only once the event loop turns.
@@ -1716,12 +1870,12 @@ class SettingsPage(Page):
         self.section_picker.blockSignals(blocked)
         self._styled(self.section[key])  # before it's shown: polished once
         for each, box in self.section.items():
-            visible = each == key
+            visible = each == key  # a row's (`IN_ROWS`) with the rows
             # isHidden(), not isVisible(): before the page itself shows, every
             # box reads not-visible, and a box that must hide would stay shown
             if box.isHidden() == visible:
                 box.setVisible(visible)
-        self._show_preset_line()
+        self._fit_tabs()
         self.verticalScrollBar().setValue(0)
         self._place_pinned()
 
@@ -1744,12 +1898,21 @@ class SettingsPage(Page):
         assert column is not None
         parts = [
             *(w for w in self.children() if w is not self.viewport()),
-            *(w for w in column.children() if w not in sections),
+            # the rows (Hotkeys' section among them) as a section: on show only
+            *(
+                w
+                for w in column.children()
+                if w not in sections
+                and (w is not self.rows_box or self.rows_box.isVisibleTo(self))
+            ),
             *(
                 box
                 for box in sections
                 if not box.isHidden()
-                or (box is self.section[self._current] and self._current in self._made)
+                or (
+                    box is self.section.get(self._current)
+                    and self._current in self._made
+                )
             ),
         ]
         for part in parts:
@@ -1887,12 +2050,10 @@ class SettingsPage(Page):
         on: bool,
         key: str,
         taken: bool = False,
-        what: str = "original",
-        last_own: str | None = None,
     ) -> None:
         """Speaker typing preferences and whether another program has its key."""
         for card in self.respeak_cards:
-            card.show_respeaking(on, key, taken, what, last_own)
+            card.show_respeaking(on, key, taken)
         self._show_keys()
 
     def respeak_key_not_taken(self, wanted: str) -> None:

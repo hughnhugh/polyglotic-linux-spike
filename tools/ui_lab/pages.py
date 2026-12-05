@@ -37,12 +37,7 @@ from polyglotic_desktop.adapters.sqlite_history import SqliteHistory
 from polyglotic_desktop.core.history import KeepFor, Retention
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.languages import LearningLanguages
-from polyglotic_desktop.core.learning.levels import (
-    UNLIMITED,
-    KnownLine,
-    LanguageChoices,
-    WindowSize,
-)
+from polyglotic_desktop.core.learning.levels import KnownLine, LanguageChoices
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.sentences import SentencePart
 from polyglotic_desktop.core.learning.vocabulary import Vocabulary
@@ -52,7 +47,6 @@ from polyglotic_desktop.core.lexicon.pack_download import PackProgress, Problem
 from polyglotic_desktop.core.lexicon.pack_download import Step as PackStep
 from polyglotic_desktop.core.listening.check import Facts, SourceActivity, Ticked
 from polyglotic_desktop.core.listening.sources import SourceId
-from polyglotic_desktop.core.listening.timing import default_caption_mode
 from polyglotic_desktop.core.shared import EntryFacts, EntryId, Level, WordStatus
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.perf.budgets import Budget
@@ -74,7 +68,7 @@ from polyglotic_desktop.ui_next.main_window import (
     MainWindow,
     roomy_size,
 )
-from polyglotic_desktop.ui_next.settings_page import SECTIONS, SettingsPage
+from polyglotic_desktop.ui_next.settings_page import IN_ROWS, SECTIONS, SettingsPage
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
 from polyglotic_desktop.ui_next.views.lab import CaptionLab, NewFade
 from polyglotic_desktop.ui_next.views.learning import (
@@ -88,10 +82,7 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
-from polyglotic_desktop.ui_next.views.preset_menu import PresetsView
 from polyglotic_desktop.ui_next.views.presets import PRESETS
 from polyglotic_desktop.ui_next.word_bands import BY_FREQUENCY, BY_LEVEL
 from polyglotic_desktop.ui_next.words_page import (
@@ -577,7 +568,6 @@ def learning(
     running: tuple[str, ...] = ("zh",),
     packs: Mapping[str, PackLine] | None = None,
     installed: Sequence[InstalledPackLine] = (),
-    learning_window: WindowSize | None = None,
     recorded: Mapping[str, tuple[int, str]] | None = None,
 ) -> Callable[[Lab], QWidget]:
     """Learning (polyglotic-hq 262): the languages being learned, each card
@@ -585,15 +575,11 @@ def learning(
     with the caption they draw. `running`: the full languages open now (306:
     every one learned, open at once). `packs`: a basic language's pack line
     on its card; `installed`: the packs on this PC (decision 0122).
-    `learning_window`: Chinese's level said in words (about 1,000) and this learning
-    window chosen (decision 0144); None: the level picked as HSK 3.
     `recorded`: a full dictionary's recorded words, their size and credits
     (decision 0197)."""
 
     def run(lab: Lab) -> QWidget:
         tools = full_tools()  # Chinese, the level picked
-        if learning_window is not None:
-            tools.vocabulary.set_known_words(1000)
         delete = QAction(QCoreApplication.translate("Account", "Delete learning data…"))
         delete.setObjectName("account.delete_learning")
         page = LearningPage(delete)
@@ -611,7 +597,7 @@ def learning(
                 level_of,
                 here,
                 pack_line=(packs or {}).get,
-                choices_of=lambda _code: LanguageChoices(window_size=learning_window),
+                choices_of=lambda _code: LanguageChoices(),
                 recorded_of=lambda code: (recorded or {}).get(code, (0, "")),
             ),
             choice,
@@ -656,8 +642,6 @@ def settings(
     section: str,
     size: tuple[int, int] | None = None,
     scrolled_into: int = -1,
-    presets: PresetsView | None = None,
-    timing: TimingView | None = None,
     pick_language: str | None = None,
     japanese_readings: JapaneseReadings | None = None,
     *,
@@ -681,20 +665,13 @@ def settings(
             tell_us,
             interface_language.picker(),
             look=look,
-            timing=timing or TimingView(Timing(default_caption_mode())),
             speech=LanguagesView(SessionLanguages(in_use=("en",))),
-            presets=presets,
             japanese_readings=JapaneseReadingsView(japanese_readings),
         )
         page.keep = (tell_us,)  # type: ignore[attr-defined]
         if section == "dictation":
             defaults = AppSettings()
-            page.show_dictation(
-                defaults.dictation,
-                defaults.dictation_key,
-                defaults.dictation_language,
-                defaults.dictation_australian,
-            )
+            page.show_dictation(defaults.dictation, defaults.dictation_key)
             page.show_respeaking(defaults.type_theirs, defaults.respeak_key)
         page.show_theme("margin", "dark")
         page.show_running_language(
@@ -779,9 +756,16 @@ def section_switches(lab: Lab, page: SettingsPage, section: str) -> None:
     (`section_switch`, a section shown again: a warm switch's budget). Both
     timed apart (polyglotic-hq 381): timed together, 5 of the 12 switches
     were first shows (9-45 ms), so the median held to 8 ms was in effect
-    the slowest warm switches'."""
-    others = [key for key in SECTIONS if key != section]
-    shown = {key for key, box in page.section.items() if not box.isHidden()}
+    the slowest warm switches'. A section a row holds whole (`IN_ROWS`:
+    Hotkeys, the Keyboard shortcuts row since 1870) shows with the rows, not
+    as a section: left out of the walk, unless it's the state's own."""
+    walk = [key for key in SECTIONS if key not in IN_ROWS or key == section]
+    others = [key for key in walk if key != section]
+    shown = {
+        key
+        for key, box in page.section.items()
+        if not box.isHidden() and key not in IN_ROWS
+    }
     for key in [*others, section]:
         if key not in shown:
             lab.time(
@@ -1231,21 +1215,6 @@ STATES = [
             "learning_several",
             learning(
                 LearningLanguages("en", ("zh", "ja", "th")), WordIntroductions.OFF
-            ),
-        ),
-        # the learning window with no end, and of the learner's own size (0144)
-        (
-            "learning_window_unlimited",
-            learning(
-                LearningLanguages("zh"),
-                WordIntroductions.A_FEW,
-                learning_window=UNLIMITED,
-            ),
-        ),
-        (
-            "learning_window_custom",
-            learning(
-                LearningLanguages("zh"), WordIntroductions.A_FEW, learning_window=3000
             ),
         ),
         # a language's dictionary pack (decision 0122): offered, coming,

@@ -28,7 +28,6 @@ from tests.ui_next.test_caption_window import window_of
 from tools.ui_lab import checks, lab
 
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
-from polyglotic_desktop.core.listening.timing import CaptionMode
 from polyglotic_desktop.platform.clip_recorder import ClipRecorder
 from polyglotic_desktop.platform.clip_store import ClipStore
 from polyglotic_desktop.ports.clips import ClipMode, Recording
@@ -44,7 +43,6 @@ from polyglotic_desktop.ui_next.panels import (
     QuietViewPanel,
     ReadingLinesPanel,
     ResetCard,
-    TimingPanel,
     WordLinksPanel,
 )
 from polyglotic_desktop.ui_next.settings_page import SECTIONS, SettingsPage
@@ -54,8 +52,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
 
 MADE: list[SettingsPage] = []
@@ -78,7 +74,6 @@ def deleted() -> Iterator[None]:
 
 def page_with(
     look: LookView | None = None,
-    timing: TimingView | None = None,
     speech: LanguagesView | None = None,
 ) -> SettingsPage:
     actions = (QAction("Tell us"),)
@@ -86,7 +81,6 @@ def page_with(
         [("margin", "Margin")],
         *actions,
         look=look or LookView(CaptionLook()),
-        timing=timing or TimingView(Timing()),
         speech=speech or LanguagesView(SessionLanguages()),
     )
     page.keep = actions  # type: ignore[attr-defined]  # alive as long as it
@@ -217,19 +211,18 @@ def test_slow_audio_deletion_keeps_settings_responsive(
     recorder.close()
 
 
-def test_ten_sections_at_the_top_look_shown_first(qapp: QApplication) -> None:
-    """Presets first among them (polyglotic-hq 556); Hotkeys after Dictation
-    (567); Look still the one a page opens on."""
+def test_nine_sections_at_the_top_look_shown_first(qapp: QApplication) -> None:
+    """Hotkeys after Dictation (567); Look the one a page opens on. Presets,
+    first among them since 556, went with the presets (DECISIONS #325)."""
     page = page_with()
     page.show()
     qapp.processEvents()
     assert page.property("flatSettings") is True
     assert SECTIONS == (
-        "presets", "look", "links", "readings", "timing", "speech", "dictation",
-        "hotkeys", "app", "lab",
+        "look", "links", "readings", "timing", "speech", "dictation", "hotkeys",
+        "app", "lab",
     )  # fmt: skip
     assert [b.text() for b in page.sections.buttons] == [
-        "Presets",
         "Look",
         "Word links",
         "Readings",
@@ -240,6 +233,9 @@ def test_ten_sections_at_the_top_look_shown_first(qapp: QApplication) -> None:
         "App",
         "Lab",
     ]
+    # the page opens on its rows (row 42); a section from a way in to it
+    assert page.rows_box.isVisible() and not page.sections.isVisible()
+    page.show_section("look")
     assert page.sections.value() == "look"
     shown = [key for key, box in page.section.items() if box.isVisible()]
     assert shown == ["look"]
@@ -258,7 +254,6 @@ CARDS = (
     WordLinksPanel,
     QuietViewPanel,
     ReadingLinesPanel,
-    TimingPanel,
     BehaviourPanel,
     LanguagesPanel,
     LabPanel,
@@ -279,13 +274,15 @@ def test_a_caption_section_is_made_when_its_first_shown(qapp: QApplication) -> N
     assert made(page) == set()
     page.show()
     qapp.processEvents()
+    assert made(page) == set()  # the page opens on its rows (row 42)
+    page.show_section("look")
     assert made(page) == {"LookPanel", "FacesPanel", "ResetCard"}
     assert page.look.isVisible() and page.reset.isVisible()
     page.show_section("timing")
     assert made(page) == {
-        "LookPanel", "FacesPanel", "ResetCard", "TimingPanel", "BehaviourPanel",
+        "LookPanel", "FacesPanel", "ResetCard", "BehaviourPanel",
     }  # fmt: skip
-    assert page.timing.isVisible() and page.behaviour.isVisible()  # in this frame
+    assert page.behaviour.isVisible()  # in this frame
     assert isinstance(page.lab, LabPanel)  # asked for: made, though not shown
     assert not page.lab.isVisible()
     page.close()
@@ -337,17 +334,18 @@ def test_opening_section_can_be_prepared_hidden_and_first_show_builds_nothing(
 
     page.prepare_ahead()
 
-    assert calls == ["look"]
-    assert made(page) == {"LookPanel", "FacesPanel", "ResetCard"}
+    # the page opens on its rows (row 42): no caption section to prepare
+    assert calls == []
+    assert made(page) == set()
     assert page.isHidden() and page.section["look"].isHidden()
-    assert page.section["look"].styleSheet() == page._sheet
+    assert page.rows_box.styleSheet() == page._sheet
     page.show()
     qapp.processEvents()
-    assert calls == ["look"]
+    assert calls == []
     # shown on the page's first show, not left hidden by its preparation (the
     # train's Linux checks, run 46430990441: Settings opened on a blank section)
-    assert page.section["look"].isVisible()
-    assert all(card.isVisible() for card in page.cards("look"))
+    assert page.rows_box.isVisible()
+    assert page.rows and all(row.isVisible() for row in page.rows.values())
 
 
 def test_prepared_section_takes_a_new_theme_before_its_first_show(
@@ -362,7 +360,7 @@ def test_prepared_section_takes_a_new_theme_before_its_first_show(
     page.show()
     qapp.processEvents()
 
-    assert page.section["look"].styleSheet() == changed
+    assert page.rows_box.styleSheet() == changed  # what it opens on (row 42)
 
 
 def test_lab_changes_word_introductions(qapp: QApplication) -> None:
@@ -416,24 +414,25 @@ def test_each_caption_group_is_in_the_section_it_is_come_to_for(
     """In 248's order within each: Look holds the look, its Fonts (482)
     and Reset; Word links and Readings (369: pinyin; 450: Jyutping too) are
     sections of their own (470: Look was 2,557 px with no landmark), the
-    quiet view (477) beside word links; Timing the timing and Behaviour
-    (when captions come and go); Speech what's heard; the Lab,
+    quiet view (477) beside word links; Timing Behaviour (when captions
+    come and go: the timing's own settings went with every timing but
+    Instant, DECISIONS #325); Speech what's heard; the Lab,
     experimental, is last on its own."""
     page = page_with()
     every_section_made(page)
     groups: list[Card] = [page.look, page.word_links, page.quiet, page.reading]
-    groups += [page.timing, page.behaviour, page.speech, page.reset]
+    groups += [page.behaviour, page.speech, page.reset]
     titles = [g.title.text() if g.title else "" for g in groups]
     assert titles == [
-        "Look", "Word links", "Quiet view", "Readings", "Timing", "Behaviour",
-        "Speech", "Reset",
+        "Look", "Word links", "Quiet view", "Readings", "Behaviour", "Speech",
+        "Reset",
     ]  # fmt: skip
     assert cards_in(page, "look") == [
         page.look, page.translation_size, page.faces, page.reset,
     ]  # fmt: skip
     assert cards_in(page, "links") == [page.word_links, page.quiet]
     assert cards_in(page, "readings") == [page.reading]
-    assert cards_in(page, "timing") == [page.timing, page.behaviour]
+    assert cards_in(page, "timing") == [page.behaviour]
     assert cards_in(page, "speech") == [page.speech]
     assert cards_in(page, "lab") == [page.lab]
     others, own = cards_in(page, "dictation")
@@ -451,23 +450,15 @@ SETTINGS = {
     "links": (
         "look.word_links", "look.link_line", "look.link_gap", "look.link_detail",
         "look.to_learning", "look.quiet", "look.quiet_curriculum", "look.quiet_edge",
-        "look.quiet_load", "look.quiet_saved", "look.curriculum_size",
+        "look.quiet_saved", "look.curriculum_size",
     ),
     "readings": ("look.reading_zh", "look.reading_yue", "look.reading_size"),
-    "timing": (
-        "timing.mode", "timing.live_interval",
-        "timing.max_wait", "timing.settle_after", "look.arrival", "look.fade_after",
-    ),
-    "speech": ("languages.spoken", "languages.spelling_hints"),
+    "timing": ("look.arrival", "look.fade_after"),
+    "speech": ("languages.spoken",),
     "dictation": (
         "settings.dictation", "settings.dictation_key", "settings.dictation_key_reset",
-        "settings.dictation_language", "settings.dictation_australian",
     ),
-    "app": (
-        "settings.text_size", "settings.theme", "settings.window_theme",
-        "settings.check_updates",
-        "settings.restart_update", "settings.notices",
-    ),
+    "app": ("settings.theme", "settings.check_updates", "settings.restart_update"),
     "lab": (
         "lab.new_for", "lab.new_fade", "lab.older", "lab.unfinished",
         "lab.link_px", "lab.row_gap", "lab.caption_gap", "lab.arrival_gap",
@@ -476,6 +467,8 @@ SETTINGS = {
 }  # fmt: skip
 """Every setting on the page (304's list), by the object name its control
 has had since before 304, in the section it's in now."""
+IN_ROWS = ("settings.text_size", "settings.window_theme", "settings.notices")
+"""Those in the first screen's rows now, in no section (row 42)."""
 
 
 def test_every_setting_is_in_exactly_one_section_one_click_from_the_top(
@@ -494,6 +487,9 @@ def test_every_setting_is_in_exactly_one_section_one_click_from_the_top(
                 if page.section[each].findChild(QWidget, name) is not None
             ]
             assert found == [key], name
+    for name in IN_ROWS:
+        assert not any(page.section[each].findChild(QWidget, name) for each in SECTIONS)
+        assert page.rows_box.findChild(QWidget, name) is not None, name
     assert not any(
         page.section[each].isAncestorOf(page.language_picker) for each in SECTIONS
     )
@@ -514,9 +510,8 @@ def test_a_change_in_settings_is_the_views_and_every_panel_shows_it(
 def test_translate_live_captions_switch_is_gone(
     qapp: QApplication,
 ) -> None:
-    timing = TimingView(Timing(CaptionMode.WHOLE))
     speech = LanguagesView(SessionLanguages())
-    page = page_with(timing=timing, speech=speech)
+    page = page_with(speech=speech)
     page.show()
     page.show_section("timing")
     qapp.processEvents()
@@ -607,7 +602,6 @@ def test_the_apps_language_is_under_the_title_in_every_section(
         *actions,
         [("en", "English"), ("zh_CN", "简体中文")],
         look=LookView(CaptionLook()),
-        timing=TimingView(Timing()),
         speech=LanguagesView(SessionLanguages()),
     )
     page.keep = actions  # type: ignore[attr-defined]
@@ -620,7 +614,9 @@ def test_the_apps_language_is_under_the_title_in_every_section(
     page.interface_language_chosen.connect(chosen.append)
     for section in SECTIONS:
         page.show_section(section)
-        assert picker.isVisible()
+        if page.back_to_rows.isVisible():  # a section: back to the rows
+            page.back_to_rows.click()
+        assert picker.isVisible()  # in App language's row (row 42)
     assert [picker.itemText(i) for i in range(picker.count())][1:] == [
         "English",
         "简体中文",
@@ -646,7 +642,6 @@ def test_a_machine_drafted_language_says_so_and_asks(qapp: QApplication) -> None
         *actions,
         [("de", "Deutsch"), ("en", "English")],
         look=LookView(CaptionLook()),
-        timing=TimingView(Timing()),
         speech=LanguagesView(SessionLanguages()),
     )
     page.keep = actions  # type: ignore[attr-defined]
@@ -660,6 +655,8 @@ def test_a_machine_drafted_language_says_so_and_asks(qapp: QApplication) -> None
     page.translation_feedback_wanted.connect(lambda: asked.append(True))
     for section in SECTIONS:
         page.show_section(section)
+        if page.back_to_rows.isVisible():  # a section: back to the rows
+            page.back_to_rows.click()
         assert page.language_draft.isVisible() and page.language_wrong.isVisible()
     assert page.language_draft.text() == "Machine draft"
     # on a line of its own under the picker: beside it, a long language's
@@ -709,6 +706,7 @@ def test_a_card_title_is_a_size_up_from_a_rows(qapp: QApplication) -> None:
     page = page_with()
     page.use_sheet(sheet)
     page.show()
+    page.show_section("look")  # the page opens on its rows (row 42)
     qapp.processEvents()
     title = page.look.title
     assert title is not None
@@ -763,27 +761,33 @@ def test_the_card_scrolled_into_is_named_under_the_sections(
     page.resize(1300, 500)
     page.show()
     qapp.processEvents()
-    page.show_section("app")
+    page.show_section("look")
     qapp.processEvents()
     assert not page.pinned.isVisible()
-    # Appearance: App's cards end soon after Transcripts since its hotkeys
-    # moved to their own section (567) - too near the end to scroll into
-    appearance = next(
-        c for c in cards_in(page, "app") if isinstance(c, Card) and c.title
-        and c.title.text() == "Appearance"
+    # Look's own card: about 1,500 px of it. App's Appearance, used before,
+    # became App's first card when 1870 moved Text size, Transcripts and
+    # Start at sign-in onto the rows, and App then scrolled only 128 px here
+    # (88 px of slack, which failed on the Linux check's fonts)
+    look = next(
+        c for c in cards_in(page, "look") if isinstance(c, Card) and c.title
+        and c.title.text() == "Look"
     )  # fmt: skip
     inner = page.widget()
     assert inner is not None
-    top = appearance.mapTo(inner, appearance.rect().topLeft()).y()
-    page.verticalScrollBar().setValue(top + 40)
+    top = look.mapTo(inner, look.rect().topLeft()).y()
+    bar = page.verticalScrollBar()
+    # room to scroll well into the card on any machine's fonts
+    assert bar.maximum() >= top + 40 + 300, (bar.maximum(), top)
+    assert look.height() >= 40 + 300, look.height()
+    bar.setValue(top + 40)
     qapp.processEvents()
     assert page.pinned.isVisible()
-    assert page.pinned.title.text() == "Appearance"
+    assert page.pinned.title.text() == "Look"
     assert page.pinned.geometry().top() == page.viewport().geometry().top()
-    page.verticalScrollBar().setValue(top - 2)  # its own title in view
+    bar.setValue(top - 2)  # its own title in view
     qapp.processEvents()
-    assert not page.pinned.isVisible() or page.pinned.title.text() != "Appearance"
-    page.show_section("look")  # another section starts at its top
+    assert not page.pinned.isVisible() or page.pinned.title.text() != "Look"
+    page.show_section("app")  # another section starts at its top
     qapp.processEvents()
     assert not page.pinned.isVisible()
     page.close()
@@ -795,6 +799,7 @@ def test_where_the_tabs_dont_fit_on_one_line_they_are_a_dropdown(
     """449's finding 8: at 390 px the eight tabs wrapped to four rows."""
     page = page_with()
     page.show()
+    page.show_section("look")  # the tabs are a section's: the rows have none (42)
     qapp.processEvents()
     assert fitted(page)
     page.resize(420, 600)
@@ -802,8 +807,10 @@ def test_where_the_tabs_dont_fit_on_one_line_they_are_a_dropdown(
     assert not page.sections.isVisible() and page.section_picker.isVisible()
     picker = page.section_picker
     assert [picker.itemText(i) for i in range(picker.count())][:3] == [
-        "Presets", "Look", "Word links",
-    ]  # fmt: skip
+        "Look",
+        "Word links",
+        "Readings",
+    ]  # fmt: skip  (Presets went in 0.2.0, DECISIONS #325)
     assert all(not picker.itemIcon(i).isNull() for i in range(picker.count()))
     picker.setCurrentIndex(SECTIONS.index("readings"))
     assert page.sections.value() == "readings"
@@ -856,6 +863,7 @@ def test_the_dropdown_holds_every_section_at_the_largest_text_size(
         )
         for index, name in enumerate(names):  # zh_TW's, as its .ts file has them
             picker.setItemText(index, name)
+        page.show_section("look")  # the dropdown is a section's (row 42)
         page.resize(420, 600)
         page.show()
         qapp.processEvents()

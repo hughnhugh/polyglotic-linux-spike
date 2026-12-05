@@ -51,6 +51,7 @@ from polyglotic_desktop.core.listening.display import (
     LinkDetail,
     LinkGap,
     LinkLine,
+    LongLines,
     ReadingColour,
     ReadingSize,
     ReadingSystem,
@@ -60,7 +61,6 @@ from polyglotic_desktop.core.listening.hidden import PAUSE_AFTER_MIN
 from polyglotic_desktop.core.listening.sources import SAMPLE
 from polyglotic_desktop.core.listening.spoken import SPOKEN_LANGUAGES as SPOKEN
 from polyglotic_desktop.core.listening.spoken import with_recent
-from polyglotic_desktop.core.listening.timing import CaptionMode
 from polyglotic_desktop.ui_next.views.arrivals import Arrival
 from polyglotic_desktop.ui_next.views.captions import CAPTION_TEXT_SIZES, TEXT_SIZES
 from polyglotic_desktop.ui_next.views.lab import CaptionLab
@@ -219,6 +219,14 @@ class WindowChoices:
 
 
 @dataclass(frozen=True, slots=True)
+class LineChoices:
+    """How every caption window lays its lines out: long lines' choice.
+    What was left of the presets' menu (polyglotic-hq DECISIONS #325)."""
+
+    long_lines: LongLines = LongLines.GROUPED
+
+
+@dataclass(frozen=True, slots=True)
 class JoinedChoices:
     """The joined window (109's 2a): whether the windows are joined - so a
     new app adds a column - and the joined window's own place. Each
@@ -295,9 +303,9 @@ class StoredWindows:
     "Click any word" is never said again (polyglotic-hq 176).
     `recent_spoken`: the spoken languages the learner named last, newest
     first - put first in every spoken-language list (polyglotic-hq 317).
-    `declined_spoken`: by a window's key, the languages it was asked to
-    always hear as and the learner said "Not now" to - never asked again
-    (317). `reading_hinted`: a window has said once that pinyin can go
+    `declined_spoken`: the retired spoken-language question's "Not now"
+    answers, by a window's key (317): unread since 1663 U4, kept so an old
+    file keeps them. `reading_hinted`: a window has said once that pinyin can go
     above Chinese (369). `set_up`: "Use as my default" was chosen in a
     window's set-up (478), or there were windows before it came (polyglotic-hq
     465; a window's chip turns it off again, "Ask when a window opens"): never asked
@@ -316,7 +324,7 @@ class StoredWindows:
     set_up: bool = False
     start_like_this: bool = False
     kept_languages: dict[str, str] = field(default_factory=dict)
-    """While every window shows the original only (a preset's Show,
+    """While every window shows the original only (`set_original_only`,
     polyglotic-hq 556): each window's translation language from before, by
     its key, given back when translations show again."""
     pending_spoken_sizes: dict[str, float] = field(default_factory=dict)
@@ -336,13 +344,6 @@ class StoredWindows:
             for key, choices in self.by_key.items()
             if choices.spoken is None and choices.text_size != WindowChoices().text_size
         }
-
-    def spoken_declined(self, key: str, code: str) -> None:
-        """The window of `key` was asked to always hear `code` and the
-        learner said "Not now": never asked again."""
-        before = self.declined_spoken.get(key, ())
-        if code not in before:
-            self.declined_spoken[key] = (*before, code)
 
     def spoken_named(self, code: str | None) -> None:
         """A window was set to hear `code` (None: Detect): first among the
@@ -372,7 +373,7 @@ class StoredWindows:
         Where the first window's set-up is offered (`set_up`: `main`'s), a
         new learner's first window shows my speech (`first_window`; not the
         sample's), and the set-up shows its switch (478). When the active
-        preset names `my_speech` (Conversation: True; Video: False), a new
+        preset names `my_speech` (Conversation: True), a new
         window follows it (651; still off on the sample). A music player's
         window (`music_player`) starts on Detect whatever the others name:
         told a language, the speech model turns music into words like
@@ -861,13 +862,11 @@ def minutes_used_up(left: float | None) -> bool:
     return left is not None and left <= 0
 
 
-def slowed_now(before: bool, busy: bool, timing: CaptionMode) -> bool:
+def slowed_now(before: bool, busy: bool) -> bool:
     """Whether to say "busy time": the server's pace hint has just begun
-    slowing live updates (`busy`, from not), and the learner's timing
-    shows them - Quick preview or Live updates; Steady has none, so
-    nothing changes for that learner and nothing is said (087 section 5.5:
+    slowing live updates (`busy`, from not) - said once (087 section 5.5:
     the fact, never noise over a game)."""
-    return busy and not before and timing is not CaptionMode.WHOLE
+    return busy and not before
 
 
 NOTICE_SEC = 6.0

@@ -43,7 +43,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from polyglotic_desktop.core.listening.caption_hold import CaptionResults
-from polyglotic_desktop.core.listening.captions import CaptionUpdate, Language
+from polyglotic_desktop.core.listening.captions import CaptionUpdate
 from polyglotic_desktop.core.listening.dictation import (
     MAX_HOLD_SEC,
     SESSION_IDLE_SEC,
@@ -377,11 +377,9 @@ class Dictating(QObject):
 
     @Slot(object)
     def _answered(self, update: CaptionUpdate) -> None:
-        value = self.settings.value
-        chosen = (
-            Language(value.dictation_language) if value.dictation_language else None
-        )
-        ready = self.dictation.answer(update, value.dictation_australian, chosen)
+        # Detect, plain spelling: a forced language or Australian spelling
+        # in an older file is kept there, never read (1871, DECISIONS #301).
+        ready = self.dictation.answer(update)
         self._waiting_to_type.extend(ready)
         if not self._key_held:
             self._type_waiting()

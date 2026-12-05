@@ -13,7 +13,7 @@ import pytest
 from tools.ui_lab import lab, pages
 
 from polyglotic_desktop.perf import budgets
-from polyglotic_desktop.ui_next.settings_page import SECTIONS, SettingsPage
+from polyglotic_desktop.ui_next.settings_page import IN_ROWS, SECTIONS, SettingsPage
 from tools import busy_pc
 
 
@@ -55,18 +55,21 @@ def test_a_sections_first_show_is_timed_apart_from_its_warm_switches(
     state = next(s for s in pages.STATES if s.name == state_name)
     (result,) = lab.run([state], tmp_path)
 
+    # the sections walked: each but one a row holds whole (1870: Hotkeys)
+    walked = [key for key in SECTIONS if key not in IN_ROWS]
     first_shows = [
         (key, before) for a, key, before in switched if a == "section_first_show"
     ]
     warm = [(key, before) for a, key, before in switched if a == "section_switch"]
     assert [key for key, _ in first_shows] != [] and not any(b for _, b in first_shows)
-    assert {key for key, _ in first_shows} | {switched[0][1]} == set(SECTIONS)
-    assert len(warm) == 2 * len(SECTIONS) and all(before for _, before in warm)
+    assert {key for key, _ in first_shows} | {switched[0][1]} == set(walked)
+    assert len(warm) == 2 * len(walked) and all(before for _, before in warm)
     timed = [key for a, key, _ in switched if a]
     assert all(a != b for a, b in itertools.pairwise(timed))  # each a switch
     assert result.actions["section_first_show"].budget == budgets.PAGE_SWITCH_COLD
-    assert len(result.actions["section_first_show"].samples) == len(SECTIONS) - 1
+    # the page opens on its rows (1870): no section is on show before the walk
+    assert len(result.actions["section_first_show"].samples) == len(walked)
     assert result.actions["section_switch"].budget == budgets.PAGE_SWITCH_WARM
-    assert len(result.actions["section_switch"].samples) == 2 * len(SECTIONS)
+    assert len(result.actions["section_switch"].samples) == 2 * len(walked)
     section = state_name.removeprefix("ui_next.w4_settings").removeprefix("_") or "look"
     assert switched[-1][1] == section  # photographed on its own section

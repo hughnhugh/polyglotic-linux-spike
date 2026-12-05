@@ -66,6 +66,7 @@ from polyglotic_desktop.core.listening.display import (
     ReadingSystem,
     RowKind,
 )
+from polyglotic_desktop.core.shared.language_rules import ReadingLine, rules
 from polyglotic_desktop.ui_next import (
     caption_faces,
     fonts,
@@ -290,17 +291,14 @@ class CaptionStyle:
     """English's respelling only over the words past what the learner
     knows - its own choice (polyglotic-hq 511)."""
 
-    fixed_script_size: bool = False
-    """Use the chosen pixel sizes for every script in Video (686)."""
-    smooth_track_fonts: bool = False
-    """Shape the live Video tracks at fractional advances for continuous horizontal motion."""
-
     @property
     def follows_known(self) -> bool:
         """Whether a word known now, or new again, changes its reading
         lines: some of them only over the words past what's known."""
         return any(
-            self.respelling_past if language == "en" else self.reading_past
+            self.respelling_past
+            if rules(language).reading is ReadingLine.RESPELLING
+            else self.reading_past
             for language in self.reading_lines
         )
 
@@ -403,8 +401,6 @@ class LaidRow:
 
     start: int = 0
     """First character in the full source row for a whole-line page fragment."""
-    painted_from: Line | None = None
-    """The source snapshot of a Video fragment held across a revision."""
 
     visual_line: int = 0
     """Position of this painted line within its source row."""
@@ -447,7 +443,7 @@ Coloured = tuple[int, int, QColor]
 
 @dataclass(slots=True)
 class _BarPaint:
-    tone: tuple[float, str | None, float] | None = None
+    tone: tuple[float, str | None, float, object] | None = None
     strokes: list[tuple[QColor, QRectF, float]] = field(default_factory=list)
 
 
@@ -458,7 +454,8 @@ class _LaidLinks:
     dot_overhang: float | None = None
 
     bars: dict[
-        tuple[int, int], tuple[list[Linked], list[tuple[QColor, QRectF]], _BarPaint]
+        tuple[int, int],
+        tuple[list[Linked], list[tuple[QColor, QRectF, int]], _BarPaint],
     ] = field(default_factory=dict)
     words: dict[tuple[int, int], tuple[_LinkTone, list[Linked], list[Coloured]]] = (
         field(default_factory=dict)
@@ -653,11 +650,11 @@ class CaptionLayout:
         read = source(row.text, language) if source is not None else None
         if read is None:
             return None  # not yet: the dictionary is still being read
-        chinese = language.split("-")[0] == "zh"  # Cantonese's is Jyutping
+        chinese = rules(language).reading is ReadingLine.PINYIN  # not Jyutping
         if chinese and self.style.reading_system is ReadingSystem.ZHUYIN:
             read = [replace(r, text=zhuyin(r.text)) for r in read]
         if (
-            language.split("-")[0] == "ja"
+            rules(language).reading is ReadingLine.FURIGANA
             and self.style.japanese_reading is JapaneseReading.ROMAJI
         ):
             read = [replace(r, text=romaji(r.text)) for r in read]
@@ -690,105 +687,6 @@ class CaptionLayout:
             Above(found.before, found.after, found.band, found.below_band)
             if found
             else None
-        )
-
-    def subtitle_room(
-        self, side: RowKind, size: float, language: Language | None
-    ) -> tuple[float, float, float]:
-        """The text height, reserved reading band and room below a Video row."""
-        row = CaptionRow("", side, language, 0, True)
-        font = self._font(row, size, False)
-        band = 0.0
-        if reading_lines.language_of(
-            language
-        ) in self.style.reading_lines and not reading_lines.marked(language):
-            above = reading_lines.reading_font(
-                font, self.style.reading_share, self.style.reading_weight
-            )
-            band = reading_lines.band_height(above)
-        below = self._link_room(font) if self.style.link_room else 0.0
-        if (
-            band
-            and reading_lines.language_of(language) == "ja"
-            and self.style.japanese_reading is JapaneseReading.BOTH
-        ):
-            secondary = reading_lines.below_font(font, self.style.reading_share)
-            below += reading_lines.band_height(secondary, below=True)
-        return QFontMetricsF(font).height(), band, below
-
-    def subtitle_label_height(self, size: float) -> float:
-        return (
-            QFontMetricsF(self._label_font(size)).height() + self.style.label_gap * size
-        )
-
-    def subtitle_part(self, row: LaidRow, first: int, end: int) -> LaidRow:
-        """Shape a wrapped track fragment with its own reading overhangs."""
-        line = row.layout.lineAt(0)
-        part = visible_row(row, first, end, -line.position())
-        if not (row.above or row.below):
-            return part
-        font = row.layout.font()
-        full = self._ruby(row.row, font)
-        assert full is not None
-        reads = [
-            replace(reading, start=reading.start - first, end=reading.end - first)
-            for layer in (full, full.below)
-            if layer is not None
-            for reading in layer.readings
-            if first <= reading.start and reading.end <= end
-        ]
-        ruby = reading_lines.ruby(
-            part.row.text,
-            reads,
-            font,
-            self.style.reading_share,
-            self.style.reading_weight,
-            band=bool(full.band),
-        )
-        layout, _ = _laid_text(
-            part.row.text,
-            font,
-            0,
-            ruby=ruby,
-            latin=self._latin(part.row, font),
-            wrap=False,
-        )
-        above, font_above, band, below, font_below, below_band = _above(
-            layout, part.row, ruby
-        )
-        return replace(
-            part,
-            layout=layout,
-            above=above,
-            above_font=font_above,
-            band=band,
-            below=below,
-            below_font=font_below,
-            below_band=below_band,
-        )
-
-    def subtitle_arrows(
-        self,
-        painter: QPainter,
-        line: Line,
-        rows: Sequence[tuple[Line, LaidRow]],
-        at: QPointF,
-        ink: Ink,
-        marks: Marks | None,
-    ) -> None:
-        if not (self.style.arrows and marks):
-            return
-        linked = [
-            (row, QPointF(0, row.top), split_marks(_row_marks(snapshot, row, marks))[2])
-            for snapshot, row in rows
-        ]
-        _flow_arrows(
-            painter,
-            at,
-            linked,
-            strength(_line_alpha(line, ink), ink.contrast),
-            self.style,
-            None,
         )
 
     def _fresh(self) -> None:
@@ -849,25 +747,20 @@ class CaptionLayout:
         entry: Open | None = None,
         *,
         fit: float = 1.0,
-        single_rows: bool = False,
-        separate_rows: bool = False,
     ) -> LaidLine:
         """`line` laid out `width` pixels wide at `text_size`: from the
         cache unless its rows changed or it wasn't laid out so before.
         `entry`: the line pair the caption before left open (`left_open`),
         for this one to carry on in (the one layout's run-on). `fit`:
-        proportional shrink/recede factor (1.0 normally). Video uses single_rows
-        for a live track and separate_rows to wrap each language for paging."""
+        proportional shrink/recede factor (1.0 normally)."""
         kept = self._keeping(line)
-        size = (width, text_size, entry, fit, single_rows, separate_rows)
+        size = (width, text_size, entry, fit)
         found = kept.sized.get(size)
         if found is not None:
             kept.sized.move_to_end(size)
             return found
-        found = self._lay_out(
-            line, width, text_size, entry, fit, single_rows, separate_rows
-        )
-        if found.poured and not single_rows and not separate_rows:
+        found = self._lay_out(line, width, text_size, entry, fit)
+        if found.poured:
             found = replace(found, link_paint=_LaidLinks())
         kept.sized[size] = found
         if len(kept.sized) > self.SIZES_KEPT:
@@ -917,27 +810,6 @@ class CaptionLayout:
         if self.style.flow is None or line.model is None:
             return None
         return self._composed(self._keeping(line), line, width, text_size, entry).open
-
-    def paired_ranges(
-        self, line: Line, width: int, size: float
-    ) -> list[tuple[bool, int, int]]:
-        """Composed rows expressed as offsets in Video's space-joined language tracks."""
-        flowed = self._composed(self._keeping(line), line, width, size, None)
-        offsets = {}
-        ends = [0, 0]
-        for row in line.rows:
-            tr = row.kind is RowKind.TRANSLATION
-            offsets[row.clause, row.kind] = ends[tr]
-            ends[tr] += len(row.text) + 1
-        ends = [max(0, end - 1) for end in ends]
-        spans = []
-        for visual in reversed(flowed.lines):
-            words = visual.runs[0].words
-            start = offsets[words.clause, words.side] + words.start
-            tr = words.side is RowKind.TRANSLATION
-            spans.append((tr, start, ends[tr]))
-            ends[tr] = start
-        return spans[::-1]
 
     def _keeping(self, line: Line) -> _Kept:
         if self._generation != caption_faces.generation:
@@ -995,6 +867,7 @@ class CaptionLayout:
         marks: Marks | None = None,
         *,
         pair_opacity: dict[int, float] | None = None,
+        link_fades: dict[tuple[int, int], float] | None = None,
     ) -> None:
         """Draws `laid` (the layout of `line`) with its top left at `at`."""
         today = _line_alpha(line, ink)
@@ -1068,7 +941,15 @@ class CaptionLayout:
                 else ink.translation_in_link_colours
             )
             words = (
-                _coloured_words(links, ink, color, laid.link_paint, row.visual_key)
+                _coloured_words(
+                    links,
+                    ink,
+                    color,
+                    laid.link_paint,
+                    row.visual_key,
+                    row.row.clause,
+                    link_fades,
+                )
                 if coloured and links
                 else []
             )
@@ -1130,6 +1011,8 @@ class CaptionLayout:
                     self.style,
                     laid.link_paint,
                     ink,
+                    row.row.clause,
+                    link_fades,
                 )
             if self.style.arrows and laid.poured:
                 flowed.append((row, QPointF(0, row.top), links))
@@ -1137,12 +1020,24 @@ class CaptionLayout:
                 if row.row.starts_clause:
                     above = _ends(row.layout, top_left, links, self.style, upper=True)
                 elif links and above:
-                    _arrows(painter, row, top_left, links, above, alpha, self.style)
+                    _arrows(
+                        painter,
+                        row,
+                        top_left,
+                        links,
+                        above,
+                        alpha,
+                        self.style,
+                        row.row.clause,
+                        link_fades,
+                    )
 
         if fading:
             painter.setOpacity(base_opacity)
         if flowed:
-            _flow_arrows(painter, at, flowed, alpha, self.style, laid.link_paint)
+            _flow_arrows(
+                painter, at, flowed, alpha, self.style, laid.link_paint, link_fades
+            )
 
     def _lay_out(
         self,
@@ -1151,8 +1046,6 @@ class CaptionLayout:
         text_size: float,
         entry: Open | None = None,
         fit: float = 1.0,
-        single_rows: bool = False,
-        separate_rows: bool = False,
     ) -> LaidLine:
         style = self.style
         rows = []
@@ -1160,11 +1053,7 @@ class CaptionLayout:
         y = 0.0
         label = None
         right = line.by_you and style.own_right
-        flows = (
-            not (single_rows or separate_rows)
-            and style.flow is not None
-            and line.model is not None
-        )
+        flows = style.flow is not None and line.model is not None
         if flows and entry is not None:
             # it carries on in the caption before's line pair: that one's
             # label says whose both are
@@ -1189,7 +1078,7 @@ class CaptionLayout:
             return LaidLine(
                 poured, y, label, float(width), True, breaks, open=composed.open
             )
-        if not (single_rows or separate_rows) and style.fill is not Fill.CLAUSES:
+        if style.fill is not Fill.CLAUSES:
             poured, y, breaks = self._poured(line, width, text_size, y, fit)
             return LaidLine(poured, y, label, float(width), True, breaks)
         for index, row in enumerate(line.rows):
@@ -1211,7 +1100,7 @@ class CaptionLayout:
                 font,
                 ruby,
                 latin,
-                wrap=not single_rows,
+                wrap=True,
             )
             full = font
             if row.kind is RowKind.TRANSLATION and (
@@ -1240,62 +1129,7 @@ class CaptionLayout:
             y += height + (self._link_room(font) if style.link_room else 0.0)
             ends.append(y)
             self.laid_out += 1
-        if single_rows and len({row.row.clause for row in rows}) > 1:
-            return self._subtitle_tracks(rows, width, label, text_size)
         return LaidLine(tuple(rows), y, label, float(width), breaks=tuple(ends))
-
-    def _subtitle_tracks(
-        self, rows: list[LaidRow], width: int, label: QTextLayout | None, size: float
-    ) -> LaidLine:
-        """Join successive clauses on each side's baseline. Each keeps its
-        own text layout and source index for lookup, marks and timed words."""
-        tracks: dict[tuple[RowKind, str | None], list[LaidRow]] = {}
-        for row in rows:
-            key = row.row.kind, row.row.target
-            tracks.setdefault(key, []).append(row)
-        y = rows[0].top
-        result: list[LaidRow] = []
-        for track in tracks.values():
-            lines = [row.layout.lineAt(0) for row in track]
-            ascent = max(
-                line.ascent() + row.band for line, row in zip(lines, track, strict=True)
-            )
-            below = max(
-                line.height() - line.ascent() + row.below_band
-                for line, row in zip(lines, track, strict=True)
-            )
-            rtl = cursor_x(lines[0], lines[0].textLength()) < cursor_x(lines[0], 0)
-            order = reversed(track) if rtl else iter(track)
-            x = 0.0
-            positioned = {}
-            for row in order:
-                line = row.layout.lineAt(0)
-                dy = ascent - line.ascent() - line.y()
-                line.setPosition(line.position() + QPointF(x, dy))
-                marks = tuple(
-                    replace(mark, x=mark.x + x, y=mark.y + dy) for mark in row.above
-                )
-                underneath = tuple(
-                    replace(mark, x=mark.x + x, y=mark.y + dy) for mark in row.below
-                )
-                positioned[row.index] = replace(
-                    row, top=y, above=marks, below=underneath
-                )
-                x = line.naturalTextRect().right() + self.style.clause_gap * size
-            result.extend(positioned[row.index] for row in track)
-            links = (
-                max(self._link_room(row.layout.font()) for row in track)
-                if self.style.link_room
-                else 0.0
-            )
-            y += ascent + below + links + self.style.row_gap * size
-        return LaidLine(
-            tuple(result),
-            y - self.style.row_gap * size,
-            label,
-            float(width),
-            poured=True,
-        )
 
     def _flow(self, text_size: float, italic: bool, fit: float = 1.0) -> Flow:
         """The composer for a text size: it keeps each clause's measured
@@ -1652,10 +1486,9 @@ class CaptionLayout:
         whatever is asked if its script or face is never slanted."""
         language = caption_language(row)
         if own_size and self.style.language_sizes is not None:
-            base = text_size if self.style.smooth_track_fonts else 1.0
             code = row.language or language
             saved = language_text_size(self._language_sizes, code) if code else 1.0
-            sized = base * saved * fit
+            sized = saved * fit
         elif own_size and row.kind is RowKind.TRANSLATION:
             base = (
                 self.style.translation_size
@@ -1675,14 +1508,7 @@ class CaptionLayout:
         italic = italic and not fonts.upright(language, families[0])
         script_scale = self._script_scale(language, families[0])
         px = max(8, round(self.style.text_px * sized * script_scale))
-        weight = self.style.weight
-        if (
-            self.style.smooth_track_fonts
-            and row.kind is RowKind.TRANSLATION
-            and weight == QFont.Weight.Medium
-        ):
-            weight = QFont.Weight.Normal
-        return self._made(families, px, italic, weight)
+        return self._made(families, px, italic)
 
     def _families(self, language: str | None) -> tuple[str, ...]:
         """The families `language`'s captions are drawn in: the learner's
@@ -1700,8 +1526,6 @@ class CaptionLayout:
         return families
 
     def _script_scale(self, language: str | None, family: str) -> float:
-        if self.style.fixed_script_size and self.style.language_sizes is None:
-            return 1.0
         if not fonts.brushed(family):
             return fonts.size(language)
         if family not in self._brush_faces:
@@ -1737,8 +1561,6 @@ class CaptionLayout:
             font.setFamilies(list(families))
             font.setPixelSize(px)
             font.setWeight(weight)
-            if self.style.smooth_track_fonts:
-                font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
             font.setItalic(italic)
             face = fonts.FACES.get(families[0])
             if face is not None and face.text_style and self.style.weight > 500:
@@ -1988,7 +1810,7 @@ def _edge(
 
 def _whole_pixels(painter: QPainter) -> tuple[float, float]:
     """How many of the screen's pixels one of the painter's is, across and
-    down (the screen's scale, and a card's squash on the drum)."""
+    down (the screen's scale)."""
     to_device = painter.deviceTransform()
     return abs(to_device.m11()) or 1.0, abs(to_device.m22()) or 1.0
 
@@ -2018,20 +1840,30 @@ def _coloured_words(
     row: QColor,
     cache: _LaidLinks | None = None,
     index: tuple[int, int] = (0, 0),
+    clause: int = 0,
+    fades: dict[tuple[int, int], float] | None = None,
 ) -> list[Coloured]:
     """A row's linked words in their links' colours
     (`Ink.said_in_link_colours`, `Ink.translation_in_link_colours`), in
     the row's order."""
-    if cache is not None:
+    if cache is not None and fades is None:
         tone = (ink.panel, ink.panel_opacity, ink.contrast, row.alphaF())
         kept = cache.words.get(index)
         if kept is not None and kept[0] == tone and kept[1] == links:
             return kept[2]
-    found = [
-        (start, end, link_ink(colour, ink, row)) for start, end, colour, _ in links
-    ]
+    found = []
+    for start, end, colour, link in links:
+        final = link_ink(colour, ink, row)
+        share = fades.get((clause, link), 1.0) if fades is not None else 1.0
+        mixed = QColor.fromRgbF(
+            row.redF() + (final.redF() - row.redF()) * share,
+            row.greenF() + (final.greenF() - row.greenF()) * share,
+            row.blueF() + (final.blueF() - row.blueF()) * share,
+            row.alphaF() + (final.alphaF() - row.alphaF()) * share,
+        )
+        found.append((start, end, mixed))
     found.sort(key=lambda word: word[:2])
-    if cache is not None:
+    if cache is not None and fades is None:
         cache.words[index] = tone, links, found
     return found
 
@@ -2341,6 +2173,8 @@ def _underlines(
     style: CaptionStyle,
     cache: _LaidLinks | None,
     ink: Ink,
+    clause: int,
+    fades: dict[tuple[int, int], float] | None,
 ) -> None:
     """Word links' underlines under characters `[start, end)` of `layout`
     (drawn at `at`): below the font's descent - under the descenders, never
@@ -2352,10 +2186,11 @@ def _underlines(
         if cache is not None:
             cache.bars[row.visual_key] = kept
     _, bars, paint = kept
-    tone = (alpha, ink.panel, ink.panel_opacity)
+    fade_tone = tuple(sorted(fades.items())) if fades is not None else ()
+    tone = (alpha, ink.panel, ink.panel_opacity, fade_tone)
     if paint.tone != tone:
         paint.tone = tone
-        paint.strokes = _bar_strokes(bars, alpha, ink)
+        paint.strokes = _bar_strokes(bars, alpha, ink, clause, fades)
     painter.save()
     painter.setPen(Qt.PenStyle.NoPen)
     for brush, rect, radius in paint.strokes:
@@ -2365,10 +2200,15 @@ def _underlines(
 
 
 def _bar_strokes(
-    bars: list[tuple[QColor, QRectF]], alpha: float, ink: Ink
+    bars: list[tuple[QColor, QRectF, int]],
+    alpha: float,
+    ink: Ink,
+    clause: int,
+    fades: dict[tuple[int, int], float] | None,
 ) -> list[tuple[QColor, QRectF, float]]:
     strokes = []
-    for color, rect in bars:
+    for color, rect, link in bars:
+        share = fades.get((clause, link), 1.0) if fades else 1.0
         bar = QColor(color)
         bar_alpha = alpha
         if ink.panel is not None:
@@ -2376,24 +2216,24 @@ def _bar_strokes(
             backing = class_backing(name, ink.panel, ink.panel_opacity)
             if backing is not None:
                 edge = QColor(backing)
-                edge.setAlphaF(alpha)
+                edge.setAlphaF(alpha * share)
                 margin = rect.height() * LINK_EDGE
                 border = rect.adjusted(-margin, -margin, margin, margin)
                 strokes.append((edge, border, border.height() / 2))
             elif alpha < 1.0 and ink.panel_opacity > 0:
                 bar_alpha = max(alpha, floor_alpha(name, ink.panel, ink.panel_opacity))
-        bar.setAlphaF(bar.alphaF() * bar_alpha)
+        bar.setAlphaF(bar.alphaF() * bar_alpha * share)
         strokes.append((bar, rect, rect.height() / 2))
     return strokes
 
 
 def _link_bars(
     layout: QTextLayout, links: list[Linked], style: CaptionStyle
-) -> list[tuple[QColor, QRectF]]:
+) -> list[tuple[QColor, QRectF, int]]:
     bars = []
     scale = max(0.5, layout.font().pixelSize() / 21.0)
     thick = style.link_px * scale
-    for start, end, color, _ in links:
+    for start, end, color, link in links:
         for i in range(layout.lineCount()):
             text_line = layout.lineAt(i)
             a = max(start, text_line.textStart())
@@ -2404,7 +2244,7 @@ def _link_bars(
             x2 = cursor_x(text_line, b)
             bottom = text_line.y() + text_line.ascent() + text_line.descent()
             y = bottom + style.link_gap * scale
-            bars.append((color, QRectF(x1, y, x2 - x1, thick)))
+            bars.append((color, QRectF(x1, y, x2 - x1, thick), link))
     return bars
 
 
@@ -2450,6 +2290,8 @@ def _arrows(
     above: dict[int, list[QPointF]],
     alpha: float,
     style: CaptionStyle,
+    clause: int,
+    fades: dict[tuple[int, int], float] | None,
 ) -> None:
     """Arrows (F7): from each linked word of a clause's upper row (`above`)
     a curve down to its counterpart on `row`, its translation row, in the
@@ -2467,7 +2309,8 @@ def _arrows(
     painter.setBrush(Qt.BrushStyle.NoBrush)
     for link, ends in _ends(layout, at, links, style, False, row.band).items():
         color = QColor(colors[link])
-        color.setAlphaF(color.alphaF() * 0.9 * alpha)
+        share = fades.get((clause, link), 1.0) if fades else 1.0
+        color.setAlphaF(color.alphaF() * 0.9 * alpha * share)
         pen.setColor(color)
         painter.setPen(pen)
         for end in ends:
@@ -2516,6 +2359,7 @@ def _flow_arrows(
     alpha: float,
     style: CaptionStyle,
     cache: _LaidLinks | None,
+    fades: dict[tuple[int, int], float] | None,
 ) -> None:
     """Arrows in the one layout (340): a curve from each linked word of
     what was said down to its counterpart, wherever both are - drawn when
@@ -2536,6 +2380,10 @@ def _flow_arrows(
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.translate(at)
+    # Flowed curve cache has no link identity, so derive curves afresh while a
+    # fade is active; this keeps overlapping links' alpha independent.
+    if fades is not None:
+        curves = _arrow_curves(rows, style, fades)
     for color, width, curve in curves:
         tint = QColor(color)
         tint.setAlphaF(tint.alphaF() * 0.9 * alpha)
@@ -2547,7 +2395,9 @@ def _flow_arrows(
 
 
 def _arrow_curves(
-    rows: list[tuple[LaidRow, QPointF, list[Linked]]], style: CaptionStyle
+    rows: list[tuple[LaidRow, QPointF, list[Linked]]],
+    style: CaptionStyle,
+    fades: dict[tuple[int, int], float] | None = None,
 ) -> list[tuple[QColor, float, QPainterPath]]:
     curves = []
     said: dict[tuple[int, int], list[tuple[QRectF, QColor, float]]] = {}
@@ -2558,8 +2408,13 @@ def _arrow_curves(
         drop = (style.link_gap + style.link_px) * scale
         for start, end, color, link in links:
             for rect in _local_span_rects(row.layout, start, end):
+                tint = QColor(color)
+                if fades is not None:
+                    tint.setAlphaF(
+                        tint.alphaF() * fades.get((row.row.clause, link), 1.0)
+                    )
                 said.setdefault((row.row.clause, link), []).append(
-                    (rect.translated(at), color, drop)
+                    (rect.translated(at), tint, drop)
                 )
     for row, at, links in rows:
         if row.row.kind is not RowKind.TRANSLATION:
@@ -2670,16 +2525,6 @@ class _FlowFont:
                 self._widths.clear()
             found = self._widths[text] = _advance(self._metrics, self._latin, text)
         return found
-
-
-SUBTITLE_ROW_SCALE = 1.1
-"""Ratio of nominal row height to font height (at least 1), from Video's page layout."""
-
-
-def row_room(engine: CaptionLayout, side: RowKind, text_size: float) -> float:
-    """Estimate a subtitle row before measuring the whole page."""
-    font = _FlowFonts(engine, text_size, False).font(side, None, "x")
-    return (font.ascent + font.below) * SUBTITLE_ROW_SCALE
 
 
 class _FlowFonts:
@@ -2949,14 +2794,15 @@ def caption_language(row: CaptionRow) -> str | None:
     Traditional characters, which Simplified's face, cut to Simplified's
     characters, would draw only some of (482)."""
     language = row.language if row.language is not None else _script(row.text)
-    if language == "zh" and languages.mandarin_in_traditional():
-        return "zh-hant"
+    traditional = rules(language).traditional
+    if traditional is not None and languages.mandarin_in_traditional():
+        return traditional
     return language
 
 
 _SCRIPT_RANGES = (("ar", "؀", "ۿ"), ("th", "฀", "๿"), ("hi", "ऀ", "ॿ"))
 """Scripts told by their letters when a row's language isn't known, and a
-language written in each (its faces are the script's: `fonts.SCRIPTS`)."""
+language written in each (its faces are the script's: `LanguageRules.face`)."""
 
 
 def _script(text: str) -> str | None:
@@ -3082,44 +2928,6 @@ def _codepoints(text: str, units: int) -> int:
     return len(
         text.encode("utf-16-le")[: 2 * units].decode("utf-16-le", errors="ignore")
     )
-
-
-def panned_row(
-    row: LaidRow, offset: float, width: float, *, left_edge: float = 0.0
-) -> LaidRow | None:
-    """Paint the complete graphemes in the horizontal viewport, keeping their
-    source indices for selection and their shaped position along the line."""
-    layout = row.layout
-    line = layout.lineAt(0)
-    left = left_edge - offset - layout.position().x()
-    right = left + width
-    ink = line.naturalTextRect()
-    if ink.left() >= left and ink.right() <= right:
-        return visible_row(row, 0, len(row.row.text), QPointF(offset, 0))
-    if ink.right() <= left or ink.left() >= right:
-        return None
-    reverse = cursor_x(line, line.textLength()) < cursor_x(line, 0)
-    start, end = sorted((line.xToCursor(left), line.xToCursor(right)))
-    first_x, last_x = cursor_x(line, start), cursor_x(line, end)
-    if first_x > right if reverse else first_x < left:
-        start = layout.nextCursorPosition(start)
-    if last_x < left if reverse else last_x > right:
-        end = layout.previousCursorPosition(end)
-    if start >= end:
-        return None
-    first = _codepoints(row.row.text, start)
-    stop = _codepoints(row.row.text, end)
-    x = min(cursor_x(line, start), cursor_x(line, end))
-    advance = x - line.x()
-    visible = visible_row(row, first, stop, QPointF(offset + advance, 0))
-    # Reading marks already carry their positions along the full row.
-    if advance and (visible.above or visible.below):
-        visible = replace(
-            visible,
-            above=tuple(replace(mark, x=mark.x - advance) for mark in visible.above),
-            below=tuple(replace(mark, x=mark.x - advance) for mark in visible.below),
-        )
-    return visible
 
 
 def moving_layout(full: QTextLayout) -> QTextLayout:

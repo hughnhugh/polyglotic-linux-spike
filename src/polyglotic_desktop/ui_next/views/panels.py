@@ -21,15 +21,12 @@ The views:
   each window has its own (DECISIONS.md #53);
 - `WindowLanguageView` - one window's language and "Show my speech here"
   (`WindowLanguage`), shown under "This window" in its transcript's rail;
-- `TimingView` - the caption timing, the live-update interval and the
-  longest wait for text;
 - `LookView` - how every caption window looks (`CaptionLook`, today's
   Captions page without the preview, the text size and the width).
 
 Holds no caption text.
 """
 
-import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
@@ -45,17 +42,7 @@ from polyglotic_desktop.core.listening.display import (
     ReadingSystem,
     WordLinks,
 )
-from polyglotic_desktop.core.listening.playout import (
-    TRANSLATION_AFTER_SEC,
-    Ahead,
-    ReadingPath,
-)
-from polyglotic_desktop.core.listening.settling import SETTLE_AFTER_SEC
-from polyglotic_desktop.core.listening.timing import (
-    LIVE_UPDATE_INTERVAL_SEC,
-    MAX_WAIT_FOR_TEXT_SEC,
-    CaptionMode,
-)
+from polyglotic_desktop.core.shared.language_rules import rules
 from polyglotic_desktop.ui_next.views.arrivals import Arrival
 from polyglotic_desktop.ui_next.views.caption_window import (
     ORIGINAL_ONLY,
@@ -79,22 +66,6 @@ from polyglotic_desktop.ui_next.views.tone import (
     VIBRANCE_RANGE,
 )
 
-MAX_HINTS = 100
-"""Names and slang at most (protocol.md's limit on spelling hints)."""
-LIVE_CHOICES = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0)
-"""The live-update intervals offered, in seconds (today's). Not past 6 s:
-the longest wait for text (2 to 6 s) comes first, so a longer one would
-never be followed (polyglotic-hq 295)."""
-WAIT_CHOICES = (2.0, 2.5, 3.0, 4.0, 5.0, 6.0)
-TRANSLATION_AFTER_CHOICES = (1.0, 2.0, 3.0, 5.0)
-"""Acquisition's seconds between a clause and its translation, offered."""
-"""The longest waits for text offered, in seconds: MAX_WAIT_RANGE, with the
-user's "2.5-3 seconds" (polyglotic-hq 270's feedback) among them."""
-SETTLE_CHOICES = (0.0, 1.0, 2.0, 3.0)
-"""How long shown text may still change, as offered, in seconds: the user's
-"0s - 3seconds" (polyglotic-hq 309), each one measured on the recordings
-(decision 0099). 0: a word stays as first shown (but a live caption's
-last word, which may be half said)."""
 FADE_CHOICES: tuple[float | None, ...] = (None, 5.0, 8.0, 15.0, 30.0)
 """Fade after quiet, in seconds; None: never (today's)."""
 ORIGINAL_CHOICES = ("#ffffff", "#e6e6e6", "#cfe8ff", "#d8ffd0", "#fff4c2")
@@ -162,7 +133,6 @@ class SessionLanguages:
 
     spoken: str | None = None
     second_languages: Mapping[str, str] = field(default_factory=dict)
-    spelling_hints: tuple[str, ...] = ()
     in_use: tuple[str, ...] = ()
     live_updates: bool = False
     recent_spoken: tuple[str, ...] = ()
@@ -185,19 +155,6 @@ class SessionLanguages:
         return self.mandarin_script == "traditional"
 
 
-HINT_SEPARATORS = re.compile("[,，、;；]")
-"""What separates names and slang: commas, and the Chinese comma, list
-mark and semicolons - "yyds、绝绝子" is two (249)."""
-
-
-def hints_from(text: str) -> tuple[str, ...]:
-    """Names and slang as typed - separated by commas - each once, in
-    order, at most MAX_HINTS."""
-    parts = (h.strip() for h in HINT_SEPARATORS.split(text))
-    found = dict.fromkeys(h for h in parts if h)
-    return tuple(found)[:MAX_HINTS]
-
-
 def captioned(languages: SessionLanguages) -> tuple[str, ...]:
     """The languages captions are in, each once, for Look's face rows
     (polyglotic-hq 482): what's spoken - as chosen, or heard lately - then
@@ -211,7 +168,7 @@ def captioned(languages: SessionLanguages) -> tuple[str, ...]:
     )
     traditional = languages.traditional
     shown = (
-        "zh-hant" if code == "zh" and traditional else code
+        (rules(code).traditional or code) if traditional else code
         for code in found
         if code and code != ORIGINAL_ONLY
     )
@@ -231,9 +188,6 @@ class LanguagesView(Shared[SessionLanguages]):
         else:
             seconds.pop(target, None)
         self.change(replace(self.value, second_languages=seconds))
-
-    def set_hints(self, text: str) -> None:
-        self.change(replace(self.value, spelling_hints=hints_from(text)))
 
     def set_traditional(self, on: bool) -> None:
         script = "traditional" if on else "simplified"
@@ -267,95 +221,6 @@ class WindowLanguageView(Shared[WindowLanguage]):
 
 
 # -- Timing ----------------------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class Timing:
-    """The caption timing, how often Live updates update, the longest
-    wait for text in every mode (seconds; core.listening.timing's
-    `max_wait`, polyglotic-hq 277), and how long shown text may still
-    change (`settle_after`, seconds; core.listening.settling, 309)."""
-
-    mode: CaptionMode = CaptionMode.WHOLE
-    live_interval: float = LIVE_UPDATE_INTERVAL_SEC
-    max_wait: float = MAX_WAIT_FOR_TEXT_SEC
-    settle_after: float = SETTLE_AFTER_SEC
-    newest_word: bool = False
-    """Steady's newest word shown too, a little sooner (526)."""
-    words_ahead: Ahead = Ahead.WAITING
-    """Steady's waiting words drawn faint ahead (karaoke): on by default
-    (polyglotic-hq 554)."""
-    two_zones: bool = True
-    """Steady's live lines below and the settled transcript above (526)."""
-    path: ReadingPath = ReadingPath.BOTH
-    """What is read first in a paced mode (decision 0253)."""
-    translation_after: float = TRANSLATION_AFTER_SEC
-    """Acquisition's seconds between a clause and its translation."""
-    cards: bool = True
-    """Steady's card stack is on (decision 0260): the two zones' switch
-    then changes nothing, and isn't offered."""
-
-    video: bool = False
-    """The Video timing panel offers live or finished translations."""
-
-    @property
-    def live_every(self) -> float:
-        """How often Live updates' text updates, as followed: its interval,
-        or the longest wait for text when that's shorter - speech never
-        runs longer than the longest wait without a live update, whatever
-        the interval (core.listening.timing; polyglotic-hq 295)."""
-        return min(self.live_interval, self.max_wait)
-
-
-def interval_choices(current: float) -> list[float]:
-    """The intervals to offer: LIVE_CHOICES, and the current one in order
-    if it isn't among them (one set by hand: it showed as "Off" once -
-    polyglotic-hq projects 043 and 061)."""
-    return sorted({*LIVE_CHOICES, current})
-
-
-def wait_choices(current: float) -> list[float]:
-    """The longest waits for text to offer: WAIT_CHOICES, and the current
-    one in order if it isn't among them (one set by hand)."""
-    return sorted({*WAIT_CHOICES, current})
-
-
-def settle_choices(current: float) -> list[float]:
-    """The times to settle to offer: SETTLE_CHOICES, and the current one
-    in order if it isn't among them (one set by hand)."""
-    return sorted({*SETTLE_CHOICES, current})
-
-
-class TimingView(Shared[Timing]):
-    def set_mode(self, mode: CaptionMode) -> None:
-        self.change(replace(self.value, mode=mode))
-
-    def set_live_interval(self, seconds: float) -> None:
-        self.change(replace(self.value, live_interval=seconds))
-
-    def set_max_wait(self, seconds: float) -> None:
-        self.change(replace(self.value, max_wait=seconds))
-
-    def set_settle_after(self, seconds: float) -> None:
-        self.change(replace(self.value, settle_after=seconds))
-
-    def set_newest_word(self, on: bool) -> None:
-        self.change(replace(self.value, newest_word=on))
-
-    def set_words_ahead(self, ahead: Ahead) -> None:
-        self.change(replace(self.value, words_ahead=ahead))
-
-    def set_two_zones(self, on: bool) -> None:
-        self.change(replace(self.value, two_zones=on))
-
-    def set_cards(self, on: bool) -> None:
-        self.change(replace(self.value, cards=on))
-
-    def set_path(self, path: ReadingPath) -> None:
-        self.change(replace(self.value, path=path))
-
-    def set_translation_after(self, seconds: float) -> None:
-        self.change(replace(self.value, translation_after=seconds))
 
 
 # -- Look ------------------------------------------------------------------------------

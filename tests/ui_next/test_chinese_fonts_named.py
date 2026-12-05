@@ -14,7 +14,6 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from polyglotic_desktop.ui_next.caption_layout import CJK_FAMILIES, LATIN_FAMILIES
 from polyglotic_desktop.ui_next.learning_page import IntroductionSample
-from polyglotic_desktop.ui_next.load_card import LoadCard
 
 MADE: list[QWidget] = []
 
@@ -42,12 +41,3 @@ def test_the_sample_names_chinese_fonts() -> None:
     assert sample._font().families() == list(CJK_FAMILIES["zh"])
     sample.chinese = False
     assert sample._font().families() == list(LATIN_FAMILIES)
-
-
-def test_the_load_cards_words_name_chinese_fonts() -> None:
-    card = LoadCard()
-    MADE.append(card)
-    card.chinese = True
-    assert card._word_font().families() == list(CJK_FAMILIES["zh"])
-    card.chinese = False
-    assert card._word_font().families() == list(LATIN_FAMILIES)

@@ -407,9 +407,7 @@ class CaptionLines:
 
     # -- from the session ----------------------------------------------------------
 
-    def apply(
-        self, update: CaptionUpdate, *, hold_live_translation: bool = False
-    ) -> bool:
+    def apply(self, update: CaptionUpdate) -> bool:
         """A caption update; True if what shows changed. Other sources'
         updates are ignored."""
         if update.source_id not in self.sources:
@@ -419,9 +417,7 @@ class CaptionLines:
             self._delays[update.caption_id] = took
             while len(self._delays) > DELAYS_KEPT:
                 del self._delays[next(iter(self._delays))]
-        change = self._history.apply_change(
-            update, hold_live_translation=hold_live_translation
-        )
+        change = self._history.apply_change(update)
         return self._history_changed(change)
 
     def use_checked(

@@ -44,10 +44,10 @@ def told_apart(tools: LearningTools) -> dict[str, QColor]:
     panel = on()
     found = {}
     for word in ("研究", "游戏", "电脑"):
-        chance = tools.vocabulary.chances.of(tools.words_in(word)[0].entry)
-        assert chance is not None
+        known = tools.vocabulary.knowledge.known(tools.words_in(word)[0].entry)
+        assert known.chance is not None
         found[word] = QColor(
-            known_colour(chance.chance, panel.palette, panel.background)
+            known_colour(known.chance, panel.palette, panel.background)
         )
     return found
 

@@ -244,7 +244,6 @@ from polyglotic_desktop.core.learning.first_known import (
     QuickMarks,
     marks_more,
 )
-from polyglotic_desktop.core.learning.known_map import MAP_WORDS
 from polyglotic_desktop.core.learning.languages import (
     LearningLanguages,
     Tier,
@@ -258,7 +257,6 @@ from polyglotic_desktop.core.learning.levels import (
     UNKNOWN_LEVEL_LINKS_FROM,
     KnownLine,
 )
-from polyglotic_desktop.core.learning.load import LoadRules
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.vocabulary import (
     Changed,
@@ -347,12 +345,6 @@ from polyglotic_desktop.core.listening.maintenance import (
     stored as maintenance_stored,
 )
 from polyglotic_desktop.core.listening.pace import PaceReading, WordCount
-from polyglotic_desktop.core.listening.playout import (
-    Ahead,
-    ReadingPath,
-    Split,
-    each_character,
-)
 from polyglotic_desktop.core.listening.problem_report import (
     SpeechPart,
     captions_as_shown,
@@ -380,9 +372,8 @@ from polyglotic_desktop.core.listening.sources import (
     Source,
     SourceId,
     capture_of,
-    known_app_id,
 )
-from polyglotic_desktop.core.listening.summary import PresetStep, SessionAction
+from polyglotic_desktop.core.listening.summary import SessionAction
 from polyglotic_desktop.core.listening.timing import (
     VAD_SAMPLE_RATE,
     CaptionId,
@@ -393,7 +384,6 @@ from polyglotic_desktop.core.listening.timing import (
 )
 from polyglotic_desktop.core.listening.type_theirs import (
     THEIRS_SOURCE,
-    TypeWhat,
     shown_text,
     theirs_text,
 )
@@ -425,7 +415,7 @@ from polyglotic_desktop.core.shared import (
     EntryFacts,
     EntryId,
     LearningEvent,
-    WordStatus,
+    language_rules,
 )
 from polyglotic_desktop.core.shared.open_beta import (
     Account,
@@ -488,7 +478,6 @@ from polyglotic_desktop.ui import (
     move_to_applications,
     one_copy,
     theme,
-    use_presets,
 )
 from polyglotic_desktop.ui.app import ConnectionState, DesktopApp
 from polyglotic_desktop.ui.apps_with_sound import AppsWithSound
@@ -534,7 +523,6 @@ from polyglotic_desktop.ui.settings import (
     introductions_changes,
     language_choices_changes,
     learning_changes,
-    load_rules_changes,
     reset_point_changes,
     second_languages_changes,
     with_changed,
@@ -550,6 +538,7 @@ from polyglotic_desktop.ui.widgets import TextDialog
 from polyglotic_desktop.ui_next import caption_faces, capture_status, fonts, style
 from polyglotic_desktop.ui_next import maintenance as maintenance_words
 from polyglotic_desktop.ui_next.account_page import AccountPage as NextAccountPage
+from polyglotic_desktop.ui_next.alpha_notice import wire_alpha_notice
 from polyglotic_desktop.ui_next.audio_clips import (
     first_notice,
     recording_stopped_notice,
@@ -572,11 +561,9 @@ from polyglotic_desktop.ui_next.hotkeys_card import (
     hotkey_names as settings_hotkey_names,
 )
 from polyglotic_desktop.ui_next.joined_window import JoinedWindow
-from polyglotic_desktop.ui_next.known_map_card import MapWords, WordsReader
 from polyglotic_desktop.ui_next.languages import (
     caption_language_of,
     in_sentence,
-    language_name,
     learned_name,
     own_targets,
     show_mandarin_in_traditional,
@@ -599,14 +586,10 @@ from polyglotic_desktop.ui_next.pack_row import (
     remove_question,
 )
 from polyglotic_desktop.ui_next.plan import plan_text
-from polyglotic_desktop.ui_next.preset_popover import preset_name, undo_note
-from polyglotic_desktop.ui_next.presets_card import change_words
 from polyglotic_desktop.ui_next.reading_lines import reader as reading_line_reader
 from polyglotic_desktop.ui_next.save_folder import SaveFolder
 from polyglotic_desktop.ui_next.selection_reading import SelectionReading
 from polyglotic_desktop.ui_next.settings_page import SettingsPage
-from polyglotic_desktop.ui_next.settings_popover import long_lines_name
-from polyglotic_desktop.ui_next.timing_popover import fallback_note
 from polyglotic_desktop.ui_next.transcript_window import TranscriptWindow
 from polyglotic_desktop.ui_next.transcripts import Transcripts
 from polyglotic_desktop.ui_next.upgrade import (
@@ -624,6 +607,7 @@ from polyglotic_desktop.ui_next.views.caption_window import (
     LIMIT,
     STORED_KEY,
     CaptionLook,
+    LineChoices,
     MarksIn,
     Notice,
     TextEdge,
@@ -643,14 +627,12 @@ from polyglotic_desktop.ui_next.views.home import (
     offer_start_with_windows,
     sample_state,
 )
-from polyglotic_desktop.ui_next.views.known_map import known_map_view
 from polyglotic_desktop.ui_next.views.lab import CaptionLab
 from polyglotic_desktop.ui_next.views.learning import (
     InstalledPackLine,
     PackLine,
 )
 from polyglotic_desktop.ui_next.views.learning import cards as learning_cards
-from polyglotic_desktop.ui_next.views.load import load_view
 from polyglotic_desktop.ui_next.views.lookup import WordAt
 from polyglotic_desktop.ui_next.views.panels import (
     DownloadsView,
@@ -659,8 +641,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
     captioned,
 )
 from polyglotic_desktop.ui_next.views.placement import Rect
@@ -668,13 +648,6 @@ from polyglotic_desktop.ui_next.views.plan import (
     PlanLine,
     PlanShown,
     plan_line,
-)
-from polyglotic_desktop.ui_next.views.preset_menu import (
-    PresetItem,
-    PresetMenu,
-    PresetsView,
-    Show,
-    Undo,
 )
 from polyglotic_desktop.ui_next.views.sound import Sound, SoundView
 from polyglotic_desktop.ui_next.views.speech import BetterVoice
@@ -1596,7 +1569,6 @@ def listening_settings(
     value: AppSettings,
     own: Mapping[SourceId, tuple[Language, ...]] | None = None,
     spoken: Mapping[SourceId, Language | None] | None = None,
-    window_reading: Mapping[SourceId, tuple[CaptionMode, ReadingPath]] | None = None,
 ) -> ListeningSettings:
     """What the server needs from the user's settings. `own`: each source's
     languages from the new interface's caption windows (the developer
@@ -1617,39 +1589,18 @@ def listening_settings(
     if spoken:
         heard = agreed_language(spoken.values())
     source_targets, source_spoken = dict(own or {}), dict(spoken or {})
-    if value.dictation:  # never translated; heard as chosen, or detected (0073)
+    # Dictation and Type theirs: never translated, always detected (0073).
+    # A forced dictation language or translated typing in an older file is
+    # kept there, never read (1871, DECISIONS #301).
+    if value.dictation:
         source_targets[DICTATION] = ()
-        chosen = value.dictation_language
-        source_spoken[DICTATION] = Language(chosen) if chosen else None
+        source_spoken[DICTATION] = None
     if value.type_theirs:
-        target = typed_target(value)
-        source_targets[TYPE_THEIRS] = (target,) if target else ()
+        source_targets[TYPE_THEIRS] = ()
         source_spoken[TYPE_THEIRS] = None
     # Translation is requested for live updates whenever an open window can
-    # draw it. Timing, path and language visibility are each window's; the
-    # Instant and Scrolling always translate. Paced modes do too unless their
-    # own Acquisition path deliberately delays the translation.
-    translation_shown = any(own.values()) if own is not None else value.show_translation
-    if window_reading is None:
-        window_reading = {
-            source: (value.caption_mode, ReadingPath(value.caption_path))
-            for source, languages in (own or {}).items()
-            if languages
-        }
-    live_translation = any(
-        bool((own or {}).get(source))
-        and (
-            mode in (CaptionMode.INSTANT, CaptionMode.SCROLLING)
-            or (mode.paced and path is not ReadingPath.ACQUISITION)
-        )
-        for source, (mode, path) in window_reading.items()
-    )
-    if own is None:
-        mode, path = value.caption_mode, ReadingPath(value.caption_path)
-        live_translation = translation_shown and (
-            mode in (CaptionMode.INSTANT, CaptionMode.SCROLLING)
-            or (mode.paced and path is not ReadingPath.ACQUISITION)
-        )
+    # draw it: Instant always translates.
+    live_translation = any(own.values()) if own is not None else value.show_translation
     return ListeningSettings(
         spoken_language=heard,
         targets=targets,
@@ -1658,25 +1609,16 @@ def listening_settings(
         # each target's: the learner's, or English for all but English (555)
         second_languages={
             Language(t): Language(s)
-            for t, s in value.second_languages_for(
-                map(
-                    str, dict.fromkeys((*targets, *source_targets.get(TYPE_THEIRS, ())))
-                )
-            ).items()
+            for t, s in value.second_languages_for(map(str, targets)).items()
         },
-        spelling_hints=value.spelling_hints,
+        # Spelling hints are retired: the field stays in the message and the
+        # file, the hints are never sent (1871).
+        spelling_hints=(),
         # Instant-type windows always translate. Paced windows translate
         # their clauses live unless Acquisition deliberately holds
         # the translation until after the original.
         translate_live=live_translation,
     )
-
-
-def typed_target(value: AppSettings) -> Language | None:
-    """The first translation language in Settings, when typing a translation."""
-    if value.type_what == TypeWhat.TRANSLATION and value.targets:
-        return Language(value.targets[0])
-    return None
 
 
 SETTLE_MS = 300
@@ -1835,7 +1777,7 @@ def caption_look(value: AppSettings, own: Iterable[str] = ()) -> CaptionLook:
         translation=value.translation_color,
         font=value.caption_font,
         faces=tuple(sorted(value.caption_faces.items())),
-        # with no translation (a preset's Original only, 556) what was said
+        # with no translation (Original only, 556) what was said
         # always shows: else nothing would
         show_original=value.show_original or not value.show_translation,
         show_language=value.show_language,
@@ -1850,7 +1792,6 @@ def caption_look(value: AppSettings, own: Iterable[str] = ()) -> CaptionLook:
         link_line=LinkLine(value.link_line),
         link_gap=LinkGap(value.link_gap),
         introductions=value.word_introductions,
-        preview=value.caption_mode.provisional_lines,
         lab=CaptionLab.from_stored(value.caption_lab),
         reading_lines=reading_lines_of(value, own),
         reading_size=ReadingSize(value.reading_size),
@@ -2204,30 +2145,6 @@ def wire_caption_windows(
     transcript window (`wire_transcripts`); a music player's Lyrics switch
     is the learner's Lyrics setting (polyglotic-hq 595)."""
 
-    def explain_video_timing() -> None:
-        value = desktop.settings.value
-        requested, effective = value.requested_caption_mode, value.caption_mode
-        if (
-            requested is not effective
-            and value.video_timing_explained.get(requested.value) != effective.value
-            and any(window.isVisible() for window in windows.windows.values())
-        ):
-            windows.show_notice(fallback_note(requested, effective))
-            desktop.settings.update(
-                video_timing_explained={
-                    **value.video_timing_explained,
-                    requested.value: effective.value,
-                }
-            )
-
-    # After the preset and its windows have settled, including a window opened
-    # later or brought back from hiding. Multiple signals share the saved receipt.
-    desktop.settings.changed.connect(
-        explain_video_timing, Qt.ConnectionType.QueuedConnection
-    )
-    windows.window_shown.connect(
-        explain_video_timing, Qt.ConnectionType.QueuedConnection
-    )
     windows.languages_changed.connect(send_settings)
     windows.lyrics_wanted.connect(
         lambda on: desktop.settings.update_from_bar(lyrics=on)
@@ -2296,12 +2213,6 @@ def wire_caption_windows(
             **stop_captioning(desktop.settings.value, key)
         )
     )
-    windows.timing_wanted.connect(
-        lambda mode: desktop.settings.update_from_bar(caption_mode_chosen=mode)
-    )
-    windows.path_wanted.connect(  # the timing chip's, Learning's (593)
-        lambda path: desktop.settings.update_from_bar(caption_path=path)
-    )
     windows.second_language_wanted.connect(
         lambda target, second: desktop.settings.update_from_bar(
             **second_language_chosen(desktop.settings.value, target, second)
@@ -2315,7 +2226,6 @@ def wire_caption_windows(
     # an app's source found after its window opened (every start: the windows
     # open before capture starts): the window takes the app's name, not its file's
     desktop.labels_changed.connect(relabel)
-    desktop.feed.received.connect(windows.offer_respeaking)
     desktop.feed.applied.connect(windows.apply)
     desktop.feed.dictionary_ready.connect(windows.dictionary_ready)
     desktop.feed.checked.connect(windows.use_checked)
@@ -2335,7 +2245,6 @@ def wire_caption_windows(
     desktop.connection_unstable.connect(windows.set_unstable)
     if desktop.tools is not None:  # highlights drawn again on a Learning change
         desktop.tools.changed.connect(windows.learning_changed)
-        desktop.tools.load_changed.connect(windows.load_changed)  # stages (324)
     return asked
 
 
@@ -2368,12 +2277,10 @@ def show_history_session_end(
     summary: object,
     history: CaptionArchiveSubscription | None,
     windows: CaptionWindows,
-    *,
-    game_notice_seen: bool | Callable[[], bool] = True,
-    game_notice_shown: Callable[[], None] | None = None,
-    never_keep_game: Callable[[str], None] | None = None,
 ) -> None:
-    """Finish History once and show its end card when the feature is on."""
+    """Finish History once and show its end card when the feature is on:
+    the same keep or discard for every source, a game included (1872; the
+    one-time game notice went, polyglotic-hq DECISIONS #301)."""
     if history is None:
         return
     finished = history.finish_session()
@@ -2384,32 +2291,7 @@ def show_history_session_end(
             history.delete_session(session_id)
 
     count = captions if isinstance(captions, int) else finished.captions
-    notice_was_seen = (
-        game_notice_seen() if callable(game_notice_seen) else game_notice_seen
-    )
-    if not notice_was_seen and finished.games:
-        game_session, game_name = finished.games[0]
-        if game_notice_shown is not None:
-            game_notice_shown()
-
-        def decline_game() -> None:
-            if never_keep_game is not None:
-                never_keep_game(game_name)
-            history.delete_session(game_session)
-
-        windows.show_session_end(
-            count,
-            kept=not finished.never_kept,
-            delete=delete,
-            game_kept=True,
-            never_keep_game=decline_game,
-        )
-    else:
-        windows.show_session_end(
-            count,
-            kept=not finished.never_kept,
-            delete=delete,
-        )
+    windows.show_session_end(count, kept=not finished.never_kept, delete=delete)
 
 
 def wire_transcripts(transcripts: Transcripts, desktop: DesktopApp) -> None:
@@ -2420,9 +2302,6 @@ def wire_transcripts(transcripts: Transcripts, desktop: DesktopApp) -> None:
     words; Settings > App says how far
     back their lists go."""
     transcripts.windows.transcript_wanted.connect(transcripts.show)
-    transcripts.timing_wanted.connect(
-        lambda mode: desktop.settings.update(caption_mode_chosen=mode)
-    )
     desktop.feed.applied.connect(transcripts.apply)
     desktop.go_live.triggered.connect(transcripts.go_live)  # its hotkey (567)
     live = desktop.go_live  # and on Back to live's tip, as it is now
@@ -2488,10 +2367,6 @@ def follow_settings(
     with windows.batch_settings():
         windows.set_look(caption_look(value, own))
         windows.set_timing(value.caption_mode)
-        windows.set_playout(value.playout_rules)
-        windows.set_two_zones(value.steady_two_zones)
-        windows.set_cards(value.steady_cards)
-        windows.set_path(ReadingPath(value.caption_path))
         windows.set_longest_wait(value.max_wait_for_text)
         windows.set_settle_after(value.text_settles_after)
         desktop.feed.history.set_settle_after(value.text_settles_after)
@@ -2505,7 +2380,7 @@ def follow_settings(
         windows.set_labels(labels, labels[MIC].name)
         windows.set_preset_my_speech(value.my_speech)
         windows.set_captioned(captioned)
-        follow_presets(windows, value)
+        follow_window_choices(windows, value)
 
 
 def show_usage_meter(
@@ -2531,88 +2406,21 @@ def show_usage_meter(
     return level
 
 
-def follow_presets(windows: CaptionWindows, value: AppSettings) -> None:
-    """The caption windows follow the chosen preset's window settings
-    (polyglotic-hq 556): the original only in every window, or not; and
-    Video's subtitles - every window along the bottom - or each where the
-    learner put it."""
+def follow_window_choices(windows: CaptionWindows, value: AppSettings) -> None:
+    """The caption windows follow the settings every window shares: the
+    original only in every window, or not; each window's languages and my
+    speech; and how they lay long lines out (polyglotic-hq DECISIONS #325:
+    no presets)."""
     windows.set_preset_my_speech(value.my_speech)
-    windows.set_original_only(not value.show_translation and not value.video_timing)
+    windows.set_original_only(not value.show_translation)
     windows.set_preset_languages(value.preset_languages)
-    windows.set_subtitles(
-        (value.subtitle_size, value.subtitle_width) if value.subtitles else None
-    )
+    windows.set_line_choices(line_choices(value))
 
 
-def preset_menu(
-    value: AppSettings,
-    look: CaptionLook,
-    undo: tuple[Undo, str] | None = None,
-) -> PresetMenu:
-    """The presets as the caption windows' dropdown and Settings show
-    them (polyglotic-hq 556): each one's name - the learner's where they
-    renamed it - the chosen one, its Show, and what's added on top: word
-    links or the quiet view and readings as `look` shows them. What it changes as saved, in words;
-    how many of its settings aren't saved; and `undo`, a step that lost
-    something while it can be undone (587)."""
-    items = tuple(
-        PresetItem(
-            key,
-            value.preset_names.get(key) or preset_name(key),
-            key not in use_presets.ORDER,  # Custom, or one of the learner's
-            use_presets.parent_of(value, key) if key not in use_presets.ORDER else None,
-        )
-        for key in use_presets.keys(value)
-    )
-    show = (
-        Show.ORIGINAL
-        if not value.show_translation
-        else Show.TRANSLATION
-        if not value.show_original
-        else Show.BOTH
-    )
-    return PresetMenu(
-        items,
-        value.preset,
-        show,
-        links=look.word_links is not WordLinks.OFF,
-        quiet=look.quiet,
-        readings=bool(look.reading_lines),
-        changes=change_words(use_presets.differences(value, value.preset)),
-        can_add=use_presets.can_add(value),
-        edited=len(use_presets.edits(value)),
-        restorable=use_presets.restorable(value, value.preset),
-        undo=undo,
-        video_lines_shown=value.video_lines_shown,
-        long_lines=LongLines(value.long_lines),
-    )
-
-
-UNDO_SEC = 8.0
-"""How long a preset step that lost something offers Undo (polyglotic-hq
-587, the brief: "about 8 s")."""
-
-
-def presets_state(value: AppSettings) -> tuple[object, ...]:
-    """What a preset step changes: while it's the same as just after one,
-    its Undo still holds (587)."""
-    return (
-        value.preset,
-        value.preset_values,
-        value.preset_names,
-        value.preset_parents,
-        value.own_presets,
-        value.caption_faces,
-        tuple(getattr(value, name) for name in use_presets.PRESET_SETTINGS),
-    )
-
-
-def lines_changes(show: Show) -> dict[str, object]:
-    """The settings the dropdown's Show changes to `show` (556)."""
-    return {
-        "show_original": show is not Show.TRANSLATION,
-        "show_translation": show is not Show.ORIGINAL,
-    }
+def line_choices(value: AppSettings) -> LineChoices:
+    """How every caption window lays its lines out (once the presets'
+    dropdown's: polyglotic-hq 556)."""
+    return LineChoices(LongLines(value.long_lines))
 
 
 def traditional_here() -> bool:
@@ -2734,9 +2542,8 @@ def session_languages(
     return SessionLanguages(
         spoken=value.spoken_language,
         second_languages=value.second_languages_for(in_use),
-        spelling_hints=value.spelling_hints,
         in_use=tuple(in_use),
-        live_updates=value.caption_mode in (CaptionMode.INSTANT, CaptionMode.SCROLLING),
+        live_updates=value.caption_mode is CaptionMode.INSTANT,
         recent_spoken=tuple(recent),
         mandarin_script=value.mandarin_script,
         traditional_here=traditional_here(),
@@ -2761,7 +2568,6 @@ def languages_settings(
             **preset,
             **{t: s or "" for t, s in shown.items() if t in preset},
         },
-        "spelling_hints": languages.spelling_hints,
         "mandarin_script": languages.mandarin_script,
         "lyrics": languages.lyrics,
     }
@@ -2786,7 +2592,8 @@ def shortcut_text(action: QAction) -> str:
 
 
 def non_japanese(lines: Iterable[str]) -> tuple[str, ...]:
-    return tuple(code for code in lines if code != "ja")
+    furigana = language_rules.ReadingLine.FURIGANA
+    return tuple(c for c in lines if language_rules.rules(c).reading is not furigana)
 
 
 def look_changes(
@@ -2886,22 +2693,6 @@ def window_theme() -> style.Theme:
     )
 
 
-def chinese_word_split(tools: LearningTools) -> Split:
-    """A run of Chinese as words, for the caption windows' playout: the
-    Chinese dictionary's word split among the learner's, once it answers
-    without reading its file (`ChineseDictionary.ready`); until then, and
-    for a learner with none, every character a word."""
-
-    def split(run: str) -> Sequence[tuple[int, int]]:
-        for each in tools.every:
-            dictionary = each.dictionary
-            if isinstance(dictionary, ChineseDictionary) and dictionary.ready:
-                return dictionary.split(run)
-        return each_character(run)
-
-    return split
-
-
 def caption_word_breaks(tools: LearningTools) -> PackWordBreaks:
     """Word edges from the installed pack for each caption language."""
 
@@ -2932,50 +2723,6 @@ def pace_word_counter(tools: LearningTools) -> WordCount:
     return spoken_word_counter(dictionary_for)
 
 
-def timing_of(value: AppSettings) -> Timing:
-    """The Timing panel's value from the settings: the caption mode, the
-    Live updates interval and the longest wait for text (277)."""
-    return Timing(
-        value.requested_caption_mode,
-        value.live_update_interval,
-        value.max_wait_for_text,
-        value.text_settles_after,
-        value.steady_newest_word,
-        Ahead(value.steady_words_ahead),
-        value.steady_two_zones,
-        ReadingPath(value.caption_path),
-        value.translation_after,
-        cards=value.steady_cards,
-        video=value.video_timing,
-    )
-
-
-def timing_changes(value: AppSettings, timing: Timing) -> dict[str, object]:
-    """The settings the Timing panel's `timing` changes, from `value`. Its
-    mode is kept as chosen only once the learner has chosen one - a mode
-    other than the one followed, or any after a first choice: a learner
-    who only moved the longest wait still follows the default (polyglotic-hq
-    522; it was saved as chosen with any change, so they kept the old
-    default when it changed)."""
-    changes: dict[str, object] = {
-        "live_update_interval": timing.live_interval,
-        "max_wait_for_text": timing.max_wait,
-        "text_settles_after": timing.settle_after,
-        "steady_newest_word": timing.newest_word,
-        "steady_two_zones": timing.two_zones,
-        "steady_cards": timing.cards,
-        "caption_path": timing.path.value,
-        "translation_after": timing.translation_after,
-        "steady_words_ahead": timing.words_ahead.value,
-    }
-    if (
-        value.caption_mode_chosen is not None
-        or timing.mode is not value.requested_caption_mode
-    ):
-        changes["caption_mode_chosen"] = timing.mode.value
-    return changes
-
-
 class Panels:
     """The shared panels' views, in step with the settings: every panel
     showing them - Settings > Captions and the transcripts' rails - binds
@@ -2996,10 +2743,6 @@ class Panels:
             session_languages(value, self.in_use(), windows.recent_spoken()),
             self._languages_chosen,
         )
-        self.timing = TimingView(
-            timing_of(value),
-            lambda t: settings.update(**timing_changes(settings.value, t)),
-        )
         # Reset to defaults: the look a new learner starts with (478)
         self.look = LookView(
             caption_look(value, self.in_use()),
@@ -3016,34 +2759,7 @@ class Panels:
         """The downloaded caption faces, as Look's Fonts card shows them
         (`FontDelivery`'s; polyglotic-hq 482)."""
         self.japanese_readings = JapaneseReadingsView()
-        self.presets = PresetsView(preset_menu(value, self.look.value))
-        """The presets, as Settings > Presets and the windows' dropdown
-        show them (polyglotic-hq 556)."""
-        self.presets.chose = self.choose_preset
-        self.presets.rename = lambda key, name: self._preset_step(
-            use_presets.renamed(self.settings.value, key, name)
-        )
-        self.presets.reset = self._reset_preset
-        self.presets.add = self.save_preset_as
-        self.presets.delete = lambda key: self._losing_step(
-            Undo.DELETED, key, lambda value: use_presets.removed(value, key)
-        )
-        self.presets.save = self.save_preset
-        self.presets.discard = self.discard_preset
-        self.presets.undo = self.undo_preset
-        self._undo: tuple[use_presets.Before, Undo, str, tuple[object, ...]] | None = (
-            None
-        )
-        """A preset step that lost something, while Undo is offered: what was
-        before it, which step, the preset it was in, and the presets just
-        after it (`presets_state`; 587)."""
-        self._undo_ends = QTimer(singleShot=True, interval=int(UNDO_SEC * 1000))
-        self._undo_ends.timeout.connect(self._undo_gone)
-        self.stepped: Callable[[PresetStep, int], None] = lambda step, changes: None
-        """A save, a save as new or a discard, with how many settings it
-        carried: the listening session's summary counts them (`main` sets
-        it; 587)."""
-        windows.set_presets(self.presets.value)
+        windows.set_line_choices(line_choices(value))
         self.look_waiting = False
         """A look change waits to be saved."""
         self._reading_lines_followed_default = "reading_lines" not in value.changed
@@ -3101,168 +2817,15 @@ class Panels:
                 "reading_lines" in self.settings.value.changed,
             )
 
-    # -- presets (polyglotic-hq 556) ----------------------------------------------------
-
-    def _reset_preset(self, key: str) -> None:
-        self._losing_step(Undo.RESTORED, key, self._preset_defaults(key))
-
-    @staticmethod
-    def _preset_defaults(key: str) -> Callable[[AppSettings], AppSettings]:
-        """Restore a built-in and its script faces to today's defaults.
-
-        Faces are app-wide rather than preset settings, but Restore means the
-        built-in's complete current appearance.  In particular, old explicit
-        CJK and Arabic families must not pin a former brush-style default.
-        """
-
-        def restored(value: AppSettings) -> AppSettings:
-            faces = {
-                code: family
-                for code, family in value.caption_faces.items()
-                if fonts.script(code) not in {*fonts.CJK_SCRIPTS, "ar"}
-            }
-            return replace(
-                use_presets.reset(value, key),
-                caption_faces=faces,
-            )
-
-        return restored
-
-    def choose_preset(self, key: str) -> None:
-        """A preset picked - from a window's dropdown, Settings or the
-        hotkey: its values over the settings, and my speech as it says. The
-        one before's changes not saved - the look's waiting among them - go,
-        with Undo offered (587); the one chosen picked again changes
-        nothing."""
-        if key == self._settled().preset:
-            return
-        self._losing_step(
-            Undo.SWITCHED,
-            self.settings.value.preset,
-            lambda value: use_presets.chosen(value, key),
-        )
-
-    def save_preset(self) -> None:
-        """Save to the chosen preset: what the windows have now (587)."""
-        value = self._settled()
-        if changes := len(use_presets.edits(value)):
-            self.stepped(PresetStep.SAVED, changes)
-        self._preset_step(use_presets.saved_into(value))
-
-    def save_preset_as(self, name: str) -> None:
-        """Save as new preset…: one of the learner's own, named `name`, from
-        what the windows have now - chosen; the one before as saved (587)."""
-        value = self._settled()
-        if use_presets.can_add(value):
-            self.stepped(PresetStep.SAVED_AS, len(use_presets.edits(value)))
-        self._preset_step(use_presets.added(value, name))
-
-    def discard_preset(self) -> None:
-        """Discard changes: the windows back to the chosen preset as saved,
-        with Undo offered (587)."""
-        if changes := len(use_presets.edits(self._settled())):
-            self.stepped(PresetStep.DISCARDED, changes)
-        self._losing_step(
-            Undo.DISCARDED, self.settings.value.preset, use_presets.discarded
-        )
-
-    def preset_step(self, step: str) -> None:
-        """A step on the chosen preset from a window's dropdown or notice
-        line (587). Naming one happens on Settings' line ("save_as",
-        "rename": `main` opens it there), never in a caption window."""
-        key = self.settings.value.preset
-        steps: dict[str, Callable[[], None]] = {
-            "restore": lambda: self.presets.reset(key),
-            "delete": lambda: self.presets.delete(key),
-            "undo": self.undo_preset,
-        }
-        if step in steps:
-            steps[step]()
-
-    def undo_preset(self) -> None:
-        """Undo: the presets, the one chosen and its changes not saved as
-        they were before the step - while it's offered (587)."""
-        if self._undo is None:
-            return
-        was, kind, _, _ = self._undo
-        self._undo = None
-        self._undo_ends.stop()
-        self._preset_step(use_presets.restored(self.settings.value, was))
-        shown = (
-            long_lines_name(self.presets.value.long_lines)
-            if kind is Undo.LONG_LINES
-            else self.presets.value.name
-        )
-        self.windows.show_notice(shown)
-
-    def _losing_step(
-        self, kind: Undo, key: str, step: Callable[[AppSettings], AppSettings]
-    ) -> None:
-        """A preset step that may lose something - the changes not saved, a
-        preset's own changes, or the preset: taken, and offered back for
-        UNDO_SEC where it lost anything (587)."""
-        value = self._settled()
-        was = use_presets.before(value)
-        names = {i.key: i.name for i in self.presets.value.items}
-        name = names.get(key, self.presets.value.name)
-        self._preset_step(step(value))
-        now = self.settings.value
-        lost = presets_state(now) != presets_state(value) and (
-            kind is not Undo.SWITCHED or bool(use_presets.edits(value))
-        )
-        if not lost:
-            return
-        self._undo = (was, kind, name, presets_state(now))
-        self._undo_ends.start()
-        self.follow()
-        self.windows.offer_undo(undo_note(self.presets.value), UNDO_SEC)
-
-    def _undo_gone(self) -> None:
-        self._undo = None
-        self.follow()
-
-    def next_preset(self) -> None:
-        """The preset after the chosen one, in the dropdown's order, chosen
-        - and its name said in every window (the hotkey's: polyglotic-hq
-        567)."""
-        order = use_presets.keys(self.settings.value)
-        chosen = self.settings.value.preset
-        at = order.index(chosen) if chosen in order else -1
-        self.choose_preset(order[(at + 1) % len(order)])
-        if self._undo is None or self._undo[1] is not Undo.SWITCHED:
-            self.windows.show_notice(self.presets.value.name)  # else Undo's says it
-
     def _settled(self) -> AppSettings:
-        self.save_look()  # a change waiting belongs to the preset before
+        self.save_look()  # a look change waiting is saved first
         return self.settings.value
 
-    def _preset_step(self, value: AppSettings) -> None:
-        before = self.settings.value
-        self.settings.change(value)
-        now = self.settings.value
-        moved = now.preset != before.preset or now.my_speech != before.my_speech
-        if moved and now.my_speech is not None:
-            self.windows.set_show_mic_everywhere(now.my_speech)
-        if now.subtitles != before.subtitles:  # the windows moved: said briefly
-            self.windows.say_subtitles(now.subtitles)
-
-    def set_lines(self, show: str) -> None:
-        """The dropdown's Show: both, the original only, the translation
-        only - saved in the preset."""
-        self._settled()
-        self.settings.update_from_bar(**lines_changes(Show(show)))
-
     def set_long_lines(self, choice: str) -> None:
+        """A window's Long lines, every window's (the settings popover's)."""
         choice = LongLines(choice).value
-        if choice == self.settings.value.long_lines:
-            return
-        self._losing_step(
-            Undo.LONG_LINES,
-            self.settings.value.preset,
-            lambda value: use_presets.saved_into(
-                with_changed(value, replace(value, long_lines=choice)), ("long_lines",)
-            ),
-        )
+        if choice != self.settings.value.long_lines:
+            self.settings.update_from_bar(long_lines=choice)
 
     def change_bar_look(
         self,
@@ -3283,10 +2846,6 @@ class Panels:
                 if before.get(name) != setting
             }
         )
-
-    def set_subtitles(self, size: float, width: float) -> None:
-        """Video's subtitles resized or their text stepped in a window."""
-        self.settings.update(subtitle_size=size, subtitle_width=width)
 
     def _languages_chosen(self, languages: SessionLanguages) -> None:
         """A change in the Languages panel (Settings > Captions > Speech),
@@ -3331,18 +2890,9 @@ class Panels:
         self.languages.follow(
             session_languages(value, self.in_use(), self.windows.recent_spoken())
         )
-        self.timing.follow(timing_of(value))
-        look = caption_look(value, self.in_use())
-        if self.look_waiting:  # the panels' is newer: only the timing's line
-            look = replace(self.look.value, preview=look.preview)
-        self.look.follow(look)
-        if self._undo is not None and presets_state(value) != self._undo[3]:
-            self._undo = None  # something changed since: Undo would undo it too
-            self._undo_ends.stop()
-        undo = (self._undo[1], self._undo[2]) if self._undo is not None else None
-        menu = preset_menu(value, look, undo)
-        self.presets.follow(menu)
-        self.windows.set_presets(menu)
+        if not self.look_waiting:  # else the panels' is newer
+            self.look.follow(caption_look(value, self.in_use()))
+        self.windows.set_line_choices(line_choices(value))
 
 
 def _tr_app(text: str) -> str:
@@ -3667,9 +3217,7 @@ class Hub:
         self.learning.first_known_wanted.connect(self.mark_first_known)
         self.learning.undo_known_wanted.connect(self.undo_known)
         self.learning.reset_known_wanted.connect(self.reset_known)
-        self._wire_load_card()
-        self._wire_known_map()
-        self.window.add_page("learning", tr("MainWindow", "Learning"), self.learning)
+        self.window.add_page("learning", tr("MainWindow", "Languages"), self.learning)
         self.window.add_page("account", tr("MainWindow", "Account"), self.account)
         start_parts.done("page_learning_and_account")
         self.settings = SettingsPage(
@@ -3677,12 +3225,10 @@ class Hub:
             desktop.work_with_us,
             interface_language.picker(),
             look=panels.look,
-            timing=panels.timing,
             speech=panels.languages,
             sound=self.sound,
             downloads=panels.downloads,
             japanese_readings=panels.japanese_readings,
-            presets=panels.presets,
         )
         app = QApplication.instance()
         running = interface_language.in_use(app) if app else interface_language.ENGLISH
@@ -3695,15 +3241,12 @@ class Hub:
             lambda: desktop.feedback_wanted.emit("suggestion")
         )
         self.settings.learning_wanted.connect(lambda: self.window.go_to("learning"))
-        self.settings.lab_load_wanted.connect(self.open_load)
         self.settings.introductions_chosen.connect(
             lambda choice: desktop.settings.update(**introductions_changes(choice))
         )
-        self.learning.load.lab_wanted.connect(self.open_lab_load)
         windows.all_settings_wanted.connect(self.open_caption_settings)
         windows.saved_sentences_wanted.connect(self.open_saved_sentences)
-        windows.customise_wanted.connect(self.open_presets)
-        windows.preset_step.connect(self.name_preset)  # its naming steps (587)
+        windows.saved_sentence_wanted.connect(self.open_saved_sentence)
         self.settings.interface_language_chosen.connect(
             lambda code: desktop.settings.update(interface_language=code or None)
         )
@@ -3723,6 +3266,7 @@ class Hub:
             lambda on: desktop.settings.update(transcript_ask_at_quit=on)
         )
         self.settings.start_at_sign_in_chosen.connect(self._start_at_sign_in)
+        self.desktop.start_at_sign_in_chosen.connect(self._start_at_sign_in)
         self._show_theme()
         desktop.settings.changed.connect(self._show_theme)
         # the app's text size: `main` applied it at start; a change, at once
@@ -3955,162 +3499,6 @@ class Hub:
     def _learning_changed(self, what: str) -> None:
         if what == Changed.LEVEL.value:
             self.show_learning()
-        elif what == Changed.LOAD.value:
-            self._load_soon.start()
-        if what in (
-            Changed.LEVEL.value,
-            Changed.STATUSES.value,
-            Changed.SAVED_WORDS.value,
-        ):
-            self._map_soon.start()
-
-    def _wire_known_map(self) -> None:
-        """Learning's map of the language in use (polyglotic-hq 489): its
-        words read once a language and scheme, off this thread; the
-        chances worked out each time it shows, and again a second after
-        a status, a save or the line changes while it's in view - not for
-        every caption heard."""
-        self._map_words: dict[tuple[str, str], MapWords] = {}
-        self._map_reader = WordsReader(self.window)
-        self._map_reader.read.connect(self._map_words_read)
-        self._map_soon = QTimer(self.window)
-        self._map_soon.setSingleShot(True)
-        self._map_soon.setInterval(1000)
-        self._map_soon.timeout.connect(self.show_known_map)
-        self.learning.shown.connect(self.show_known_map)
-
-    def show_known_map(self) -> None:
-        """The map on Learning, as it is now - worked out only while the
-        page is in view."""
-        tools = self.desktop.tools
-        card = self.learning.known_map
-        if tools is None:
-            card.hide()
-            return
-        card.show()
-        if not self.learning.isVisible():
-            return
-        name = language_name(tools.language)
-        scheme = tools.vocabulary.scheme
-        key = (tools.language, scheme)
-        words = self._map_words.get(key)
-        if words is None:
-            card.show_reading(name)
-            dictionary = tools.dictionary
-            parts = tools.vocabulary.chances.parts
-
-            def read() -> MapWords:
-                words = list(dictionary.words_past(0, MAP_WORDS, scheme))[:MAP_WORDS]
-                if parts is not None:  # each compound's characters, read here
-                    for _, word in words:  # too: 1.3 s for 20,000 (489)
-                        parts(word)
-                return words
-
-            self._map_reader.start(key, read)
-            return
-
-        def describe(entry_id: EntryId) -> str:
-            text = tools.describe(entry_id)
-            if text is None:
-                return ""
-            return f"{text.headword} {text.reading}".strip()
-
-        if not words:
-            card.show_map(None, describe)
-            return
-        palette = CaptionLab.from_stored(
-            self.desktop.settings.value.caption_lab
-        ).load_colours
-        vocabulary = tools.vocabulary
-        card.show_map(
-            known_map_view(
-                name,
-                words,
-                vocabulary.chances,
-                vocabulary.chances_as_of,
-                datetime.now(UTC),
-                palette,
-            ),
-            describe,
-        )
-
-    def _map_words_read(self, found: tuple[tuple[str, str], MapWords]) -> None:
-        self._map_reader.done()
-        key, words = found
-        self._map_words[key] = words
-        self.show_known_map()
-
-    def _wire_load_card(self) -> None:
-        """Learning's card for the learning load (polyglotic-hq 324): what
-        the learner asks there is done by the learner's tools, and the
-        rules they choose are kept in the settings, which the load follows
-        (`DesktopApp._follow_load_rules`)."""
-        card = self.learning.load
-        self._load_soon = QTimer(self.window)
-        # a caption a second counts meetings: the card follows a few times a
-        # second, and only while its page is in view
-        self._load_soon.setSingleShot(True)
-        self._load_soon.setInterval(250)
-        self._load_soon.timeout.connect(self.show_load)
-        self.learning.shown.connect(self.show_load)
-        card.listed_chosen.connect(self.show_load)
-        card.rules_chosen.connect(self._load_rules_chosen)
-
-        def with_tools(act: Callable[[LearningTools], object]) -> None:
-            if self.desktop.tools is not None:
-                act(self.desktop.tools)
-
-        card.checked.connect(
-            lambda entry, knows: with_tools(
-                lambda t: t.vocabulary.check_word(EntryId(entry), knows)
-            )
-        )
-        card.known.connect(
-            lambda entry: with_tools(
-                lambda t: t.vocabulary.set_status(EntryId(entry), WordStatus.KNOWN)
-            )
-        )
-        card.not_now.connect(
-            lambda entry: with_tools(
-                lambda t: t.vocabulary.set_aside_from_load(EntryId(entry))
-            )
-        )
-        card.add_wanted.connect(
-            lambda entry: with_tools(lambda t: t.add_to_load(EntryId(entry)))
-        )
-        card.add_next_wanted.connect(
-            lambda count: with_tools(lambda t: t.add_next_to_load(count))
-        )
-        card.many_wanted.connect(
-            lambda what, entries: with_tools(
-                lambda t: for_picked_in_load(t, what, [EntryId(e) for e in entries])
-            )
-        )
-
-    def show_load(self) -> None:
-        """The learning load on Learning, as it is now - read only while
-        the page is in view (it shows again when it comes into view)."""
-        tools = self.desktop.tools
-        card = self.learning.load
-        if tools is None or not tools.vocabulary.load.on:
-            card.show_load(None)
-        elif self.learning.isVisible():
-            card.show_load(
-                load_view(
-                    tools.vocabulary.load,
-                    tools.describe,
-                    datetime.now(UTC),
-                    card.listed,
-                    card.rows,
-                ),
-                tools.is_chinese,
-            )
-
-    def _load_rules_chosen(self, rules: object) -> None:
-        tools = self.desktop.tools
-        if tools is not None and isinstance(rules, LoadRules):
-            settings = self.desktop.settings
-            settings.update(**load_rules_changes(settings.value, tools.language, rules))
 
     def _show_level_line(self) -> None:
         """Home's line asking for the level, until the learner sets one or
@@ -4310,20 +3698,6 @@ class Hub:
             tools.vocabulary.set_known_words(picker.known())
         picker.deleteLater()
 
-    def open_load(self) -> None:
-        """Settings > Lab's "Open it on Learning": Learning, at the learning
-        load's card - the language in use's (polyglotic-hq 342)."""
-        self.window.go_to("learning")
-        self.learning.scroll_to_load()
-
-    def open_lab_load(self) -> None:
-        """The learning load card's "Settings > Lab": Settings' Lab, at the
-        switch that turns the load on and off (polyglotic-hq 342)."""
-        self.window.go_to("settings")
-        self.settings.show_section("lab")
-        lab = self.settings.lab
-        QTimer.singleShot(0, lambda: self.settings.ensureWidgetVisible(lab.load, 0, 80))
-
     def open_caption_settings(self) -> None:
         """A caption window's "All caption settings...": the main window in
         front, on Settings > Look, the first of the caption windows'
@@ -4332,33 +3706,11 @@ class Hub:
         self.settings.show_section("look")
         self.show(picker=False)
 
-    def open_presets(self) -> None:
-        """A caption window's "Customise presets…": the main window in
-        front, on Settings > Presets (polyglotic-hq 556)."""
-        self.window.go_to("settings")
-        self.settings.show_section("presets")
-        self.show(picker=False)
-
-    def name_preset(self, step: str) -> None:
-        """A caption window's Rename opens the name field in Settings."""
-        if step != "rename":
-            return
-        self.open_presets()
-        self.settings.preset.name.setFocus()
-        self.settings.preset.name.selectAll()
-
-    def open_dictation_settings(self) -> None:
-        """The tray's "More languages…" for dictation: the main window in
-        front, on Settings > Dictation (polyglotic-hq 283, 304)."""
-        self.window.go_to("settings")
-        self.settings.show_section("dictation")
-        self.show(picker=False)
-
     def open_saved_sentences(self) -> None:
         """A caption window's Saved sentences button (polyglotic-hq 1010):
         the main window in front, on Words, its first language's section
         open and scrolled to its Saved sentences card - once the page is
-        laid out, as `open_lab_load`: the card fills as it comes into view.
+        laid out: the card fills as it comes into view.
         Without a dictionary there's no Words page: the main window."""
         page = self.words
         if page is None:
@@ -4370,13 +3722,27 @@ class Hub:
         self.show(picker=False)
         QTimer.singleShot(0, self._to_saved_sentences)
 
-    def _to_saved_sentences(self) -> None:
+    def open_saved_sentence(self, language: str, sentence_id: str) -> None:
+        """The Saved toast's "Open in Polyglotic" (1744): Words on the section
+        holding that sentence, it centred and lit (`WordsPage.open_sentence`);
+        one no longer saved: as the Saved sentences button."""
+        at = self.words.open_sentence(language, sentence_id) if self.words else None
+        if at is None:
+            self.open_saved_sentences()
+            return
+        self.window.go_to("words")
+        self.show(picker=False)
+        QTimer.singleShot(0, lambda: self._to_saved_sentences(at, sentence_id))
+
+    def _to_saved_sentences(self, at: int = 0, sentence_id: str | None = None) -> None:
         page = self.words
         inner = page.widget() if page is not None else None
         if page is None or inner is None:
             return
-        card = page.first.sentences
-        newest = card.select_newest()
+        card = page.languages[at].sentences
+        newest = (
+            card.select_sentence(sentence_id) if sentence_id else card.select_newest()
+        )
         holders: list[QWidget] = []  # the boxes it is in, the outermost first
         holder = card.parentWidget()
         while holder is not None and holder is not page:
@@ -4389,7 +3755,9 @@ class Hub:
             # The row can gain its final wrapped height only after this event
             # returns (notably when an oldest-first list expands past SHOWN).
             # Reveal against that settled geometry, not its provisional place.
-            card.reveal_after_layout(page, newest)
+            card.reveal_after_layout(page, newest, centre=sentence_id is not None)
+            if sentence_id is not None:
+                card.light(newest)
         else:
             top = card.mapTo(inner, QPoint(0, 0)).y()
             page.verticalScrollBar().setValue(max(0, top - style.px(16)))
@@ -4446,22 +3814,27 @@ class Hub:
     def _start_with_windows(self, yes: bool) -> None:
         if yes and self.startup is not None:
             self.startup.set_enabled(True)
-            self.settings.offer_start_at_sign_in(self.startup.enabled())
+            self._offer_start_at_sign_in(self.startup.enabled())
 
     def use_startup(self, startup: StartWithWindows) -> None:
         """Starting at sign-in, where the OS can for this copy: Home may ask
         after a good session, and Settings > App has its switch, as it is
         now (polyglotic-hq 571)."""
         self.startup = startup
-        self.settings.offer_start_at_sign_in(startup.enabled())
+        self._offer_start_at_sign_in(startup.enabled())
 
     def _start_at_sign_in(self, on: bool) -> None:
-        """Settings' switch: on or off, as the OS then says it is."""
+        """Settings' switch or the tray's item: on or off, as the OS then says it is."""
         if self.startup is None:
             return
         self.startup.set_enabled(on)
         self.desktop.settings.update(start_with_windows_asked=True)  # Home: no need
-        self.settings.offer_start_at_sign_in(self.startup.enabled())
+        self._offer_start_at_sign_in(self.startup.enabled())
+
+    def _offer_start_at_sign_in(self, on: bool) -> None:
+        """Settings > App's switch and the tray's item, as the OS says it is."""
+        self.settings.offer_start_at_sign_in(on)
+        self.desktop.offer_start_at_sign_in(on)
 
     def _closed_without_tray(self) -> None:
         """The window closed where the desktop has no tray (polyglotic-hq
@@ -4503,10 +3876,8 @@ class Hub:
 
     def set_busy(self, busy: bool) -> None:
         """The server's pace hint: "Busy time" on Home's banner when it
-        begins slowing the live updates the learner's timing shows - as the
-        caption windows say it."""
-        mode = self.desktop.settings.value.caption_mode
-        if slowed_now(self.busy, busy, mode):
+        begins slowing the live updates - as the caption windows say it."""
+        if slowed_now(self.busy, busy):
             self.home.state.set_notice(notice_text(Notice.BUSY, None))
         self.busy = busy
 
@@ -4891,22 +4262,22 @@ def open_pack(
     from polyglotic_desktop.core.lexicon.thai import ThaiSplit
 
     japanese_dictionary = path.parent / JAPANESE_DICTIONARY
-    split: WordSplit = (
-        JapaneseSplit(japanese_dictionary)
-        if language == "ja" and japanese_dictionary.is_file()
+    kinds = language_rules.Split
+    kind = language_rules.rules(language).split
+    engines: dict[language_rules.Split, Callable[[], WordSplit]] = {
+        kinds.JAPANESE: lambda: JapaneseSplit(japanese_dictionary),
+        kinds.VIETNAMESE: lambda: VietnameseSplit(file),
+        kinds.THAI: lambda: ThaiSplit(file),
+        kinds.HAN: lambda: HanSplit(file),
+    }
+    if kind is kinds.JAPANESE and not japanese_dictionary.is_file():
         # A pack may predate the separately delivered Sudachi dictionary.
         # Keep it open for exact lookups, captions and translation while the
         # rider is fetched instead of letting Sudachi fail on its first use.
-        else SpacedSplit(language, simplemma=False)
-        if language == "ja"
-        else VietnameseSplit(file)
-        if language == "vi"
-        else ThaiSplit(file)
-        if language == "th"
-        else HanSplit(file)
-        if language == "yue"
-        else SpacedSplit(language)
-    )
+        split: WordSplit = SpacedSplit(language, simplemma=False)
+    else:
+        engine = engines.get(kind)
+        split = engine() if engine is not None else SpacedSplit(language)
     return BasicDictionary(file, split, language), file
 
 
@@ -5459,7 +4830,7 @@ class PackDelivery(QObject):
         if held is not None and self.deliveries is not None:
             folder = self.deliveries.folder
             extra: list[Path] = []
-            if code == "ja":
+            if language_rules.rules(code).split is language_rules.Split.JAPANESE:
                 extra.append(folder.folder / JAPANESE_DICTIONARY)
             freed = folder.remove([held[1], *folder.riders(held[0].dictionary), *extra])
             log.info("dictionary pack %s: removed, %d bytes freed", code, freed)
@@ -5805,7 +5176,6 @@ def new_interface(
         watch_pointer=QGuiApplication.platformName() == "cocoa",
     )
     if tools is not None:
-        windows.word_split = chinese_word_split(tools)
         windows.word_breaks = caption_word_breaks(tools)
         windows.class_evidence = tools.word_class_evidence
     found_apps = desktop.apps
@@ -5907,19 +5277,7 @@ def new_interface(
     )
     windows.fill_wanted.connect(panels.look.set_filled)  # and its filled lines (372)
     windows.aligned_wanted.connect(panels.look.set_lined_up)  # and parts lined up
-    # the presets' dropdown (polyglotic-hq 556)
-    windows.preset_wanted.connect(panels.choose_preset)
-    windows.preset_step.connect(panels.preset_step)  # save, discard, undo (587)
-    desktop.next_preset.triggered.connect(panels.next_preset)  # its hotkey (567)
-    windows.lines_wanted.connect(panels.set_lines)
     windows.long_lines_wanted.connect(panels.set_long_lines)
-    windows.video_lines_wanted.connect(
-        lambda count: desktop.settings.update(video_lines_shown=count)
-    )
-    windows.readings_wanted.connect(
-        partial(panels.change_bar_look, panels.look.set_readings_shown)
-    )
-    windows.subtitles_changed.connect(panels.set_subtitles)
     windows.translations_wanted.connect(
         lambda: desktop.settings.update(show_translation=True)
     )
@@ -5958,6 +5316,8 @@ def new_interface(
         history_archive = SqliteHistory(
             history_path(), rules=rules, now=datetime.now(UTC)
         )
+        if hub.words is not None:  # Words' editor fixes transcript lines (1888)
+            hub.words.use_history_lines(history_archive)
 
         def change_history_retention(changed: Retention) -> None:
             desktop.settings.update(
@@ -5972,6 +5332,28 @@ def new_interface(
             start_captioning=hub.picker.start,
         )
         hub.window.add_history_page(page, history_kept=True)
+
+        from polyglotic_desktop.ui_next import line_actions
+        from polyglotic_desktop.ui_next.toast import show_toast
+
+        def show_in_transcript(session_id: str, line: int) -> bool:
+            """Words' Show in transcript: History, the kept session open at
+            the line, and Back to Words; else stay on Words and say why (1887)."""
+            hub.window.go_to("history")
+            if page.open_session(
+                session_id, line, return_to=lambda: hub.window.go_to("words")
+            ):
+                return True
+            hub.window.go_to("words")
+            gone = line_actions.actions(has_line=False, session_was_kept=False)
+            show = line_actions.by_key(
+                gone, line_actions.LineActionKey.SHOW_IN_TRANSCRIPT
+            )
+            show_toast(show.reason, hub.window)
+            return False
+
+        if hub.words is not None:
+            hub.words.use_transcript_opener(show_in_transcript)
     # the text size changed - Windows' or the app's own (Settings > App)
     hub.window.text_size_changed.connect(transcripts.restyle)
     hub.window.text_size_changed.connect(windows.restyle)  # their chrome
@@ -6832,13 +6214,6 @@ class QtListener(QObject):
         """Where dictation's answers go, from the session's thread - never
         the caption feed (`ui.dictation.Dictating.answered`; 0073)."""
         self.typed_theirs: Callable[[CaptionUpdate], None] | None = None
-        self.respoken: Callable[[CaptionId], bool] = lambda _caption_id: False
-        """Whether a caption was re-spoken by the learner (polyglotic-hq 567,
-        `ui.respeaking.Respeaking.is_respoken`): marked so, on the session's
-        thread, before the feed has it."""
-        self.heard: Callable[[CaptionUpdate], None] = lambda _update: None
-        """Every caption update, from the session's thread, for re-speaking
-        to know its own came back (`Respeaking.answered`)."""
         self.mandarin: MandarinScript | None = None
         """Mandarin's captions in the script the learner reads (375)."""
         self._status.connect(self._show_status, Qt.ConnectionType.QueuedConnection)
@@ -6878,9 +6253,6 @@ class QtListener(QObject):
             if self.dictated is not None:
                 self.dictated(update)
             return
-        if self.respoken(update.caption_id):  # said again for its source (567)
-            update = replace(update, respoken=True)
-        self.heard(update)
         if self.mandarin is not None:  # in the script the learner reads (375)
             update = self.mandarin.caption(update)
         self.desktop.feed.receive(update)  # queued to the Qt thread
@@ -7592,7 +6964,10 @@ def report_facts(
     build, whether it was tried, how it went (decision 0076); `devices`:
     the OS's own list of speakers and mics (`OsAdapters.sound_devices`).
     The OS's part keeps its "windows" key on a Mac too (the reports read
-    so far)."""
+    so far). A call app's category goes as `other` (DECISIONS.md #279)."""
+    # imported only now, as `listening` is at start (pydantic: project 136)
+    from polyglotic_desktop.connection.listening import sent_category
+
     screens = [
         {
             "scale": screen.devicePixelRatio(),
@@ -7617,7 +6992,8 @@ def report_facts(
             **({"apps_one_by_one": apps_one_by_one} if apps_one_by_one else {}),
         },
         "sources": [
-            {"id": part.source_id, "category": part.category.value} for part in speech
+            {"id": part.source_id, "category": sent_category(part.category)}
+            for part in speech
         ],
     }
     facts["audio_devices"] = device_facts(devices)
@@ -7656,10 +7032,22 @@ def log_with_timelines(
     """The app's log for "Report a problem", with the last 5 minutes of the
     caption timelines after it (perf.trace; polyglotic-hq 543: a tester's
     "it hung" comes with its cause): times and counts only, in the log's
-    own part. The timelines take at most half of it."""
+    own part. The timelines take at most half of it. Each record's source
+    goes as it leaves the app (`sent_category`: a call app as `other`,
+    polyglotic-hq DECISIONS.md #279); the local trace keeps its own."""
+    from polyglotic_desktop.connection.listening import sent_category
+
     if not records:
         return read_log(folder)
-    timelines = report_text(records, LOG_LIMIT // 2)
+    sent: list[dict[str, object]] = []
+    for record in records:
+        try:
+            category = SourceCategory(str(record.get("src")))
+        except ValueError:
+            sent.append(record)
+        else:
+            sent.append({**record, "src": sent_category(category)})
+    timelines = report_text(sent, LOG_LIMIT // 2)
     log_text = read_log(folder, limit=LOG_LIMIT - len(timelines))
     return limited_clean_text((log_text or "") + timelines, LOG_TEXT_LIMIT)
 
@@ -7788,6 +7176,7 @@ def submit_report_dialog(
     Problem mode sends a full `ProblemReport` for alpha testers (`POST /v1/problem-reports`) or a
     `kind="problem"` feedback report with at most the log for everyone else."""
     from polyglotic_desktop.connection import protocol
+    from polyglotic_desktop.connection.listening import sent_category
 
     if mode == "suggestion":
         clean = limited_clean_text(text, SUGGESTION_TEXT_LIMIT)
@@ -7835,7 +7224,7 @@ def submit_report_dialog(
             ReportedSpeech(
                 str(clip.caption_id),
                 str(clip.source_id),
-                clip.category.value,
+                sent_category(clip.category),  # a call app as other (#279)
                 clip.start,
                 clip.end,
                 clip.audio,
@@ -8149,7 +7538,6 @@ class Sources:
         self.plan: SourcePlan | None = None
         self.ids: dict[str, SourceId] = {}
         self._titles: dict[str, str] = {}  # an app's name -> on screen
-        self._known: dict[str, str | None] = {}  # -> its public name, if known
         self._running: dict[SourceId, tuple[object, ...]] = {}
         self._categories: dict[SourceId, SourceCategory] = {}
         self._buffers: dict[SourceId, AudioBuffer] = {}
@@ -8268,7 +7656,6 @@ class Sources:
         )
         for app in apps:
             self._titles[app.name] = app.title
-            self._known[app.name] = app.known_name
         # another speaker or mic chosen (372): the same plan, captured anew
         devices = (value.speaker_device, value.mic_device)
         if plan == self.plan and devices == self._devices and not again:
@@ -8326,12 +7713,7 @@ class Sources:
                 continue
             if source_id in apps_wanted:
                 process_id, name, category = apps_wanted[source_id]
-                # its public name, if it's a known app: for the session's
-                # usage statistics only, with consent (DECISIONS.md #30)
-                known = self._known.get(name)
-                source = Source(
-                    source_id, category, known_app_id(known) if known else None
-                )
+                source = Source(source_id, category)
                 capture = self._app_capture(process_id, name)
                 self._buffers[source_id] = self.pipeline.add_source(source, capture)
                 self._categories[source_id] = category
@@ -8419,23 +7801,6 @@ def sample_language(value: AppSettings, tools: LearningTools | None) -> str | No
     if value.learning is not None or tools is None:
         return value.learning
     return tools.language
-
-
-def for_picked_in_load(tools: LearningTools, what: str, entries: list[EntryId]) -> None:
-    """The learning load card's action for several words picked at once
-    (polyglotic-hq 342), as its button for one word does it for each:
-    `check_known` and `not_yet` answer the check, `known` marks them known
-    (in one go), `not_now` sets them aside, `add` adds them by hand."""
-    vocabulary = tools.vocabulary
-    if what == "known":
-        vocabulary.set_statuses(entries, WordStatus.KNOWN)
-    for entry_id in entries:
-        if what in ("check_known", "not_yet"):
-            vocabulary.check_word(entry_id, what == "check_known")
-        elif what == "not_now":
-            vocabulary.set_aside_from_load(entry_id)
-        elif what == "add":
-            tools.add_to_load(entry_id)
 
 
 def _learning_settings(value: AppSettings) -> tuple[object, ...]:
@@ -8611,7 +7976,7 @@ def characters_of(
 ) -> Callable[[EntryFacts], Sequence[EntryFacts]]:
     """A Chinese word's characters, each as a word of its own - what
     Learning load's colours place a compound by (polyglotic-hq 489,
-    `known_chance.PARTS_FACTOR`): read from the dictionary once a word and
+    `knowing.PARTS_FACTOR`): read from the dictionary once a word and
     scheme, and kept. None for a single character, or where a character
     isn't a word of its own."""
     kept: dict[tuple[EntryId, str], tuple[EntryFacts, ...]] = {}
@@ -8673,15 +8038,15 @@ def _learner(
 
     # Learning's saves on a thread of their own: never waited for here
     store = BackgroundLearningStore(open_store)
-    # the dictionary's words in frequency order: the learning load's (324)
-    load_words = PlacedAhead(words_past)  # read off this thread
+    # the dictionary's words in frequency order: our curriculum's (477)
+    placed = PlacedAhead(words_past)
 
     def vocabulary_over(store: BackgroundLearningStore) -> Vocabulary:
         return Vocabulary(
             store,
             facts,
             scheme_id,
-            placed=load_words,
+            placed=placed,
             level_words=level_words,
             starting=starting,
         )
@@ -8701,12 +8066,11 @@ def _learner(
         dictionary_problem=dictionary_problem,
         learning_data_new=opened[-1].created,
         learning_set_aside=next((o.set_aside for o in opened if o.set_aside), None),
-        load_words=load_words,
         pack=pack,
     )
     found = dictionary_now()
     if isinstance(found, ChineseDictionary):  # its words made of characters (489)
-        vocabulary.chances.parts = characters_of(
+        vocabulary.knowledge.parts = characters_of(
             dictionary_now, lambda: vocabulary.scheme
         )
     store.on_damaged = tools.learning_damaged.emit  # later: a save failed (206)
@@ -10471,7 +9835,6 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             desktop.settings.value,
             windows.targets(),
             windows.spoken_languages(),
-            windows.window_reading(),
         )
 
     # the window first; then the rest - speech detection, the connection
@@ -10673,20 +10036,6 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             show_history_session_end,
             history=interface.history,
             windows=windows,
-            game_notice_seen=lambda: desktop.settings.value.history_game_notice_seen,
-            game_notice_shown=lambda: desktop.settings.update(
-                history_game_notice_seen=True
-            ),
-            never_keep_game=lambda name: desktop.settings.update(
-                history_never_keep_from=tuple(
-                    sorted(
-                        {
-                            *desktop.settings.value.history_never_keep_from,
-                            name,
-                        }
-                    )
-                )
-            ),
         ),
         Qt.ConnectionType.QueuedConnection,
     )
@@ -10982,7 +10331,6 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             speech_to_send,
             current.live_interval,
             current.caption_mode,
-            use_presets.usage(current),  # the preset in use, counted (556)
         )
         handoff.started(session, settings)
         if system.platform_kind == "crostini":
@@ -11034,6 +10382,31 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             # the Upgrade page is what the main window shows next; it isn't
             # raised over the game or call the captions were on
             open_upgrade()
+        if (
+            prior is not None
+            and value is not None
+            and prior.plan == "beta_free"
+            and value.plan not in ("alpha", "beta_free")
+        ):
+            # 1905: paid just now - said once, in the main window (never over
+            # the game or call the captions are on); not at start, nor when a
+            # refresh brings the same plan. The toast is a window of its own,
+            # on top: with the main window hidden (the tray) or minimised it
+            # is not said at all - the Account page and Home say the plan when
+            # the window is next opened. Nor is a plan this app can't name (a
+            # newer server's): "Plan unavailable is on." says nothing true.
+            from polyglotic_desktop.ui_next.toast import show_toast
+            from polyglotic_desktop.ui_next.upgrade import plan_name
+
+            name = plan_name(value.plan)
+            seen = hub.window.isVisible() and not hub.window.isMinimized()
+            if seen and name != plan_name(""):
+                show_toast(
+                    QApplication.translate("Upgrade", "{plan} is on.").format(
+                        plan=name
+                    ),
+                    hub.window,
+                )
 
     def refresh_beta(*, reload_upgrade: bool = False) -> None:
         nonlocal upgrade_refresh_pending
@@ -11146,6 +10519,12 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     def plan_from_session(line: PlanLine) -> None:
         if beta_account is None or beta_account.plan == "alpha":
             hub.show_plan(line)
+        elif line.has_plus != (beta_account.plan in ("plus", "premium")):
+            # 1905: the server says the plan changed (a payment): the account
+            # is read now, not at the next poll. Plus and Premium are what
+            # the plan line counts as Plus (views.plan); the same plan again
+            # asks nothing
+            refresh_beta()
 
     listener.plan_shown.connect(plan_from_session)
 
@@ -11495,6 +10874,9 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     desktop.usage.triggered.connect(upgrade_from_tray)  # the tray's usage line
     account.restore_purchase.triggered.connect(restore_purchase)
     hub.home.upgrade_wanted.connect(open_upgrade)
+    from polyglotic_desktop.connection.protocol import parse_at
+
+    wire_alpha_notice(listener._plan, hub.home.alpha_notice, desktop.settings, parse_at)
     hub.home.review_consent_wanted.connect(review_consent)
     sign_out_work = AccountWork(over)
     account_refresh = QTimer(over, interval=BETA_ACCOUNT_REFRESH_MS)
@@ -11754,11 +11136,34 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
         return SampleCapture(found, play)
 
+    # signed out (polyglotic-hq 1891): the sample plays with its made captions,
+    # if a track was made for the first target - the Listener, the speech
+    # pipeline and the session aren't started, and nothing is sent
+    from polyglotic_desktop.ui import sample_captions
+
+    def made_sample() -> tuple[sample_captions.Track, SampleCapture] | None:
+        found = sample_file(sample_language(desktop.settings.value, desktop.tools))
+        targets = desktop.settings.value.targets
+        if sources.signed_in or found is None or not targets:
+            return None
+        track = sample_captions.track(found, targets[0])
+        return None if track is None else (track, SampleCapture(found))
+
+    def made_shown(update: CaptionUpdate) -> None:
+        if sources.sample_on and not sources.signed_in:
+            windows.apply(update)
+        else:  # an app chosen, or signed in: the made sample is done
+            made_captions.stop()
+
+    def made_ended() -> None:
+        if sources.sample_on and not sources.signed_in:
+            sample_ended()
+
+    made_captions = sample_captions.MadeCaptions(made_shown, made_ended)
+
     def capture_sources_changed(apps: dict[SourceId, tuple[str, str]]) -> None:
         desktop.set_app_sources(apps)
-        windows.set_respeaking_sources(sources.captured_now())
 
-    windows.set_respeaking_sources(())
     sources = Sources(
         pipeline,
         apps,
@@ -11802,20 +11207,16 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     # only now, after the window's first paint, like the connection)
     from polyglotic_desktop.core.listening.caption_hold import CaptionResults
     from polyglotic_desktop.core.listening.dictation import (
-        DICTATION_LANGUAGES,
         Dictation,
         Said,
-        Stage,
         dictated_text,
     )
     from polyglotic_desktop.platform.dictation_mic import (
         DictationMic,
-        encode_respeaking,
         speaker_hold,
     )
     from polyglotic_desktop.ui.dictation import Dictating, HeldCaptions
     from polyglotic_desktop.ui_next.dictation_sign import DictationSign
-    from polyglotic_desktop.ui_next.languages import dictation_choices
 
     def dictation_session(wanted: bool) -> bool:
         """Dictation needs a listening session (`wanted`) - one opens if
@@ -11843,14 +11244,6 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         if held and say_it is not None:
             say_it.stop()
 
-    def respeaking_has_mic(held: bool, tail: float) -> None:
-        dictation_has_mic(held, tail)
-        now = time.perf_counter()
-        if held:
-            pipeline.respeaking_holds(now)
-        else:
-            pipeline.respeaking_lets_go(now + tail)
-
     def captions_for_hold(
         source: SourceId,
         start: float,
@@ -11872,13 +11265,11 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             return None
 
         def text(updates: tuple[CaptionUpdate, ...]) -> str:
-            australian = desktop.settings.value.dictation_australian
             return dictated_text(
                 [
                     dictated_text(
                         [clause.original for clause in update.clauses],
                         update.language,
-                        australian,
                     )
                     for update in updates
                 ],
@@ -11892,21 +11283,15 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     def speaker_captions(start: float) -> HeldCaptions | None:
         nonlocal speaker_window
         speaker_window = None
-        window = windows.respeaking_window(for_speakers=True)
-        translates = desktop.settings.value.type_what == TypeWhat.TRANSLATION
+        window = windows.respeaking_window()
+        # What they said, never its translation: `type_what` stays in the
+        # file, unread (1663 U4).
         if window is not None:
-            target = window.choices.target if translates else None
-            watched = captions_for_hold(
-                window.source, start, lambda updates: shown_text(updates, target)
-            )
+            watched = captions_for_hold(window.source, start, shown_text)
             if watched is not None:
                 speaker_window = window
                 return watched
-        targets = windows.targets().get(WHOLE_SYSTEM, ())
-        system_target = next(iter(targets), None) if translates else None
-        return captions_for_hold(
-            WHOLE_SYSTEM, start, lambda updates: shown_text(updates, system_target)
-        )
+        return captions_for_hold(WHOLE_SYSTEM, start, shown_text)
 
     dictation_mic = DictationMic(  # the mic chosen, each hold (372)
         lambda: system.mic_capture(desktop.settings.value.mic_device)
@@ -11968,9 +11353,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         ),
         holds=Dictation(
             source=THEIRS_SOURCE,
-            text_of=lambda update: theirs_text(
-                update, typed_target(desktop.settings.value)
-            ),
+            text_of=theirs_text,  # as said, never translated (1663 U4)
         ),
         from_speakers=True,
         type_text_for=system.type_text_for,
@@ -12010,50 +11393,10 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
         dictating.sign_changed.connect(typing_not_allowed)
         typing_theirs.sign_changed.connect(typing_not_allowed)
-    # re-speaking (polyglotic-hq 567, decision 0274): hold a key and say what
-    # the other person said - captioned and translated as theirs, in their
-    # window and transcript, marked re-spoken.
-    from polyglotic_desktop.ui.respeaking import Held, Respeaking, SharedKey
-
-    def respeak_whose() -> tuple[Source, str] | None:
-        window = windows.respeaking_window()
-        if window is None:
-            return None
-        source = Source(window.source, sources.category_of_source(window.source))
-        return source, window.label.name
-
-    respeak_mic = DictationMic(
-        lambda: system.mic_capture(desktop.settings.value.mic_device),
-        encode=encode_respeaking,
-    )
-    respeaking = Respeaking(
-        desktop.settings,
-        respeak_mic,
-        dictation_send,  # the same queue, sent before the captions' speech
-        respeak_whose,
-        system.keys,
-        parent=desktop,
-        mic_held=respeaking_has_mic,
-        available=lambda source: (
-            source in sources.captured_now()
-            and any(w.source == source for w in windows.windows.values())
-        ),
-    )
-    desktop.connection_changed.connect(
-        lambda state, _retry_in: respeaking.connection_changed(state)
-    )
-    respeaking.connection_changed(desktop.connection)
-    listener.respoken = respeaking.is_respoken
-    listener.heard = respeaking.answered
-
-    def show_respeaking(state: str, level: float, whose: str) -> None:
-        source = respeaking.holds.source
-        window = windows.show_respeaking_level(
-            source.id if source else None, state, level
-        )
-        dictation_sign.show_respeaking(state, level, whose, window)
-
-    respeaking.sign_changed.connect(show_respeaking)
+    # One key for dictation and Type theirs (`SharedKey`). Legacy re-speaking
+    # (polyglotic-hq 567, decision 0274) is retired: `legacy_respeaking` in an
+    # older file is kept there, unread (1871, DECISIONS #301).
+    from polyglotic_desktop.ui.shared_key import SharedKey
 
     # Settings > Look and the cog use the same machine-local language sizes.
     settings_page.caption_size_chosen.connect(
@@ -12070,22 +11413,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     windows.languages_changed.connect(sync_caption_sizes)  # the first window may change
     sync_caption_sizes()
 
-    class OthersKey:
-        def _handler(self) -> Held:
-            if system.dictation and desktop.settings.value.legacy_respeaking:
-                return respeaking
-            return typing_theirs
-
-        def key_down(self) -> None:
-            self._handler().key_down()
-
-        def key_up(self) -> None:
-            self._handler().key_up()
-
-        def key_other(self) -> None:
-            self._handler().key_other()
-
-    others_key = OthersKey()
+    others_key = typing_theirs  # their speech, typed: the others' key's only use
     shared_key = SharedKey(dictating, others_key, desktop.settings)
 
     def dictation_binding(key: str) -> HoldKey:
@@ -12104,8 +11432,8 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     )
     dictation_was_on = desktop.settings.value.dictation
 
-    def speaker_preferences(value: AppSettings) -> tuple[bool, bool, Language | None]:
-        return value.type_theirs, value.legacy_respeaking, typed_target(value)
+    def speaker_preferences(value: AppSettings) -> bool:
+        return value.type_theirs
 
     others_before = speaker_preferences(desktop.settings.value)
 
@@ -12115,7 +11443,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         named: Settings, the tray, the sign, Help (polyglotic-hq 289)."""
         nonlocal dictation_was_on, others_before
         value = desktop.settings.value
-        others_on = value.type_theirs or (system.dictation and value.legacy_respeaking)
+        others_on = value.type_theirs
         other_binding = value.respeak_key or (
             DEFAULT_RESPEAK_KEY if not system.dictation else ""
         )
@@ -12129,8 +11457,6 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         binding_changed = respeak_key.follow(own, other_binding)
         others_now = speaker_preferences(value)
         if binding_changed or (changed and shared) or others_before != others_now:
-            if respeaking.holds.stage is not Stage.IDLE:
-                respeaking.stop()
             typing_theirs.stop()
             speakers_forget()
         others_before = others_now
@@ -12142,24 +11468,10 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
             dictation_sign.show_hint()  # which key to hold, as it's turned on
         dictation_was_on = value.dictation
         settings_page.show_dictation(
-            value.dictation,
-            value.dictation_key,
-            value.dictation_language,
-            value.dictation_australian,
-            dictation_key.taken,
+            value.dictation, value.dictation_key, dictation_key.taken
         )
         settings_page.show_respeaking(
-            value.type_theirs,
-            other_binding,
-            respeak_key.taken,
-            value.type_what,
-            value.last_respeak_key,
-        )
-        key = respeak_key if own else dictation_key
-        windows.set_respeaking(
-            system.dictation and value.legacy_respeaking,
-            "" if key.taken else key.held_as or "",
-            own or not value.dictation,
+            value.type_theirs, other_binding, respeak_key.taken
         )
         settings_page.show_typing_permission()
 
@@ -12172,13 +11484,8 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         program doesn't have it - else the one before is, and Settings
         says so ("" is one key for both: dictation's)."""
         value = desktop.settings.value
-        if not wanted or respeak_key.try_key(
-            wanted, value.type_theirs or value.legacy_respeaking
-        ):
-            desktop.settings.update(
-                respeak_key=wanted,
-                **({"last_respeak_key": wanted} if wanted else {}),
-            )
+        if not wanted or respeak_key.try_key(wanted, value.type_theirs):
+            desktop.settings.update(respeak_key=wanted)
         else:
             settings_page.respeak_key_not_taken(wanted)
             follow_dictation()
@@ -12187,9 +11494,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         """A key pressed in Settings: kept if another program doesn't have
         it - else the one before is, and Settings says so."""
         value = desktop.settings.value
-        shared = (
-            value.type_theirs or value.legacy_respeaking
-        ) and not value.respeak_key
+        shared = value.type_theirs and not value.respeak_key
         if dictation_key.try_key(wanted, value.dictation or shared):
             desktop.settings.update(dictation_key=wanted)
         else:
@@ -12204,9 +11509,6 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         lambda changes: desktop.settings.update(**changes)
     )
     settings_page.respeak_key_wanted.connect(respeak_key_wanted)
-    # its language as modes at the tray: Detect, English, Mandarin, Cantonese
-    desktop.set_dictation_languages(dictation_choices(DICTATION_LANGUAGES))
-    desktop.dictation_settings_wanted.connect(hub.open_dictation_settings)
     desktop.hotkeys_settings_wanted.connect(hub.open_hotkeys_settings)
     follow_dictation()
     if not system.dictation:  # none on this OS yet: never offered (574)
@@ -12299,18 +11601,30 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
 
     def try_sample(on: bool) -> None:
         """Home's sample on or off (polyglotic-hq 176): its source, its
-        caption window, and listening while it's on."""
+        caption window, and listening while it's on - signed out, with a
+        track made for it, its made captions instead, and no listening
+        (1891)."""
+        made = made_sample() if on else None
+        made_captions.stop()
         sources.play_sample(on)
         hub.sample_on, hub.sample_ended = sources.sample_on, False
         follow_settings(windows, desktop, sources)
         send_settings()  # its window's languages
+        if made is not None and sources.sample_on:
+            track, sample = made
+
+            def play() -> Callable[[], None]:
+                aloud.play(sample.audio, VAD_SAMPLE_RATE)
+                return aloud.stop
+
+            made_captions.start(track, sample.seconds, play)
         value = desktop.settings.value
         follow_choice(
             connection,
             value,
             listen,
             desktop,
-            sources.sample_on,
+            sources.sample_on and made is None,
             typing_wanted(),
         )
         hub.follow()
@@ -12325,6 +11639,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         its window stays for lookups, listening stops once its last caption
         is in (the session sends what waits, then closes), and Home offers
         it again with the next step - an app of the learner's own."""
+        made_captions.stop()  # signed out, its made captions (1891)
         sources.end_sample()
         hub.sample_on, hub.sample_ended = False, sources.sample_kept
         follow_settings(windows, desktop, sources)
@@ -12367,7 +11682,6 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
     wire_transcripts(transcripts, desktop)
     # what the learner does, in the listening session's summary (project 134)
     transcripts.opened.connect(lambda: connection.did(SessionAction.TRANSCRIPT_OPENED))
-    interface.panels.stepped = connection.preset_step  # saves and discards (587)
     windows.joined_changed.connect(connection.joined)
     connection.joined(windows.joined_window is not None)
     desktop.settings.changed.connect(settings_changed)
@@ -12544,7 +11858,7 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         scopes = hotkey_scopes(keys, value.hotkey_scopes)
         if not _BUILD_IDENTITY.global_hotkeys:
             scopes = dict.fromkeys(scopes, HotkeyScope.APP)
-        others_on = value.type_theirs or (system.dictation and value.legacy_respeaking)
+        others_on = value.type_theirs
         other_binding = value.respeak_key or (
             DEFAULT_RESPEAK_KEY if not system.dictation else ""
         )
@@ -12678,10 +11992,8 @@ def _start_and_run(argv: list[str] | None, shown: Callable[[], None]) -> None:
         respeak_key.stop()
         dictating.stop()
         typing_theirs.stop()
-        respeaking.stop()
         dictation_mic.stop()
         speakers.stop()
-        respeak_mic.stop()
         in_front.stop()
         looking.stop()
         hearing.stop()

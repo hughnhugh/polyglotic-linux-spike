@@ -265,7 +265,7 @@ def test_link_coloured_words_stay_apart_as_contrast_softens(
         if (found := min(map(ciede2000, drawn[a], drawn[b]))) < SOFT_APART
     ]
     assert close == []
-    assert min(map(ciede2000, drawn["#ff9f43"], drawn["#acbf60"])) >= 19.0
+    assert min(map(ciede2000, drawn[LINK_COLORS[0]], drawn[LINK_COLORS[-1]])) >= 19.0
 
 
 # -- vibrance ----------------------------------------------------------------------
@@ -359,7 +359,9 @@ def test_every_two_link_colours_are_told_apart_at_every_vibrance(
         drawn = {c: [_lab(s) for s in _drawn(c, preset, as_word)] for c in colours}
         for a, b in combinations(colours, 2):
             assert min(map(ciede2000, drawn[a], drawn[b])) >= TOLD_APART, (a, b)
-        orange, olive = drawn["#ff9f43"], drawn["#acbf60"]
+        # On light panels the real marks contain contrast-adjusted shades, so
+        # retain the orange/olive constraint by their stable palette slots.
+        orange, olive = drawn[colours[0]], drawn[colours[-1]]
         assert min(map(ciede2000, orange, olive)) >= 23.0
 
 

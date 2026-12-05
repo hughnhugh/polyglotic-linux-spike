@@ -22,37 +22,6 @@ class SettingEntry:
 
 
 SETTINGS_MAP: tuple[SettingEntry, ...] = (
-    SettingEntry("P1", ("preset",), ("presets.use.*",), "settings:presets", "everyday"),
-    SettingEntry("P2", (), ("presets.new",), "settings:presets", "more:presets"),
-    SettingEntry(
-        "P3", ("preset_names",), ("presets.name",), "settings:presets", "more:presets"
-    ),
-    SettingEntry("P4", (), ("presets.changes",), "settings:presets", "more:presets"),
-    SettingEntry(
-        "P5",
-        ("preset", "preset_values", "preset_names", "preset_parents", "own_presets"),
-        ("presets.delete", "presets.reset"),
-        "settings:presets",
-        "more:presets",
-        shortcut=True,
-    ),
-    SettingEntry(
-        "P6",
-        ("preset", "preset_values", "preset_names", "preset_parents", "own_presets"),
-        (
-            "settings.preset_line",
-            "presets.new_name",
-            "presets.line.save",
-            "presets.line.save_as",
-            "presets.line.discard",
-            "presets.line.undo",
-            "presets.line.named",
-            "presets.line.cancel",
-        ),
-        "settings:preset-line",
-        "everyday",
-        shortcut=True,
-    ),
     SettingEntry("L1", (), ("look.preview",), "settings:look", "more:look"),
     SettingEntry(
         "L2",
@@ -83,7 +52,13 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
     SettingEntry(
         "L4",
         ("caption_contrast", "caption_vibrance", "caption_weight", "caption_edge"),
-        ("look.contrast", "look.vibrance", "look.thickness", "look.edge"),
+        (
+            "look.contrast",
+            "look.vibrance",
+            "look.thickness",
+            "look.edge",
+            "settings.caption_contrast",
+        ),
         "settings:look",
         "more:look",
     ),
@@ -179,7 +154,7 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
     SettingEntry(
         "W1",
         ("word_links", "quiet_view"),
-        ("look.word_links",),
+        ("look.word_links", "settings.word_links_on"),
         "settings:links",
         "everyday",
     ),
@@ -235,7 +210,7 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
     SettingEntry(
         "W9",
         ("quiet_view", "word_links", "reading_lines"),
-        ("look.quiet",),
+        ("look.quiet", "settings.readings_on"),
         "settings:links",
         "more:word-links-and-readings",
     ),
@@ -245,7 +220,6 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         (
             "look.quiet_curriculum",
             "look.quiet_edge",
-            "look.quiet_load",
             "look.quiet_saved",
         ),
         "settings:links",
@@ -357,54 +331,6 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         "more:word-links-and-readings",
     ),
     SettingEntry(
-        "T1", ("caption_mode_chosen",), ("timing.mode",), "settings:timing", "everyday"
-    ),
-    SettingEntry(
-        "T2",
-        ("steady_newest_word",),
-        ("timing.newest_word",),
-        "settings:timing",
-        "more:timing",
-    ),
-    SettingEntry("T3", ("steady_cards",), ("timing.cards",), "settings:timing", "lab"),
-    SettingEntry(
-        "T4", ("steady_two_zones",), ("timing.two_zones",), "settings:timing", "lab"
-    ),
-    SettingEntry(
-        "T5", ("caption_path",), ("timing.path",), "settings:timing", "more:timing"
-    ),
-    SettingEntry(
-        "T6",
-        ("translation_after",),
-        ("timing.translation_after",),
-        "settings:timing",
-        "more:timing",
-    ),
-    SettingEntry(
-        "T7",
-        ("steady_words_ahead",),
-        ("timing.words_ahead",),
-        "settings:timing",
-        "more:timing",
-    ),
-    SettingEntry(
-        "T8",
-        ("live_update_interval",),
-        ("timing.live_interval",),
-        "settings:timing",
-        "lab",
-    ),
-    SettingEntry(
-        "T9", ("max_wait_for_text",), ("timing.max_wait",), "settings:timing", "lab"
-    ),
-    SettingEntry(
-        "T10",
-        ("text_settles_after",),
-        ("timing.settle_after",),
-        "settings:timing",
-        "lab",
-    ),
-    SettingEntry(
         "B1", ("caption_arrival",), ("look.arrival",), "settings:timing", "more:timing"
     ),
     SettingEntry(
@@ -468,23 +394,9 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         "bar",
     ),
     SettingEntry(
-        "S8",
-        ("spelling_hints",),
-        ("languages.spelling_hints",),
-        "settings:speech",
-        "more:listening",
-    ),
-    SettingEntry(
         "D1",
         ("type_theirs",),
         ("hotkeys.respeak",),
-        "settings:dictation",
-        "more:keys-and-dictation",
-    ),
-    SettingEntry(
-        "D2",
-        ("type_what",),
-        ("hotkeys.respeak_what",),
         "settings:dictation",
         "more:keys-and-dictation",
     ),
@@ -513,20 +425,6 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         "D6",
         ("dictation_key",),
         ("settings.dictation_key", "settings.dictation_key_reset"),
-        "settings:dictation",
-        "more:keys-and-dictation",
-    ),
-    SettingEntry(
-        "D7",
-        ("dictation_language",),
-        ("settings.dictation_language",),
-        "settings:dictation",
-        "more:keys-and-dictation",
-    ),
-    SettingEntry(
-        "D8",
-        ("dictation_australian",),
-        ("settings.dictation_australian",),
         "settings:dictation",
         "more:keys-and-dictation",
     ),
@@ -598,18 +496,6 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         "more:keys-and-dictation",
     ),
     SettingEntry(
-        "H6",
-        ("hotkeys.preset", "hotkey_scopes.preset"),
-        (
-            "hotkeys.preset.key",
-            "hotkeys.preset.clear",
-            "hotkeys.preset.scope",
-            "hotkeys.preset.alt_*",
-        ),
-        "settings:hotkeys",
-        "more:keys-and-dictation",
-    ),
-    SettingEntry(
         "H7",
         ("hotkeys.bigger", "hotkey_scopes.bigger"),
         (
@@ -661,10 +547,9 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
     ),
     SettingEntry(
         "H12",
-        ("type_theirs", "type_what", "respeak_key"),
+        ("type_theirs", "respeak_key"),
         (
             "settings.hotkeys.respeak",
-            "settings.hotkeys.respeak_what",
             "settings.hotkeys.respeak_way",
             "settings.hotkeys.respeak.key",
         ),
@@ -677,6 +562,36 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         ("settings.window_keys",),
         "settings:hotkeys",
         "more:keys-and-dictation",
+    ),
+    # 1801: the Keys card's window keys, its Line keys switch and the seven
+    # line keys, one row each (each key row: key, Clear, scope, a free key and
+    # Use it here instead).
+    *(
+        SettingEntry(
+            f"H{number}",
+            (key,),
+            (names,),
+            "settings:hotkeys",
+            "more:keys-and-dictation",
+        )
+        for number, (key, names) in enumerate(
+            (
+                ("window_keys.find", "hotkeys.window.find.*"),
+                ("window_keys.back", "hotkeys.window.back.*"),
+                ("window_keys.rename", "hotkeys.window.rename.*"),
+                ("window_keys.side_panel", "hotkeys.window.side_panel.*"),
+                ("window_keys.open", "hotkeys.window.open.*"),
+                ("line_keys_on", "hotkeys.line_keys"),
+                ("line_keys.save", "hotkeys.line.save.*"),
+                ("line_keys.listen", "hotkeys.line.listen.*"),
+                ("line_keys.copy", "hotkeys.line.copy.*"),
+                ("line_keys.edit", "hotkeys.line.edit.*"),
+                ("line_keys.show_in_transcript", "hotkeys.line.show_in_transcript.*"),
+                ("line_keys.previous_saved", "hotkeys.line.previous_saved.*"),
+                ("line_keys.next_saved", "hotkeys.line.next_saved.*"),
+            ),
+            14,
+        )
     ),
     SettingEntry(
         "A0",
@@ -766,16 +681,32 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
     ),
     SettingEntry("X12", ("caption_lab",), ("lab.reset",), "settings:lab", "lab"),
     SettingEntry(
-        "X13", ("caption_lab.own_right",), ("lab.own_right",), "settings:lab", "lab"
+        "X13",
+        ("caption_lab.own_right",),
+        ("lab.own_right", "settings.own_right"),
+        "settings:lab",
+        "lab",
     ),
     SettingEntry(
-        "X14", ("caption_lab.own_tint",), ("lab.own_tint",), "settings:lab", "lab"
+        "X14",
+        ("caption_lab.own_tint",),
+        ("lab.own_tint", "settings.own_tint"),
+        "settings:lab",
+        "lab",
     ),
     SettingEntry(
-        "X15", ("caption_lab.own_bar",), ("lab.own_bar",), "settings:lab", "lab"
+        "X15",
+        ("caption_lab.own_bar",),
+        ("lab.own_bar", "settings.own_bar"),
+        "settings:lab",
+        "lab",
     ),
     SettingEntry(
-        "X16", ("caption_lab.own_label",), ("lab.own_label",), "settings:lab", "lab"
+        "X16",
+        ("caption_lab.own_label",),
+        ("lab.own_label", "settings.own_label"),
+        "settings:lab",
+        "lab",
     ),
     SettingEntry("X17", ("caption_lab.fill",), ("lab.fill",), "settings:lab", "lab"),
     SettingEntry(
@@ -810,7 +741,7 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
     SettingEntry(
         "X23",
         ("caption_lab.load",),
-        ("lab.load", "lab.to_learning"),
+        ("lab.load",),
         "settings:lab",
         "lab",
     ),
@@ -903,6 +834,13 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         "home",
     ),
     SettingEntry(
+        "home:alpha-notice",
+        ("alpha_notice_dismissed_until",),
+        ("home.alpha_notice.dismiss",),
+        "home/windows",
+        "home",
+    ),
+    SettingEntry(
         "G1",
         ("window.text_size", "window.language_sizes"),
         (
@@ -948,9 +886,7 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
             "settings_popover.app",
             "settings_popover.app_button",
             "settings_popover.apps",
-            "settings_popover.bar_timing",
             "settings_popover.bar_languages",
-            "settings_popover.bar_presets",
         ),
         "cog",
         "bar",
@@ -978,22 +914,6 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         "cog",
     ),
     # The bar's in-context controls, listed together after the audit tables.
-    SettingEntry(
-        "bar:preset",
-        ("preset",),
-        ("presets.preset.*",),
-        "bar:preset",
-        "bar",
-        shortcut=True,
-    ),
-    SettingEntry(
-        "bar:timing",
-        ("caption_mode_chosen", "caption_path"),
-        ("timings.timing.*",),
-        "bar:timing",
-        "bar",
-        shortcut=True,
-    ),
     SettingEntry(
         "bar:language",
         ("window.spoken_language", "window.translate_into", "preset_languages"),
@@ -1027,13 +947,6 @@ SETTINGS_MAP: tuple[SettingEntry, ...] = (
         ("window.start_like_this", "window.last", "window.set_up"),
         ("settings_popover.start_like_this", "settings_popover.ask_set_up"),
         "bar:language",
-        "bar",
-    ),
-    SettingEntry(
-        "bar:show",
-        ("show_original", "show_translation"),
-        ("presets.show.*",),
-        "bar:preset",
         "bar",
     ),
     SettingEntry(
@@ -1095,10 +1008,10 @@ KNOWN_DUPLICATES = {
     # H11 displays the dictation key and opens Dictation to change it.
     5: KnownDuplicate(
         "U3",
-        ("D1", "D2", "D3", "D4", "D6", "H11", "H12"),
+        ("D1", "D3", "D4", "D6", "H11", "H12"),
         (
             (
-                ("type_theirs", "type_what", "respeak_key"),
+                ("type_theirs", "respeak_key"),
                 ("settings:dictation", "settings:hotkeys"),
             ),
         ),
@@ -1128,7 +1041,7 @@ KNOWN_DUPLICATES = {
     # Applying a look or colour set changes values also available individually.
     9: KnownDuplicate(
         "U3",
-        ("P1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L13", "R11", "R12"),
+        ("L2", "L3", "L4", "L5", "L6", "L7", "L8", "L13", "R11", "R12"),
         (
             (
                 ("original_color", "translation_color", "background_color", "opacity"),
@@ -1152,11 +1065,6 @@ KNOWN_DUPLICATES = {
     ),
     # The ten sections share one header widget.
     10: KnownDuplicate("U2", ("A0",)),
-    11: KnownDuplicate(
-        "U3",
-        ("L9", "bar:show"),
-        ((("show_original",), ("bar:preset", "settings:look")),),
-    ),
 }
 
 
@@ -1189,9 +1097,7 @@ def summary(entries: Iterable[SettingEntry] = SETTINGS_MAP) -> str:
         entry for entry in entries if entry.place_today.startswith("settings:")
     )
     proposed = Counter(entry.proposed_place for entry in settings)
-    everyday = sum(
-        row.proposed_place == "everyday" and row.id != "P6" for row in settings
-    )
+    everyday = sum(row.proposed_place == "everyday" for row in settings)
     more = sum(count for place, count in proposed.items() if "more:" in place)
     leaving = sum(
         proposed[place] for place in ("cog", "bar", "home", "gone", "tunable")

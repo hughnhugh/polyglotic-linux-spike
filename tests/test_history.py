@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 import threading
@@ -15,6 +16,7 @@ from polyglotic_desktop.adapters.sqlite_history import (
     _SCHEMA,
     HistoryIntegrityError,
     SqliteHistory,
+    _digest,
 )
 from polyglotic_desktop.adapters.sqlite_outbox import SqliteOutbox
 from polyglotic_desktop.app.sessions import (
@@ -25,12 +27,21 @@ from polyglotic_desktop.app.sessions import (
 from polyglotic_desktop.connection import listening
 from polyglotic_desktop.connection.app import AppInfo
 from polyglotic_desktop.connection.exchange import DataExchange
-from polyglotic_desktop.core.history import KeepFor, Retention
+from polyglotic_desktop.core.history import (
+    AppCategory,
+    AppFacts,
+    KeepFor,
+    Retention,
+    SourceFacts,
+)
 from polyglotic_desktop.core.listening.captions import (
     CaptionKind,
     CaptionUpdate,
     Clause,
     Language,
+    SpeechTimes,
+    WordLink,
+    WordTime,
 )
 from polyglotic_desktop.core.listening.sources import SourceId
 from polyglotic_desktop.core.listening.summary import ListeningSessionEnded
@@ -68,11 +79,25 @@ def store(path: Path, *, keep_for: KeepFor = KeepFor.DAYS_30) -> SqliteHistory:
 
 
 def test_fixture_round_trips_byte_for_byte_and_schema_is_v4(tmp_path: Path) -> None:
+    path = tmp_path / "history.db"
+    fixture = Path(__file__).parent / "fixtures" / "history_v4.sql"
+    with sqlite3.connect(path) as db:
+        db.executescript(fixture.read_text(encoding="utf-8"))
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
+    db.close()
+
+    archive = store(path)
+    assert archive.open_at("session-1", 1) == [line()]
+    assert archive._db.execute("PRAGMA user_version").fetchone() == (5,)
+    archive.close()
+
+
+def test_fixture_round_trips_byte_for_byte_and_schema_is_v5(tmp_path: Path) -> None:
     archive = store(tmp_path / "history.db")
     archive.add_session(header())
     archive.add_lines(header(), [line()])
     assert archive.open_at("session-1", 1) == [line()]
-    assert archive._db.execute("PRAGMA user_version").fetchone() == (4,)
+    assert archive._db.execute("PRAGMA user_version").fetchone() == (5,)
     archive.close()
 
 
@@ -105,7 +130,7 @@ def test_two_threads_opening_a_new_archive_at_once_both_open_it(
             thread.join()
         assert failures == [], (attempt, failures)
         with sqlite3.connect(path) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+            assert db.execute("PRAGMA user_version").fetchone()[0] == 5
 
 
 def test_a_new_archive_s_tables_are_one_transaction(tmp_path: Path) -> None:
@@ -114,7 +139,7 @@ def test_a_new_archive_s_tables_are_one_transaction(tmp_path: Path) -> None:
     version 0 and every later start failed on the first."""
     path = tmp_path / "history.db"
     stopped = _SCHEMA.replace(
-        "PRAGMA user_version=4;", "PRAGMA user_version=4;\nSELECT * FROM no_such_table;"
+        "PRAGMA user_version=5;", "PRAGMA user_version=5;\nSELECT * FROM no_such_table;"
     )
     db = sqlite3.connect(path)
     with pytest.raises(sqlite3.OperationalError):
@@ -245,6 +270,140 @@ def test_recorder_snapshots_caption_text_before_the_worker_reads_it() -> None:
     assert saved[(second_ref.session_id, second_ref.line_number)].translation == (
         "first translation"
     )
+
+
+def test_a_finished_caption_saves_its_word_times_and_links_with_the_line() -> None:
+    written: list[SessionLine] = []
+    recorder = SessionRecorder(
+        lambda _header, lines: written.extend(lines), enabled=True
+    )
+    archive = CaptionArchiveSubscription(
+        recorder, lambda: NOW, Retention(), perf_clock=lambda: 100.0
+    )
+    archive.describe = lambda _source: SourceFacts(
+        AppFacts(AppCategory.MICROPHONE), mine=True
+    )
+    en = Language("en")
+    archive(
+        CaptionUpdate(
+            CaptionId("timed"),
+            SourceId("learner-mic"),
+            CaptionKind.FINISHED,
+            (
+                Clause(
+                    "hello",
+                    {en: "hola"},
+                    {en: (WordLink((0, 5), (0, 4), True, 0.75),)},
+                    words=(WordTime((0, 5), 101.25, 101.75),),
+                ),
+            ),
+            en,
+            (en,),
+            times=SpeechTimes(101.0, 102.0, 102.1, 102.2),
+        )
+    )
+    assert recorder.flush()
+    recorder.close()
+    saved = written[0]
+    assert (saved.spoken_language, saved.by_you, saved.source_id) == (
+        "en",
+        True,
+        "learner-mic",
+    )
+    assert (saved.start_ms, saved.end_ms) == (1000, 2000)
+    assert json.loads(saved.words_json) == [
+        {"original": [0, 5], "start_ms": 1250, "end_ms": 1750}
+    ]
+    assert json.loads(saved.links_json) == [
+        {
+            "original": [0, 5],
+            "translation": [0, 4],
+            "key": True,
+            "confidence": 0.75,
+        }
+    ]
+
+
+def test_line_times_are_session_relative_and_the_origin_is_in_the_header() -> None:
+    writes: list[tuple[SessionHeader, list[SessionLine]]] = []
+    recorder = SessionRecorder(lambda h, lines: writes.append((h, lines)), enabled=True)
+    archive = CaptionArchiveSubscription(
+        recorder, lambda: NOW, Retention(), perf_clock=lambda: 40.0
+    )
+    archive(
+        CaptionUpdate(
+            CaptionId("one"),
+            SourceId("source"),
+            CaptionKind.FINISHED,
+            (Clause("invented"),),
+            Language("en"),
+            times=SpeechTimes(42.0, 43.5, 44.0, 44.1),
+        )
+    )
+    assert recorder.flush()
+    recorder.close()
+    saved_header, saved_lines = writes[0]
+    assert saved_header.clock_origin_at == NOW.isoformat()
+    assert (saved_lines[0].start_ms, saved_lines[0].end_ms) == (2000, 3500)
+
+
+def test_a_session_saved_before_the_migration_opens_with_empty_timings(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "history.db"
+    db = sqlite3.connect(path)
+    db.executescript(
+        (Path(__file__).parent / "fixtures" / "history_v1.sql").read_text()
+    )
+    old = SessionLine("old-session", 1, NOW.isoformat(), "legacy words", "")
+    db.execute(
+        "INSERT INTO sessions VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 0, ?)",
+        (
+            old.session_id,
+            NOW.isoformat(),
+            "video",
+            "old-source",
+            "en",
+            "Old session",
+            "",
+            _digest([(old.number, old.at, old.original, old.translation, None)]),
+        ),
+    )
+    db.execute(
+        "INSERT INTO lines VALUES (?, ?, ?, ?, ?, NULL)",
+        (old.session_id, old.number, old.at, old.original, old.translation),
+    )
+    db.commit()
+    db.close()
+    archive = store(path)
+    opened = archive.open_at("old-session", 1)[0]
+    assert (opened.start_ms, opened.end_ms, opened.words_json, opened.links_json) == (
+        None,
+        None,
+        "[]",
+        "[]",
+    )
+    archive.close()
+
+
+def test_editing_a_line_keeps_its_timings_and_marks_them_stale(tmp_path: Path) -> None:
+    archive = store(tmp_path / "history.db", keep_for=KeepFor.FOREVER)
+    timed = replace(
+        line("heard words"),
+        start_ms=25,
+        end_ms=500,
+        words_json='[{"original":[0,5],"start_ms":25,"end_ms":200}]',
+    )
+    archive.add_lines(header(), [timed])
+    archive.edit_line("session-1", 1, "corrected words", "invented", NOW.isoformat())
+    edited = archive.open_at("session-1", 1)[0]
+    assert (edited.start_ms, edited.end_ms, edited.words_json) == (
+        timed.start_ms,
+        timed.end_ms,
+        timed.words_json,
+    )
+    assert edited.timings_stale
+    archive.close()
 
 
 def test_recorder_batch_wait_has_one_deadline_from_its_first_line() -> None:
@@ -726,7 +885,7 @@ def test_v1_ladder_opens_a_preexisting_database(tmp_path: Path) -> None:
     db.executescript(fixture.read_text(encoding="utf-8"))
     db.close()
     archive = store(path)
-    assert archive._db.execute("PRAGMA user_version").fetchone() == (4,)
+    assert archive._db.execute("PRAGMA user_version").fetchone() == (5,)
     assert archive.list_sessions() == []
     archive.close()
 

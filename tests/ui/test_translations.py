@@ -61,9 +61,12 @@ def test_public_copy_avoids_call_and_old_usage_examples() -> None:
     messages = [
         m for m in extract.read().messages if any(x in m.source for x in changed)
     ]
-    # 13: Help's "Captioning other people" entry is gone (RULES #34, #60), and
-    # the 0.1.16 stack removed one more (the combined release, 2026-11-30)
-    assert len(messages) == 13
+    # 11: Help's "Captioning other people" entry is gone (RULES #34, #60),
+    # the 0.1.16 stack removed one more (the combined release, 2026-11-30),
+    # the usage choice names no app (DECISIONS #304, 1869), and the
+    # Conversation preset's "Conversations: your speech too" went with the
+    # presets (DECISIONS #325)
+    assert len(messages) == 11
     call_words = {
         "cs": r"hovor",
         "de": r"anruf",
@@ -142,13 +145,15 @@ def test_r1_refactors_keep_the_translation_lookup_contract() -> None:
 
 
 def test_saved_help_is_finished_in_every_non_english_catalog() -> None:
-    """Both active Saved-help lookups have reviewed localized text."""
+    """The active Saved-help lookup has reviewed localized text. (1673 deleted
+    the side panel, the other lookup this checked; its strings left the
+    catalogs with it.)"""
     source = "Save a caption to keep it here"
     for language in i18n.LANGUAGES:
         if language == "en":
             continue
         catalog = ts.read(i18n.ts_path(language))
-        for context in ("SavedSentences", "SidePanel"):
+        for context in ("SavedSentences",):
             translation = catalog.translations[(context, source, "")]
             assert translation.done, (language, context, "unfinished")
             assert not translation.empty, (language, context, "empty")
@@ -358,16 +363,26 @@ def test_traditional_chinese_says_help_and_kind_in_taiwans_words() -> None:
 
 
 @pytest.mark.parametrize("language", [code for code in OFFERED if code != ENGLISH])
-def test_dictations_note_names_detect_as_its_list_does(language: str) -> None:
-    """Dictation's note uses the same translated Detect label as the list."""
+def test_help_names_the_sharing_choices_as_the_account_page_does(
+    language: str,
+) -> None:
+    """Help's "What we keep", on a PC and on a Mac, sends the learner to
+    Account > Choose shared data in the words the main window and the
+    Account page show in this language (polyglotic-hq 2030: it named 910's
+    old label, and said sharing was off unless turned on)."""
     file = ts.read(i18n.ts_path(language))
-    said = {source: t.forms[0] for (_c, source, _d), t in file.translations.items()}
-    note = next(
-        text
-        for source, text in said.items()
-        if source.startswith("Choose a language or use {detect} for when")
+    said = {key: t.forms[0] for key, t in file.translations.items()}
+    place = (
+        f"{said[('MainWindow', 'Account', '')]} > "
+        f"{said[('Account', 'Choose shared data', '')]}"
     )
-    assert "{detect}" in note
+    kept = [
+        text
+        for (context, source, _d), text in said.items()
+        if context == "Help" and source.startswith("Only speech leaves this ")
+    ]
+    assert len(kept) == 2
+    assert all(place in text for text in kept), (place, kept)
 
 
 @pytest.mark.parametrize(

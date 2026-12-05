@@ -1,4 +1,4 @@
-"""The shared panels - Languages, Timing and the look's groups (Look, Word
+"""The shared panels - Languages and the look's groups (Look, Word
 links, Behaviour, Reset) - each one widget class bound to one view
 (`views.panels`), usable in any container: Settings > Captions, a
 transcript's rail (polyglotic-hq project 109's structure, section 4;
@@ -15,15 +15,9 @@ width - and 248's copy (section 2.4).
   Original only - and Show my speech here) only in a transcript's rail,
   otherwise one line saying each window picks its own; Spoken language;
   When they already speak the window's language (its second language,
-  named by the window's: 465), a row per language in use; Names and slang.
+  named by the window's: 465), a row per language in use.
   Settings > Captions shows it as **Speech**, without what's learned (the
   Learning page's).
-- **Timing:** Caption timing, with the chosen one's sentence, and under
-  it only the chosen timing's own settings, in seconds, each with what it
-  trades (polyglotic-hq 295): Steady, the longest wait for text; Quick
-  preview, when its dim lines come (fixed) and the longest wait; Live
-  updates, how often and the longest wait - one longest wait for every timing (polyglotic-hq 277,
-  DECISIONS.md #117), and the page says so.
 - **Look:** in Settings, a live preview (`caption_preview`); three
   recommended looks (`colour_controls.RecommendedTiles`, polyglotic-hq
   532); the colour presets (`colour_controls.PresetTiles`), each
@@ -44,24 +38,16 @@ window they're in dresses them (`style.stylesheet`), so they take its
 theme.
 """
 
-import math
 from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPaintEvent
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QHBoxLayout,
-    QLineEdit,
-    QPushButton,
-    QSizePolicy,
     QSlider,
-    QStyle,
-    QStyleOptionButton,
-    QStylePainter,
     QVBoxLayout,
     QWidget,
 )
@@ -82,10 +68,7 @@ from polyglotic_desktop.core.listening.display import (
     WordLinks,
 )
 from polyglotic_desktop.core.listening.hidden import PAUSE_CHOICES
-from polyglotic_desktop.core.listening.offers import Use
-from polyglotic_desktop.core.listening.offers import offered as timing_offer
-from polyglotic_desktop.core.listening.playout import Ahead, ReadingPath
-from polyglotic_desktop.core.listening.timing import OFFERED_MODES, CaptionMode
+from polyglotic_desktop.core.shared.language_rules import ReadingLine, rules
 from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ui_next import caption_faces, style
 from polyglotic_desktop.ui_next.caption_preview import CaptionPreview
@@ -115,30 +98,18 @@ from polyglotic_desktop.ui_next.languages import (
 from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux, pc_or_mac
 from polyglotic_desktop.ui_next.preview_pin import PreviewSlot
 from polyglotic_desktop.ui_next.spoken_list import SpokenPicker
-from polyglotic_desktop.ui_next.timing_popover import (
-    menu_recommendation,
-    recommended_tag,
-    timing_name,
-    timing_tip,
-)
 from polyglotic_desktop.ui_next.views.arrivals import Arrival
 from polyglotic_desktop.ui_next.views.caption_window import ORIGINAL_ONLY, MarksIn
 from polyglotic_desktop.ui_next.views.panels import (
     COLOUR_CHOICES,
     FADE_CHOICES,
-    TRANSLATION_AFTER_CHOICES,
     JapaneseReadingsView,
     LanguagesView,
     LookView,
     Shared,
-    TimingView,
     WindowLanguageView,
-    interval_choices,
-    settle_choices,
-    wait_choices,
 )
-from polyglotic_desktop.ui_next.views.preset_menu import PresetsView
-from polyglotic_desktop.ui_next.views.presets import look_of, preset_of, readable_on
+from polyglotic_desktop.ui_next.views.presets import look_of, preset_of
 from polyglotic_desktop.ui_next.views.tone import offered
 from polyglotic_desktop.ui_next.word_classes import WordClassLegend
 
@@ -319,28 +290,6 @@ class LanguagesPanel(Panel):
             )
         )
 
-        self.hints = QLineEdit(", ".join(value.spelling_hints))
-        self.hints.setObjectName("languages.spelling_hints")
-        self.hints.setAccessibleName(_tr("Names and slang"))
-        # examples a learner knows at a glance, in both languages (F13, 249)
-        self.hints.setPlaceholderText(_tr("e.g. rizz, no cap, yyds, 鸡你太美, 原神"))
-        self.hints.editingFinished.connect(lambda: session.set_hints(self.hints.text()))
-        self.add(
-            Row(
-                _tr("Names and slang"),
-                _tr(
-                    "Slang, memes and names the speech model might mishear, written "
-                    "your way and separated by commas. Used only to recognise "
-                    "speech; the server doesn't keep them."
-                ),
-                self.hints,
-                tip=_tr(
-                    "For example slang - rizz, no cap, yyds (永远的神), 绝绝子; "
-                    "memes - 鸡你太美; a streamer's name or a game's - Valorant, "
-                    "原神. Write each the way you want to see it."
-                ),
-            )
-        )
         self.bind(session, *([window] if window is not None else []))
         self.refresh()
 
@@ -376,8 +325,6 @@ class LanguagesPanel(Panel):
         self.mandarin_row.setHidden(value.spoken not in (None, "zh"))
         if self.lyrics is not None:
             self.lyrics.set_quietly(value.lyrics)
-        if not self.hints.hasFocus():
-            self.hints.setText(", ".join(value.spelling_hints))
         if value.in_use != self._in_use:
             self._second_rows(value.in_use)
         for target, box in self.second.items():
@@ -465,442 +412,11 @@ class LanguagesPanel(Panel):
             self.second_rows.addWidget(line)
             self.second[target] = box
         # made after the panel: Tab reaches them where they are, under
-        # Spoken language and Show Mandarin in, not after Names and slang
+        # Spoken language and Show Mandarin in, not after the panel's end
         before: QWidget = self.mandarin_script.buttons[-1]
         for second in self.second.values():
             QWidget.setTabOrder(before, second)
             before = second
-
-
-# -- Timing ----------------------------------------------------------------------------
-
-RECOMMENDED_TAG_GAP = 6
-"""Logical px (2..12): gap between a timing mode's name and its quiet Recommended tag (638)."""
-RECOMMENDED_TAG_PAD = (6, 1)
-"""Logical px (0..10): horizontal and vertical padding inside the Recommended tag (638)."""
-RECOMMENDED_TAG_RADIUS = 6
-"""Logical px (2, 3, 6, 8, 9, 10, 12 design scale): corner radius of the Recommended tag in Settings > Timing (638)."""
-RECOMMENDED_TAG_BG_ALPHA = 0.14
-"""Opacity (0.05..0.30): subtle accent fill behind the Recommended tag (638)."""
-RECOMMENDED_TAG_BORDER_ALPHA = 0.34
-"""Opacity (0.10..0.50): soft accent border around the Recommended tag (638)."""
-
-
-def _blend_hex(base: str, tint: str, alpha: float) -> str:
-    b, t = QColor(base), QColor(tint)
-    r = round(b.red() * (1 - alpha) + t.red() * alpha)
-    g = round(b.green() * (1 - alpha) + t.green() * alpha)
-    bl = round(b.blue() * (1 - alpha) + t.blue() * alpha)
-    return f"#{r:02x}{g:02x}{bl:02x}"
-
-
-class _TaggedChoiceButton(QPushButton):
-    """A segmented timing button that can carry a quiet Recommended tag (638)."""
-
-    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
-        super().__init__(text, parent)
-        self.tag = ""
-
-    def set_tag(self, text: str) -> None:
-        if text == self.tag:
-            return
-        self.tag = text
-        self.setProperty("recommended", bool(text))
-        self.updateGeometry()
-        self.update()
-
-    def _tag_font(self) -> QFont:
-        font = QFont(self.font())
-        font.setPixelSize(style.px(12))
-        return font
-
-    def _tag_size(self) -> QSize:
-        if not self.tag:
-            return QSize(0, 0)
-        fm = QFontMetricsF(self._tag_font())
-        pad_x, pad_y = RECOMMENDED_TAG_PAD
-        return QSize(
-            math.ceil(fm.horizontalAdvance(self.tag)) + 2 * pad_x + 2,
-            math.ceil(fm.height()) + 2 * pad_y,
-        )
-
-    def sizeHint(self) -> QSize:
-        base = super().sizeHint()
-        if not self.tag:
-            return base
-        tag = self._tag_size()
-        return QSize(
-            base.width() + RECOMMENDED_TAG_GAP + tag.width(),
-            max(base.height(), tag.height() + 4),
-        )
-
-    def minimumSizeHint(self) -> QSize:
-        return self.sizeHint()
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        if not self.tag:
-            super().paintEvent(event)
-            return
-        option = QStyleOptionButton()
-        self.initStyleOption(option)
-        option.text = ""
-        bevel = QStylePainter(self)
-        bevel.drawControl(QStyle.ControlElement.CE_PushButton, option)
-        bevel.end()
-
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        content = self.style().subElementRect(
-            QStyle.SubElement.SE_PushButtonContents, option, self
-        )
-        tag_size = self._tag_size()
-        text_fm = QFontMetricsF(self.font())
-        text_w = math.ceil(text_fm.horizontalAdvance(self.text()))
-        total_w = text_w + RECOMMENDED_TAG_GAP + tag_size.width()
-        left = content.x() + max(0, (content.width() - total_w) // 2)
-
-        theme = style.current()
-        text_ink = (
-            theme["TEXT"]
-            if (self.isChecked() or self.underMouse())
-            else theme["TEXT_DIM"]
-        )
-        painter.setFont(self.font())
-        painter.setPen(QColor(text_ink))
-        painter.drawText(
-            QRectF(left, content.y(), text_w + 2, content.height()),
-            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            self.text(),
-        )
-
-        base_bg = theme["SURFACE_3"] if self.isChecked() else theme["SURFACE_2"]
-        bg = QColor(theme["ACCENT"])
-        bg.setAlphaF(RECOMMENDED_TAG_BG_ALPHA)
-        border = QColor(theme["ACCENT"])
-        border.setAlphaF(RECOMMENDED_TAG_BORDER_ALPHA)
-        blended = _blend_hex(base_bg, theme["ACCENT"], RECOMMENDED_TAG_BG_ALPHA)
-        tag_ink = QColor(readable_on(theme["TEXT_DIM"], blended))
-
-        tag_rect = QRectF(
-            left + text_w + RECOMMENDED_TAG_GAP,
-            content.y() + (content.height() - tag_size.height()) / 2,
-            tag_size.width(),
-            tag_size.height(),
-        )
-        painter.setPen(border)
-        painter.setBrush(bg)
-        painter.drawRoundedRect(
-            tag_rect, RECOMMENDED_TAG_RADIUS, RECOMMENDED_TAG_RADIUS
-        )
-        painter.setFont(self._tag_font())
-        painter.setPen(tag_ink)
-        painter.drawText(tag_rect, Qt.AlignmentFlag.AlignCenter, self.tag)
-        painter.end()
-
-
-class _ModeSegmented(Segmented):
-    def _make_button(self, text: str) -> QPushButton:
-        return _TaggedChoiceButton(text)
-
-
-class TimingPanel(Panel):
-    """When captions appear, for every window: the caption timing, and
-    under it only the chosen timing's own settings, in seconds, each with
-    one line saying what it trades (polyglotic-hq 295). With `presets`
-    (Settings > Timing): the active preset's
-    recommended timing carries a quiet Recommended tag (638)."""
-
-    def __init__(
-        self,
-        view: TimingView,
-        parent: QWidget | None = None,
-        languages: LanguagesView | None = None,
-        presets: PresetsView | None = None,
-    ) -> None:
-        super().__init__(_tr("Timing"), parent=parent)
-        self.view = view
-        self.languages = languages
-        self.presets = presets
-        self._modes: tuple[CaptionMode, ...] = ()
-        self.mode = self._mode_choices(view.value.video)
-        self.sentence = label("", "Faint", wrap=True)
-        box = QWidget()
-        column = QVBoxLayout(box)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(6)
-        self._mode_row = _row(column, self.mode)
-        column.addWidget(self.sentence)
-        self.add(Row(_tr("Caption timing"), "", box))
-        # Steady's own (526): the newest word, and the words ahead
-        self.newest_row = SwitchRow(
-            _tr("Show the newest word too"),
-            _tr(
-                "A quarter of a second sooner, but the newest word is the one "
-                "most often corrected. Off: it waits until the next update "
-                "confirms it."
-            ),
-            "timing.newest_word",
-        )
-        self.newest_row.switch.toggled.connect(view.set_newest_word)
-        self.add(self.newest_row)
-        self.cards_row = SwitchRow(
-            _tr("Card stack"),
-            _tr(
-                "Each line keeps its place, with its translation under it, and the "
-                "lines roll up together as new ones come. Off: live lines below, "
-                "earlier lines above."
-            ),
-            "timing.cards",
-        )
-        self.cards_row.switch.toggled.connect(view.set_cards)
-        self.add(self.cards_row)
-        self.zones_row = SwitchRow(
-            _tr("Live lines below, earlier above"),
-            _tr(
-                "The lines being spoken stay at the foot of the caption window; "
-                "each caption moves up, with its translation, once it has been "
-                "read. Off: one list of captions."
-            ),
-            "timing.two_zones",
-        )
-        self.zones_row.switch.toggled.connect(view.set_two_zones)
-        self.add(self.zones_row)
-        # what is read first (decision 0253): Follow, Both, Acquisition
-        self.path = Segmented(
-            [
-                (ReadingPath.FOLLOW, _tr("Follow")),
-                (ReadingPath.BOTH, _tr("Both")),
-                (ReadingPath.ACQUISITION, _tr("Acquisition")),
-            ],
-            view.value.path,
-        )
-        self.path.setObjectName("timing.path")
-        self.path.changed.connect(lambda p: view.set_path(ReadingPath(p)))
-        self.path_row = Row(
-            _tr("What you read first"),
-            _tr(
-                "Follow: the translation leads, and what was said is smaller. "
-                "Acquisition: what was said first, its translation a moment "
-                "after each part. Both: the two together."
-            ),
-            _left(self.path),
-        )
-        # These longer explanations share a readable text width at large window sizes.
-        for detail in (self.cards_row.detail, self.path_row.detail):
-            margins = detail.contentsMargins()
-            detail.setMaximumWidth(style.px(380) + margins.left() + margins.right())
-        self.add(self.path_row)
-        self.after = Segmented(
-            [(seconds, f"{seconds:g}s") for seconds in TRANSLATION_AFTER_CHOICES],
-            view.value.translation_after,
-        )
-        self.after.setObjectName("timing.translation_after")
-        self.after.changed.connect(lambda s: view.set_translation_after(float(s)))
-        self.after_row = Row(
-            _tr("Translation after"),
-            _tr("How long after a part is shown its translation appears."),
-            _left(self.after),
-        )
-        self.add(self.after_row)
-        self.ahead = Segmented(
-            [
-                (Ahead.NONE, _tr("Off")),
-                (Ahead.WAITING, _tr("Faint ahead")),
-                (Ahead.ALL, _tr("With the newest word")),
-            ],
-            view.value.words_ahead,
-        )
-        self.ahead.setObjectName("timing.words_ahead")
-        self.ahead.changed.connect(lambda a: view.set_words_ahead(Ahead(a)))
-        self.ahead_row = Row(
-            _tr("Words ahead"),
-            _tr(
-                "The words already heard wait in faint text, and each lights up "
-                "at the speaker's pace."
-            ),
-            _left(self.ahead),
-        )
-        self.add(self.ahead_row)
-        self.interval = Combo()
-        self.interval.setObjectName("timing.live_interval")
-        self.interval.setAccessibleName(_tr("Live updates every"))
-        self.interval.setMinimumWidth(style.px(120))
-        self._intervals: list[float] = []
-        self.interval.currentIndexChanged.connect(self._interval_chosen)
-        live = _left(self.interval)
-        # a longer interval than the longest wait isn't followed: said (295)
-        self.live_note = label("", "Dim", wrap=True)
-        self.live_note.hide()  # hidden before it has a parent: never a window
-        live_column = live.layout()
-        assert isinstance(live_column, QVBoxLayout)
-        live_column.addWidget(self.live_note)
-        self.live = Row(
-            _tr("Live updates every"),
-            _tr("Shorter: text sooner, and more of it changes."),
-            live,
-            tip=_tr("The first update waits for a second of speech."),
-        )
-        self.add(self.live)
-        self.wait = Combo()
-        self.wait.setObjectName("timing.max_wait")
-        self.wait.setAccessibleName(_tr("Longest wait for text"))
-        self.wait.setMinimumWidth(style.px(120))
-        self._waits: list[float] = []
-        self.wait.currentIndexChanged.connect(self._wait_chosen)
-        # one longest wait for every timing (277, DECISIONS.md #117): said
-        self.wait_row = Row(
-            _tr("Longest wait for text"),
-            _tr(
-                "Shorter: text sooner while someone talks on, more half "
-                "sentences - the same in every timing."
-            ),
-            _left(self.wait),
-        )
-        self.add(self.wait_row)
-        self.settle = Combo()
-        self.settle.setObjectName("timing.settle_after")
-        self.settle.setAccessibleName(_tr("Text can still change for"))
-        self.settle.setMinimumWidth(style.px(120))
-        self._settles: list[float] = []
-        self.settle.currentIndexChanged.connect(self._settle_chosen)
-        # what each choice costs: said in words, so the choice is an informed
-        # one - the figures (309, read speech only) stay in decision 0099, as
-        # no accuracy figure is said that polyglotic-hq hasn't cleared (330).
-        # Shown in every timing, Steady too: its dim line at the longest wait
-        # and a short caption joined to the next are heard again, and this
-        # decides how much of them stays (core.listening.settling).
-        self.settle_row = Row(
-            _tr("Text can still change for"),
-            _tr(
-                "How long words on screen can still be corrected as more is heard. "
-                "Shorter: fewer words change while you read, and more mistakes "
-                "stay - most of all with live updates faster than every second."
-            ),
-            _left(self.settle),
-        )
-        self.add(self.settle_row)
-        views: list[Shared[Any]] = [view]
-        if languages is not None:
-            views.append(languages)
-        if presets is not None:
-            views.append(presets)
-        self.bind(*views)
-        self.refresh()
-
-    def _mode_choices(self, video: bool) -> _ModeSegmented:
-        self._modes = timing_offer(Use.WATCHING).timings if video else OFFERED_MODES
-        control = _ModeSegmented([(m, timing_name(m)) for m in self._modes])
-        control.setObjectName("timing.mode")
-        control.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-        control.changed.connect(lambda mode: self.view.set_mode(CaptionMode(mode)))
-        return control
-
-    def refresh(self) -> None:
-        value = self.view.value
-        video = value.video or (
-            self.presets is not None and self.presets.value.chosen == "video"
-        )
-        if video != (CaptionMode.SCROLLING in self._modes):
-            old = self.mode
-            self.mode = self._mode_choices(video)
-            self._mode_row.removeWidget(old)
-            self._mode_row.insertWidget(0, self.mode)
-            old.hide()
-            old.deleteLater()
-        shown_mode = (
-            timing_offer(Use.WATCHING).nearest(value.mode) if video else value.mode
-        )
-        self.mode.set_value(shown_mode)
-        rec = (
-            menu_recommendation(self.presets.value)
-            if self.presets is not None
-            else None
-        )
-        for button, mode in zip(self.mode.buttons, self._modes, strict=True):
-            assert isinstance(button, _TaggedChoiceButton)
-            if rec is not None and rec[0] is mode:
-                button.set_tag(recommended_tag())
-                button.setToolTip(f"{rec[1]}\n{timing_tip(mode, video=video)}")
-                button.setAccessibleName(f"{timing_name(mode)}. {rec[1]}")
-                button.setAccessibleDescription(rec[1])
-            else:
-                button.set_tag("")
-                button.setToolTip(timing_tip(mode, video=video))
-                button.setAccessibleName("")
-                button.setAccessibleDescription("")
-        if (mode_layout := self.mode.layout()) is not None:
-            mode_layout.invalidate()
-        self.mode.updateGeometry()
-        sentence = timing_tip(shown_mode, video=video)
-        if shown_mode is CaptionMode.WHOLE:
-            # the longest wait for text's line (277)
-            sentence += " " + _tr(
-                "A dim line comes first if the speaker talks on for {seconds} seconds."
-            ).format(seconds=f"{value.max_wait:g}")
-        self.sentence.setText(sentence)
-        self.newest_row.switch.set_quietly(value.newest_word)
-        self.newest_row.setVisible(shown_mode is CaptionMode.STEADY)
-        self.ahead.set_value(value.words_ahead)
-        self.ahead_row.setVisible(shown_mode.paced)
-        self.cards_row.switch.set_quietly(value.cards)
-        self.cards_row.setVisible(shown_mode.paced)
-        self.zones_row.switch.set_quietly(value.two_zones)
-        self.zones_row.setVisible(shown_mode.paced and not value.cards)
-        self.path.set_value(value.path)
-        self.path_row.setVisible(shown_mode.paced)
-        self.after.set_value(value.translation_after)
-        self.after_row.setVisible(
-            shown_mode.paced and value.path is ReadingPath.ACQUISITION
-        )
-        self.live.setVisible(shown_mode in (CaptionMode.INSTANT, CaptionMode.SCROLLING))
-        slower = value.live_every < value.live_interval
-        if slower:
-            self.live_note.setText(
-                _tr(
-                    "Longest wait for text, below, is shorter, so text still comes "
-                    "every {seconds}."
-                ).format(seconds=_seconds(value.live_every))
-            )
-        self.live_note.setVisible(slower)
-        choices = interval_choices(value.live_interval)
-        blocked = self.interval.blockSignals(True)
-        if choices != self._intervals:
-            self._intervals = choices
-            self.interval.clear()
-            for seconds in choices:
-                self.interval.addItem(_seconds(seconds), seconds)
-        self.interval.setCurrentIndex(choices.index(value.live_interval))
-        self.interval.blockSignals(blocked)
-        waits = wait_choices(value.max_wait)
-        blocked = self.wait.blockSignals(True)
-        if waits != self._waits:
-            self._waits = waits
-            self.wait.clear()
-            for seconds in waits:
-                self.wait.addItem(_seconds(seconds), seconds)
-        self.wait.setCurrentIndex(waits.index(value.max_wait))
-        self.wait.blockSignals(blocked)
-        settles = settle_choices(value.settle_after)
-        blocked = self.settle.blockSignals(True)
-        if settles != self._settles:
-            self._settles = settles
-            self.settle.clear()
-            for seconds in settles:
-                self.settle.addItem(_seconds(seconds), seconds)
-        self.settle.setCurrentIndex(settles.index(value.settle_after))
-        self.settle.blockSignals(blocked)
-
-    def _interval_chosen(self, index: int) -> None:
-        if 0 <= index < len(self._intervals):
-            self.view.set_live_interval(self._intervals[index])
-
-    def _wait_chosen(self, index: int) -> None:
-        if 0 <= index < len(self._waits):
-            self.view.set_max_wait(self._waits[index])
-
-    def _settle_chosen(self, index: int) -> None:
-        if 0 <= index < len(self._settles):
-            self.view.set_settle_after(self._settles[index])
 
 
 # -- Look ------------------------------------------------------------------------------
@@ -1331,14 +847,6 @@ class QuietViewPanel(_LookGroup):
                 ),
             ),
             (
-                ChosenWords.LOAD,
-                _tr("Learning load"),
-                _tr(
-                    "The words you're learning now, coloured as in the Lab's "
-                    "Learning load."
-                ),
-            ),
-            (
                 ChosenWords.SAVED,
                 _tr("Saved words"),
                 _tr("Words you saved, whatever their category."),
@@ -1650,14 +1158,22 @@ class ReadingLinesPanel(_LookGroup):
         # ``ja`` can remain in a migrated file as historical input, but the
         # four-way choice above is the only source of truth for whether a
         # Japanese reading is visible now.
-        other_readings = set(value.reading_lines) - {"ja"}
+        other_readings = {
+            code
+            for code in value.reading_lines
+            if rules(code).reading is not ReadingLine.FURIGANA
+        }
         on = bool(other_readings) or japanese  # the rest are shared
         self.reading_size.set_value(value.reading_size)
         self.reading_size.setEnabled(on)
         self.reading_over.set_value(value.reading_past)
         # the scripts' readings: English's respelling has its own choice
         self.reading_over.setEnabled(
-            japanese or any(code != "en" for code in other_readings)
+            japanese
+            or any(
+                rules(code).reading is not ReadingLine.RESPELLING
+                for code in other_readings
+            )
         )
         self.reading_system.set_value(value.reading_system)
         self.reading_system.setEnabled(chinese)

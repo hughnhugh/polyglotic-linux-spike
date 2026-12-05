@@ -390,10 +390,7 @@ class _Side:
     def unit_at(self, char: int) -> int:
         """The unit that starts at character `char` (the count of units
         for the text's end)."""
-        for n, start in enumerate(self.starts):
-            if start >= char:
-                return n
-        return len(self.starts)
+        return bisect_left(self.starts, char)
 
     def span(self, first: int, start: int, end: int) -> tuple[float, float]:
         """Where characters `[start, end)` are drawn, from the start of
@@ -409,10 +406,16 @@ class _Side:
         return self.cum[unit] - self.cum[first] + self.word[unit] * share
 
     def fitting(self, first: int, end: int, room: float) -> int:
-        """The most units from `first` that fit in `room`: where they end."""
-        fits = first
-        while fits < end and self.width(first, fits + 1) <= room + FIT:
-            fits += 1
+        """The most units from `first` that fit in `room`: where they end.
+        Found by bisection: `width(first, n)` never shrinks as `n` grows
+        (each unit adds its word and the spaces before it; 1941)."""
+        fits, over = first, end
+        while fits < over:
+            mid = (fits + over + 1) // 2
+            if self.width(first, mid) <= room + FIT:
+                fits = mid
+            else:
+                over = mid - 1
         return fits
 
 

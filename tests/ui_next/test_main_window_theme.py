@@ -10,8 +10,9 @@ from collections.abc import Iterator
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QEvent, QEventLoop, QObject, QTimer
+from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer
 from PySide6.QtGui import QAction, QColor
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -33,8 +35,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
 
 LIGHT = style.Theme(
@@ -328,7 +328,6 @@ def _with_settings(theme: style.Theme) -> MainWindow:
         [("margin", "Margin"), ("glaze", "Glaze")],
         QAction("Tell us"),
         look=LookView(CaptionLook()),
-        timing=TimingView(Timing()),
         speech=LanguagesView(SessionLanguages()),
     )
     window.add_page("settings", "Settings", settings, "foot")
@@ -353,6 +352,14 @@ def test_a_theme_change_on_settings_restyles_only_the_section_on_show(
     try:
         settings = window.pages["settings"]
         assert isinstance(settings, SettingsPage)
+        for each in (settings, built_dark.pages["settings"]):
+            # Settings opens on its rows (1870): Look through All settings
+            assert isinstance(each, SettingsPage)
+            QTest.mouseClick(each.all_settings, Qt.MouseButton.LeftButton)
+            look_tab = each.findChild(QToolButton, "settings.former.look")
+            assert look_tab is not None
+            QTest.mouseClick(look_tab, Qt.MouseButton.LeftButton)
+            qapp.processEvents()
         qapp.installEventFilter(changes)
         try:
             window.set_theme(DARK)

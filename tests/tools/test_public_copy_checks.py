@@ -7,6 +7,7 @@ A stand-in GitHub here; the real one was run by hand (981's report)."""
 
 import base64
 import io
+import itertools
 import json
 import os
 import re
@@ -433,6 +434,66 @@ def test_a_failure_or_a_missing_report_is_never_a_pass(
     assert checks.summary(results, []) == "1 failed, 1 passed"
 
 
+def test_missing_reports_name_the_failed_step_and_show_its_log_tail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    timing = tmp_path / "junit-0.xml"
+    timing.write_bytes(
+        junit(
+            '<testcase file="tests/test_t.py" classname="tests.test_t" name="b" time="1">'
+            '<failure message="over its 8 ms (any one run 20 ms)">slow</failure>'
+            "</testcase>"
+        )
+    )
+    plan = checks.Plan([], [["uv run pytest"]], each="{}")
+    missing = [f"static {name}" for name in checks.missing_reports(plan, [])]
+    jobs = {
+        "jobs": [
+            {
+                "id": 91,
+                "name": "linux 0",
+                "conclusion": "failure",
+                "html_url": "https://github.example/public/jobs/91",
+                "steps": [
+                    {"name": "Set up job", "conclusion": "success"},
+                    {"name": "Install Qt libraries", "conclusion": "failure"},
+                ],
+            }
+        ]
+    }
+    secret = "not-labelled-as-a-secret-7a912"
+    arbitrary = "private workflow input supplied by a caller"
+    github = stand_in(
+        {
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/8/jobs"): jobs,
+            ("GET", f"/repos/{checks.PUBLIC}/actions/jobs/91/logs"): (
+                f"last setup output: {secret}\n{arbitrary}\n"
+                "Error: Process completed with exit code 100.\n"
+            ),
+        }
+    )
+
+    checks.diagnose_missing_reports(github, {"static": 8}, missing)
+    results = checks.read_reports([timing])
+    assert checks.report(results, missing) == 1
+    said = capsys.readouterr().out
+    assert "NO REPORT static 0" in said
+    assert "linux 0" in said and "Install Qt libraries" in said
+    assert "https://github.example/public/jobs/91" in said
+    assert "process exit code 100" in said
+    assert secret not in said and arbitrary not in said
+    assert "Over a timing budget" in said
+
+    def diagnostic_failure(path: str) -> Any:
+        raise http_error(503)
+
+    broken = stand_in(
+        {("GET", f"/repos/{checks.PUBLIC}/actions/runs/8/jobs"): diagnostic_failure}
+    )
+    checks.diagnose_missing_reports(broken, {"static": 8}, missing)
+    assert checks.report(checks.Results(), missing) == 1
+
+
 def test_the_times_are_kept_for_the_next_cut(tmp_path: Path) -> None:
     results = checks.Results(
         file_times={"tests/test_a.py": 70.0, "each": 9.0},
@@ -482,8 +543,14 @@ def test_wait_treats_two_404s_as_not_ready(
             {"name": "linux 0", "status": "completed", "conclusion": "success"},
         ]
     }
-    jobs_answers: list[Any] = [http_error(404), good_jobs, good_jobs]
-    run_answers: list[Any] = [http_error(404), {"status": "completed"}]
+    # 1997: the run is read first and its jobs only once it completes - a
+    # 404 on each, then both answer: still two looks not ready
+    jobs_answers: list[Any] = [http_error(404), good_jobs]
+    run_answers: list[Any] = [
+        http_error(404),
+        {"status": "completed"},
+        {"status": "completed"},
+    ]
 
     def jobs(path: str) -> Any:
         answer = jobs_answers.pop(0)
@@ -536,6 +603,8 @@ def test_wait_rejects_a_run_missing_past_the_limit(
     github = stand_in(
         {
             ("GET", f"/repos/{checks.PUBLIC}/actions/runs/7/jobs"): missing,
+            # 1997: each look reads the run first
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/7"): missing,
         }
     )
     with pytest.raises(checks.CheckError, match="tests.*7"):
@@ -550,11 +619,191 @@ def test_wait_does_not_hide_an_authentication_error(code: int) -> None:
     github = stand_in(
         {
             ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1/jobs"): denied,
+            # 1997: each look reads the run first
+            ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1"): denied,
         }
     )
     with pytest.raises(urllib.error.HTTPError) as raised:
         checks.wait(github, {"tests": 1}, lambda seconds: None)
     assert raised.value.code == code
+
+
+def polls_until_done(after: int) -> tuple[Any, dict[str, int]]:
+    """A stand-in GitHub with three plans pending for `after` reads of each
+    run, then completed; the calls counted by kind."""
+    looks: dict[str, int] = {}
+
+    def run(path: str) -> dict[str, str]:
+        run_id = path.rsplit("/", 1)[1]
+        looks[run_id] = looks.get(run_id, 0) + 1
+        return {"status": "completed" if looks[run_id] > after else "in_progress"}
+
+    jobs = {
+        "jobs": [{"name": "linux 0", "status": "completed", "conclusion": "success"}]
+    }
+    answers: dict[tuple[str, str], Any] = {}
+    for run_id in (1, 2, 3):
+        answers["GET", f"/repos/{checks.PUBLIC}/actions/runs/{run_id}/jobs"] = jobs
+    answers["GET", f"/repos/{checks.PUBLIC}/actions/runs/"] = run
+    return stand_in(answers), looks
+
+
+def counted(github: Any) -> dict[str, int]:
+    """Run reads and jobs reads, one count per plan."""
+    counts: dict[str, int] = {}
+    for _, path, _ in github.calls:
+        kind = "jobs" if "/jobs" in path else "run"
+        run_id = path.split("/actions/runs/")[1].split("/")[0]
+        counts[f"{kind} {run_id}"] = counts.get(f"{kind} {run_id}", 0) + 1
+    return counts
+
+
+def test_a_pending_run_costs_one_call_a_poll(monkeypatch: pytest.MonkeyPatch) -> None:
+    """1997: each poll reads the run alone; its jobs on completion and now
+    and then for progress."""
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    github, _ = polls_until_done(26)
+    slept: list[float] = []
+    checks.wait(github, {"tests": 1, "static": 2, "timing": 3}, slept.append)
+    counts = counted(github)
+    for run_id in (1, 2, 3):
+        assert counts[f"run {run_id}"] == 27, counts
+        assert counts[f"jobs {run_id}"] <= 6, counts
+    assert slept == [checks.POLL_S] * 26
+
+
+def test_a_twenty_minute_wait_stays_under_a_hundred_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """1997: at the shipped `POLL_S`, three plans for 20 minutes cost under
+    100 calls (at 20 s and two calls a plan a poll, about 360)."""
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    sleeps = int(20 * 60 // checks.POLL_S)  # the sleeps a 20-minute wait holds
+    github, _ = polls_until_done(sleeps)
+    checks.wait(github, {"tests": 1, "static": 2, "timing": 3}, lambda seconds: None)
+    assert len(github.calls) < 100, len(github.calls)
+
+
+def test_job_lines_still_arrive_when_a_run_completes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """1997: a run completing between progress reads still says each job,
+    once."""
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    statuses = ["in_progress", "in_progress", "completed"]
+    github = stand_in({
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1/jobs"): {"jobs": [
+            {"name": "linux 0", "status": "completed", "conclusion": "success"},
+            {"name": "linux 1", "status": "completed", "conclusion": "failure"},
+        ]},
+        ("GET", f"/repos/{checks.PUBLIC}/actions/runs/1"): lambda path: {"status": statuses.pop(0)},
+    })  # fmt: skip
+    checks.wait(github, {"tests": 1}, lambda seconds: None)
+    out = capsys.readouterr().out
+    assert out.count("tests / linux 0: success") == 1, out
+    assert out.count("tests / linux 1: failure") == 1, out
+
+
+def limited(code: int, **headers: str) -> urllib.error.HTTPError:
+    """GitHub's answer to a call over its rate limit (or not, without the headers)."""
+    message = Message()
+    for name, value in headers.items():
+        message[name.replace("_", "-")] = value
+    return urllib.error.HTTPError(
+        "https://api.github.test/x", code, "limited", message, None
+    )
+
+
+def answering(*answers: Any) -> tuple[Any, list[Any]]:
+    """An opener that raises or answers each of `answers` in turn."""
+    sent: list[Any] = []
+
+    def opener(request: Any, timeout: float) -> Any:
+        sent.append(request)
+        answer = answers[len(sent) - 1]
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    return opener, sent
+
+
+def paused(monkeypatch: pytest.MonkeyPatch, now: float = 1_000.0) -> list[float]:
+    """The pauses `GitHub.read` takes, recorded instead of slept; the clock at `now`."""
+    slept: list[float] = []
+    monkeypatch.setattr(checks.time, "sleep", slept.append)
+    monkeypatch.setattr(checks.time, "time", lambda: now)
+    return slept
+
+
+def test_a_rate_limited_read_waits_for_the_reset_and_then_answers(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    slept = paused(monkeypatch)
+    opener, sent = answering(
+        limited(403, X_RateLimit_Remaining="0", X_RateLimit_Reset="1090"),
+        {"status": "completed"},
+    )
+    github = checks.GitHub("t", opener=opener)
+    assert github.read("/repos/x/actions/runs/1") == {"status": "completed"}
+    assert slept == [91] and len(sent) == 2
+    assert "GitHub's rate limit: again in 91 s" in capsys.readouterr().out
+
+
+def test_a_429_waits_for_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    slept = paused(monkeypatch)
+    opener, _ = answering(limited(429, Retry_After="30"), {"ok": 1})
+    assert checks.GitHub("t", opener=opener).read("/x") == {"ok": 1}
+    assert slept == [30]
+
+
+def test_wait_ends_green_after_a_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    slept = paused(monkeypatch)
+    monkeypatch.setattr(checks.time, "monotonic", lambda: 0.0)
+    runs: list[Any] = [
+        limited(403, X_RateLimit_Remaining="0", X_RateLimit_Reset="1059"),
+        {"status": "completed"},
+    ]
+
+    def opener(request: Any, timeout: float) -> Any:
+        answer: Any = (
+            {"jobs": []} if request.full_url.endswith("per_page=50") else runs.pop(0)
+        )
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    checks.wait(checks.GitHub("t", opener=opener), {"tests": 1}, lambda seconds: None)
+    assert slept == [60] and runs == []
+
+
+def test_a_403_without_rate_limit_headers_still_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    slept = paused(monkeypatch)
+    opener, _ = answering(limited(403), {"ok": 1})
+    with pytest.raises(urllib.error.HTTPError) as raised:
+        checks.GitHub("t", opener=opener).read("/x")
+    assert raised.value.code == 403 and slept == []
+
+
+def test_a_wait_ended_by_its_limit_names_the_rate_limit_it_met(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """1997: when `WAIT_S` ends a wait that met a rate limit, it says so."""
+    paused(monkeypatch)
+    now = iter((0.0, checks.WAIT_S + 1.0))
+    monkeypatch.setattr(checks.time, "monotonic", lambda: next(now))
+    runs: list[Any] = [limited(429, Retry_After="5"), {"status": "in_progress"}]
+
+    def opener(request: Any, timeout: float) -> Any:
+        answer: Any = runs.pop(0) if runs else {"status": "in_progress"}
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(json.dumps(answer).encode())
+
+    with pytest.raises(checks.CheckError, match="rate limit"):
+        checks.wait(checks.GitHub("t", opener=opener), {"tests": 1}, lambda s: None)
 
 
 def test_clean_up_cancels_a_run_still_going_and_deletes_the_branches() -> None:
@@ -640,6 +889,243 @@ def test_a_missed_budget_whose_message_pytest_shortened_is_listed_not_failed(
     results = checks.read_reports([path])
     assert [nid for nid, _, _ in results.over_budget] == ["tests/ui/test_d.py::drag"]
     assert [nid for nid, _, _ in results.failed] == ["tests/test_o.py::other"]
+
+
+OVER_BUDGET = (
+    '<testcase file="tests/test_a.py" classname="tests.test_a" name="frame" time="1">'
+    '<failure message="the frame took 30 ms, over its 8.0 ms (any one run)">'
+    "x</failure></testcase>"
+)
+
+
+def copy_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    event_name: str,
+    payload: dict[str, Any],
+) -> tuple[int, dict[str, dict[str, Any]], list[str], str]:
+    """CI's step as ci.yml runs it (`python -m tools.public_copy_checks`'s
+    main) on a pull request's or a push's event, with a stand-in for the
+    public copy's GitHub: each dispatched run answers with one passing
+    report per shard and part of the plan it was sent, as remote-test.yml
+    does, and the timing run's has a missed budget. gitleaks, `git push`
+    and the artifacts' storage are the other edges; git runs for real.
+    The exit, each dispatched run's inputs by lane, the branches pushed,
+    and the job's summary."""
+    root = repo(
+        tmp_path / "r",
+        {"src/a.py": "a = 1\n", "tests/test_a.py": "def test_a() -> None:\n    pass\n"},
+    )
+    monkeypatch.setattr(checks, "ROOT", root)
+    monkeypatch.setattr(checks, "STATE", tmp_path / "state")
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps(payload), encoding="utf-8")
+    for name, value in {
+        "PUBLIC_COPY_TOKEN": "t",
+        "PUBLIC_COPY_SCAN": "ex owner",
+        "GITLEAKS": "gitleaks-stand-in",
+        "PUBLIC_COPY_AUTHOR": "someone|1",
+        "PUBLIC_COPY_LABEL": "pr1",
+        "GITHUB_RUN_ID": "1",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
+        "GITHUB_EVENT_NAME": event_name,
+        "GITHUB_EVENT_PATH": str(event),
+    }.items():
+        monkeypatch.setenv(name, value)
+    real = subprocess.run
+    pushed: list[str] = []
+
+    def run(command: list[str], **kwargs: Any) -> Any:
+        if command[0] == "gitleaks-stand-in":
+            return subprocess.CompletedProcess(command, 0, "", "")
+        if command[:2] == ["git", "push"]:
+            pushed.extend(ref.split("refs/heads/")[-1] for ref in command[4:])
+            return subprocess.CompletedProcess(command, 0, "", "")
+        return real(command, **kwargs)
+
+    monkeypatch.setattr(checks.subprocess, "run", run)
+    runs: dict[int, dict[str, Any]] = {}  # run id: its dispatch's inputs
+
+    def dispatched(path: str) -> dict[str, Any]:
+        run_id = 100 + len(runs)
+        runs[run_id] = github.calls[-1][2]["inputs"]
+        return {"workflow_run_id": run_id}
+
+    def a_run(path: str) -> Any:
+        run_id = int(path.split("/actions/runs/")[1].split("/")[0].split("?")[0])
+        if "/jobs" in path:
+            return {"jobs": [{"name": "x", "status": "completed", "conclusion": "ok"}]}
+        if "/artifacts" in path:
+            return {"artifacts": [{"id": run_id}]}
+        return {"status": "completed"}
+
+    def reports(url: str, timeout: float = 0) -> Any:
+        inputs = runs[int(url.rsplit("/", 1)[1])]
+        plan = json.loads(zlib.decompress(base64.b64decode(inputs["plan"])))
+        lane = inputs["ref"].rsplit("-", 1)[1]
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for shard, share in enumerate(plan["shards"]):
+                nested = "each" not in plan and share and isinstance(share[0], list)
+                for name in (
+                    [f"{shard}-{p}" for p in range(len(share))]
+                    if nested
+                    else [str(shard)]
+                ):
+                    case = (
+                        f'<testcase file="tests/test_a.py" classname="tests.test_a"'
+                        f' name="{lane}{name}" time="0.1"/>'
+                    )
+                    extra = OVER_BUDGET if lane == "timing" and name == "0-0" else ""
+                    archive.writestr(f"junit-{name}.xml", junit(case + extra))
+        return io.BytesIO(buffer.getvalue())
+
+    public = f"/repos/{checks.PUBLIC}"
+    github = stand_in({
+        ("POST", f"{public}/actions/workflows/"): dispatched,
+        ("GET", f"{public}/actions/runs/"): a_run,
+        ("GET", f"{public}/actions/artifacts/"): lambda path: {
+            "location": f"https://storage.example/{path.split('/')[-2]}"
+        },
+    })  # fmt: skip
+    monkeypatch.setattr(checks, "GitHub", lambda token: github)
+    monkeypatch.setattr(checks.urllib.request, "urlopen", reports)
+    code = checks.main([])
+    by_lane = {inputs["ref"].rsplit("-", 1)[1]: inputs for inputs in runs.values()}
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    return code, by_lane, pushed, summary
+
+
+def test_a_pull_request_run_dispatches_no_timing_lane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An ordinary pull request's Linux check has no timing lane: on
+    GitHub's machines it was red 88 % of the time and proved nothing
+    (polyglotic-hq 1722 F2.3), and the train's Windows runners judge the
+    budgets (RULES #4). The timing tests don't move into the tests' lane."""
+    payload = {"pull_request": {"number": 1, "labels": [{"name": "stacked"}]}}
+    code, lanes, pushed, summary = copy_run(
+        tmp_path, monkeypatch, "pull_request", payload
+    )
+    assert code == 0
+    assert sorted(lanes) == ["static", "tests"]
+    assert sorted(branch.rsplit("-", 1)[1] for branch in pushed) == ["static", "tests"]
+    tests = json.loads(zlib.decompress(base64.b64decode(lanes["tests"]["plan"])))
+    assert tests["common"][-2:] == ["-m", "not timing"]
+    assert "The timing budgets: not run on this pull request" in summary
+    assert "the timing lane runs on trains and main" in summary
+
+
+def test_a_release_pull_request_runs_timing_tests_functional_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, lanes, _, summary = copy_run(
+        tmp_path,
+        monkeypatch,
+        "pull_request",
+        {
+            "pull_request": {
+                "labels": [{"name": "needs-desk"}],
+                "base": {"ref": "release/0.2.0"},
+            }
+        },
+    )
+
+    assert code == 0
+    assert sorted(lanes) == ["static", "tests"]
+    tests = json.loads(zlib.decompress(base64.b64decode(lanes["tests"]["plan"])))
+    common = tests["common"]
+    assert "not timing" not in common
+    assert ("-p", "tools.pytest_budgets_not_judged") in itertools.pairwise(common)
+    assert "The timing budgets: functional only, budgets not judged" in summary
+    assert "not run" not in summary
+
+
+def test_the_plugin_sets_the_switch_in_every_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("POLYGLOTIC_BUDGETS_NOT_JUDGED", raising=False)
+    test_file = tmp_path / "test_worker.py"
+    test_file.write_text(
+        "import os\n"
+        "import pytest\n"
+        "\n"
+        "@pytest.mark.timing\n"
+        "def test_timing():\n"
+        "    assert os.environ.get('POLYGLOTIC_BUDGETS_NOT_JUDGED') == '1'\n"
+        "\n"
+        "def test_ordinary():\n"
+        "    assert 'POLYGLOTIC_BUDGETS_NOT_JUDGED' not in os.environ\n",
+        encoding="utf-8",
+    )
+    worker = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-o",
+            "markers=timing",
+            "-p",
+            "tools.pytest_budgets_not_judged",
+            test_file.name,
+        ],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(checks.ROOT)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert worker.returncode == 0, worker.stdout + worker.stderr
+    assert "2 passed" in worker.stdout
+
+
+@pytest.mark.parametrize(
+    ("event_name", "payload"),
+    [
+        ("push", {"ref": "refs/heads/main"}),
+        ("pull_request", {"pull_request": {"labels": [{"name": "train"}]}}),
+    ],
+    ids=["main", "train"],
+)
+def test_a_train_or_main_run_still_times(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    event_name: str,
+    payload: dict[str, Any],
+) -> None:
+    """main and the train's pull request keep the timing lane, and its
+    missed budget is still listed, not failed."""
+    code, lanes, pushed, summary = copy_run(tmp_path, monkeypatch, event_name, payload)
+    assert sorted(lanes) == ["static", "tests", "timing"]
+    assert sorted(b.rsplit("-", 1)[1] for b in pushed) == ["static", "tests", "timing"]
+    timing = json.loads(zlib.decompress(base64.b64decode(lanes["timing"]["plan"])))
+    assert timing["common"][-2:] == ["-m", "timing"]
+    assert code == 0 and "1 over budget" in summary and "FAILED" not in summary
+    assert "- The timing budgets (one worker): https://" in summary
+
+
+def test_a_release_train_keeps_its_timing_lane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, lanes, _, summary = copy_run(
+        tmp_path,
+        monkeypatch,
+        "pull_request",
+        {
+            "pull_request": {
+                "labels": [{"name": "train"}],
+                "base": {"ref": "release/0.2.0"},
+            }
+        },
+    )
+    assert code == 0
+    assert sorted(lanes) == ["static", "tests", "timing"]
+    tests = json.loads(zlib.decompress(base64.b64decode(lanes["tests"]["plan"])))
+    assert tests["common"][-2:] == ["-m", "not timing"]
+    assert "tools.pytest_budgets_not_judged" not in tests["common"]
+    assert "- The timing budgets (one worker): https://" in summary
 
 
 def test_the_base_is_fetched_whole_and_a_changed_one_is_not_used(

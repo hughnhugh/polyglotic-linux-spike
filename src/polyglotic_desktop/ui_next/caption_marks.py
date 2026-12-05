@@ -8,8 +8,8 @@ overlay shows them.
   305), with a soft tint of it behind the word where that colour can't be
   told from its row's own (Teletext's cyan translation and "Saved"'s blue).
 - **Unfamiliar words** (the learner's word introductions: none, a few per
-  caption or every new word - of those in their learning window, at the
-  size they chose for the language: polyglotic-hq 323) and **words in the deck**, dotted
+  caption or every new word - of those in their learning window:
+  polyglotic-hq 323) and **words in the deck**, dotted
   underneath - on finished captions only (a live update keeps changing).
 - These three only on rows in a language being learned (`learns`), each
   by its own language's dictionary and learning data (`Learner.of`; with
@@ -22,8 +22,7 @@ overlay shows them.
   linked word underlined in its link's colour - those the learner's
   choice for the row's language shows (`views.links`: every word, only
   words past what they know, or none; polyglotic-hq 323).
-- On the provisional line (Steady's at the longest wait for text, Quick
-  preview's) saved words only, as on a live caption: a word saved from
+- On a provisional line saved words only, as on a live caption: a word saved from
   the line being read takes its colour at once, not only once its
   finished caption comes (the user, 2026-11-14: "they don't get
   immediately highlight. Only subsequent or future ones"; polyglotic-hq
@@ -32,8 +31,8 @@ overlay shows them.
   489; `Panel.load`): an alternate view of the Learning marks. While it
   is on, every word of a finished caption in the language in use (the
   main tools', as the load's) is in a colour by how well the learner
-  knows it (`Vocabulary.chances`, decision 0226): red (unknown) through
-  the colours between (exposure, partial knowledge) to green (mastered) -
+  knows it (the chance `WordKnowledge.known` gives, decision 0226): red
+  (unknown) through the colours between (exposure, partial knowledge) to green (mastered) -
   or orange to blue (`Panel.palette`, `views.known_colours`). A row in
   another learned language beside it is drawn as with the mode off, by
   its own learning data (306). The colours run dark to light (light to dark on a light
@@ -107,10 +106,10 @@ from polyglotic_desktop.ui_next.views.tone import caption_text_colour, vibrant
 from polyglotic_desktop.ui_next.word_classes import APART_FROM_TEXT, class_colour
 
 LINK_COLORS = (
-    "#ff9f43",
+    "#ff974f",
     "#b388ff",
     "#4dd0e1",
-    "#ff6e9c",
+    "#ff82b0",
     "#36bf13",
     "#5c9dff",
     "#ff5252",
@@ -148,15 +147,6 @@ without a tint is Ember's pale "what was said" and "Saved", 32.1, which
 read apart in a caption window."""
 TINT_ALPHA = 0.35
 """How strong that tint is."""
-STAGE_COLOURS = ("#ff6b5e", "#ffa033", "#f5e050", "#35d6a4")
-"""The learning load's four stages on a dark panel - red, orange, yellow,
-green (324): a vermilion red and a bluish green, the pair that stays
-apart for red-green colour blindness (Okabe and Ito's), each lighter than
-the one before up to yellow. Its card on Learning and the lookup's line
-show them; captions no longer do (489: every word by how well it's known,
-`views.known_colours`)."""
-STAGE_COLOURS_LIGHT = ("#c62828", "#a65100", "#7d6a00", "#0f7b5f")
-"""And on a light panel (Paper's cream)."""
 QUIET_BLUE = "#6fc3ff"
 """The quiet view's chosen words: the blue saved words had ("Saved"'s, the
 first category's) - the one colour that isn't the view's grey or gold
@@ -166,10 +156,6 @@ QUIET_CONTRAST = 5.5
 """The blue's contrast with the panel: 4.5 (`AA_TEXT`) and a margin - its
 reading is drawn a little fainter (`reading_lines.ALPHA`), and over
 Paper's panel seen through, 5.0 measured 4.1 there in the UI lab."""
-MANY = 40
-"""More words than this changing at once in the learning load (it filled,
-its size changed): every line's marks are worked out again rather than
-each word looked for."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -328,38 +314,13 @@ class CaptionMarks:
     def learning_changed(self, what: str) -> bool:
         """Statuses, saved words or the level changed: True if what shows
         may have (the window repaints); not for exposures."""
-        if what in (Changed.EXPOSURES.value, Changed.LOAD.value):
-            return False  # the load's stages: `load_changed`
+        if what == Changed.EXPOSURES.value:
+            return False
         if what == Changed.SENTENCES.value:
             return False  # a saved sentence marks nothing (459)
         self._kept.clear()
         self._revision += 1
         return True
-
-    def load_changed(self, entries: frozenset[EntryId] | None) -> set[int] | None:
-        """Words of the learning load changed: the marks of the lines
-        holding them are worked out again when next painted - their keys.
-        None: every line's (any word may have changed, or too many did to
-        look for each). Nothing unless the quiet view shows the load's
-        words in blue: Learning load's colours don't follow its stages
-        (489)."""
-        loads = self.panel.quiet and ChosenWords.LOAD in self.panel.quiet_words
-        if not loads or entries == frozenset():
-            return set()
-        if entries is None or len(entries) > MANY:
-            self._kept.clear()
-            self._revision += 1
-            return None
-        found = {
-            key
-            for key, kept in self._kept.items()
-            if not entries.isdisjoint(kept.entries)
-        }
-        for key in found:
-            del self._kept[key]
-        if found:
-            self._revision += 1
-        return found
 
     def forget(self, entry_id: EntryId, texts: Collection[str]) -> set[int]:
         """One entry changed (`texts`: its forms - a saved word is found in
@@ -485,7 +446,7 @@ class CaptionMarks:
                             (w.start, w.end)
                             for w in words
                             if knows is not None
-                            and knows.of(w.entry, choices.links_from or None).known
+                            and knows.needs_no_link(w.entry, choices.links_from or None)
                         ]
                     )
                 )
@@ -566,17 +527,17 @@ class CaptionMarks:
             # the load is the language in use's (the main tools'): a row in
             # another learned language open beside it is drawn as with the
             # mode off, below, by its own learning data (306, 324)
-            chances = learner.vocabulary.chances
+            knowledge = learner.vocabulary.knowledge
             for index, found in enumerate(words):
                 if each[index] is not learner:
                     continue
                 coloured.add(index)
-                for word, chance in zip(
-                    found, chances.each([w.entry for w in found]), strict=True
+                for word, known in zip(
+                    found, knowledge.each([w.entry for w in found]), strict=True
                 ):
-                    if chance is not None:
+                    if known.chance is not None:
                         marks[index].append(
-                            (word.start, word.end, self._known(chance.chance))
+                            (word.start, word.end, self._known(known.chance))
                         )
         learners: list[Learner] = []
         for ours in each:
@@ -588,10 +549,8 @@ class CaptionMarks:
             ]
             if not rows:
                 continue
-            shown = ours.vocabulary.highlights(  # its own window (323)
-                [(texts[n], words[n]) for n in rows],
-                self.introductions,
-                ours.choices.window_size,
+            shown = ours.vocabulary.highlights(  # its own line (323)
+                [(texts[n], words[n]) for n in rows], self.introductions
             )
             for index, highlights in zip(rows, shown, strict=True):
                 for word in highlights.unfamiliar:
@@ -721,7 +680,21 @@ class CaptionMarks:
         format_ = QTextCharFormat()
         if kind == "link":  # drawn by the layout, below the descenders (F14)
             format_.setProperty(LINK_MARK, link)  # its number: Arrows' ends meet
-            format_.setUnderlineColor(QColor(color))
+            # Link curves are text-like detail, not decoration: the light Paper
+            # panel needs their dark effective shades rather than the swatches
+            # selected for the default dark panel.  Work this out once in the
+            # existing format cache, never in the per-word paint path.
+            format_.setUnderlineColor(
+                QColor(
+                    readable_on(
+                        color,
+                        self.panel.background,
+                        LINK_CONTRAST
+                        if QColor(self.panel.background).lightnessF() > 0.5
+                        else AA_TEXT,
+                    )
+                )
+            )
         else:
             format_.setUnderlineStyle(
                 {

@@ -80,6 +80,8 @@ def test_a_chosen_old_ink_value_keeps_the_original_row_looking_the_same() -> Non
 
 
 def test_a_preset_carried_choice_is_migrated_as_the_flat_choice() -> None:
+    """The presets went in 0.2.0 (DECISIONS #325): the flat choice is
+    migrated; the preset's own copy is kept as filed, never read."""
     value = loaded(
         {
             "preset": "everyday",
@@ -88,7 +90,6 @@ def test_a_preset_carried_choice_is_migrated_as_the_flat_choice() -> None:
         }
     )
     assert value.caption_lab == {"older": 0.56}
-    assert "everyday" not in value.preset_values
     assert caption_look(value).lab.older == 0.56
 
 

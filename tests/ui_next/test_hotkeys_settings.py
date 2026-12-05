@@ -65,8 +65,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
 from polyglotic_desktop.ui_next.views.scroll import Anchor
 from polyglotic_desktop.ui_next.views.transcript import TranscriptChoices
@@ -318,7 +316,6 @@ def settings_page() -> SettingsPage:
         [("margin", "Margin")],
         QAction("Tell us"),
         look=LookView(CaptionLook()),
-        timing=TimingView(Timing()),
         speech=LanguagesView(SessionLanguages()),
     )
 
@@ -334,7 +331,7 @@ def test_an_unavailable_key_only_starts_capture_after_a_learner_choice(
         page.dictation_key_listening.connect(listening.append)
 
         page.show_respeaking(True, "")
-        page.show_dictation(True, "f9", None, False, taken=True)
+        page.show_dictation(True, "f9", taken=True)
         assert all("F9" in card.respeak_note.text() for card in page.respeak_cards)
         page.show_respeaking(True, "f8", taken=True)
         assert all("F8" in card.respeak_note.text() for card in page.respeak_cards)
@@ -384,7 +381,7 @@ def test_settings_has_a_hotkeys_section_after_dictation(qapp: QApplication) -> N
         page.hotkeys_card.lines["live"].clear.click()
         assert wanted == [("live", "")]
         # dictation's key named there, while it's on
-        page.show_dictation(True, "insert", None, False)
+        page.show_dictation(True, "insert")
         assert page.hold_keys.dictation.text() == "Dictate: hold Insert and speak."
         # and dictation can't take a hotkey's key - the one it has now
         page.show_hotkeys({"live": "f9"}, set())

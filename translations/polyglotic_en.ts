@@ -24,14 +24,6 @@
     <name>CaptionWindow</name>
     <message numerus="yes">
         <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
-        <source>%n saved sentence(s)</source>
-        <translation>
-            <numerusform>%n saved sentence</numerusform>
-            <numerusform>%n saved sentences</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/caption_window.py"/>
         <source>Copied %Ln caption(s)</source>
         <translation>
             <numerusform>Copied %Ln caption</numerusform>
@@ -154,14 +146,6 @@
             <numerusform>On Home, add up to %Ln apps with sound open; each gets a caption window of its own, labelled with its name. An app you added that isn&apos;t open is captioned when it opens.</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/help_page.py"/>
-        <source>%Ln second(s)</source>
-        <translation>
-            <numerusform>%Ln second</numerusform>
-            <numerusform>%Ln seconds</numerusform>
-        </translation>
-    </message>
 </context>
 <context>
     <name>HistoryPage</name>
@@ -171,6 +155,14 @@
         <translation>
             <numerusform>%n day</numerusform>
             <numerusform>%n days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/polyglotic_desktop/ui_next/history_page.py"/>
+        <source>Kept for %n days</source>
+        <translation>
+            <numerusform>Kept for %n days</numerusform>
+            <numerusform>Kept for %n days</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -206,65 +198,6 @@
         <translation>
             <numerusform>paused after %n minute hidden - show it to carry on</numerusform>
             <numerusform>paused after %n minutes hidden - show it to carry on</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>KnownMap</name>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>No change in the last %Ln day(s).</source>
-        <translation>
-            <numerusform>No change in the last %Ln day.</numerusform>
-            <numerusform>No change in the last %Ln days.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>In the last %Ln day(s): {green} green, {red} red.</source>
-        <translation>
-            <numerusform>In the last %Ln day: {green} green, {red} red.</numerusform>
-            <numerusform>In the last %Ln days: {green} green, {red} red.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Heard on %n day(s).</source>
-        <translation>
-            <numerusform>Heard on %n day.</numerusform>
-            <numerusform>Heard on %n days.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>Looked up in the last %Ln day(s).</source>
-        <translation>
-            <numerusform>Looked up in the last %Ln day.</numerusform>
-            <numerusform>Looked up in the last %Ln days.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>%Ln word(s) green</source>
-        <translation>
-            <numerusform>%Ln word green</numerusform>
-            <numerusform>%Ln words green</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>%Ln word(s) between</source>
-        <translation>
-            <numerusform>%Ln word between</numerusform>
-            <numerusform>%Ln words between</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/known_map_card.py"/>
-        <source>%Ln word(s) red</source>
-        <translation>
-            <numerusform>%Ln word red</numerusform>
-            <numerusform>%Ln words red</numerusform>
         </translation>
     </message>
 </context>
@@ -323,17 +256,6 @@
         <translation>
             <numerusform>about %n minute left</numerusform>
             <numerusform>about %n minutes left</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>LearningLoad</name>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/load_card.py"/>
-        <source>In your load: {words} of {size}. Ready to check: {ready}. Graduated in the last %Ln day(s): {week}.</source>
-        <translation>
-            <numerusform>In your load: {words} of {size}. Ready to check: {ready}. Graduated in the last %Ln day: {week}.</numerusform>
-            <numerusform>In your load: {words} of {size}. Ready to check: {ready}. Graduated in the last %Ln days: {week}.</numerusform>
         </translation>
     </message>
 </context>
@@ -399,17 +321,6 @@
         <translation>
             <numerusform>How each English word sounds, in plain letters, its stressed part in capitals (KAY-oss, ri-SEET) - for the %Ln commonest word, in what was said and in translations into English, once you learn English.</numerusform>
             <numerusform>How each English word sounds, in plain letters, its stressed part in capitals (KAY-oss, ri-SEET) - for the %Ln commonest words, in what was said and in translations into English, once you learn English.</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>Presets</name>
-    <message numerus="yes">
-        <location filename="../src/polyglotic_desktop/ui_next/preset_popover.py"/>
-        <source>%n change(s) not saved</source>
-        <translation>
-            <numerusform>%n change not saved</numerusform>
-            <numerusform>%n changes not saved</numerusform>
         </translation>
     </message>
 </context>

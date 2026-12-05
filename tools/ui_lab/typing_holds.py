@@ -29,7 +29,7 @@ def _during_hold(lab: Lab, speakers: bool) -> CaptionWindow:
         lambda _end: None,
         lambda: None,
         lambda: METER_LEVEL,
-        lambda lines: shown_text(lines, None),
+        shown_text,
     )
     recorder = StandInMic()
     typing = Dictating(

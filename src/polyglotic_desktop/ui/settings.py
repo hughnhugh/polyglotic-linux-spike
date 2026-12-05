@@ -28,17 +28,10 @@ from PySide6.QtCore import QObject, Signal
 from polyglotic_desktop.core.learning.curriculum import DEFAULT_SIZE as CURRICULUM_SIZE
 from polyglotic_desktop.core.learning.curriculum import MAX_SIZE as CURRICULUM_MAX
 from polyglotic_desktop.core.learning.curriculum import MIN_SIZE as CURRICULUM_MIN
-from polyglotic_desktop.core.learning.curriculum import ChosenWords
 from polyglotic_desktop.core.learning.first_known import Before
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.languages import FULL, LearningLanguages
 from polyglotic_desktop.core.learning.levels import LanguageChoices, LinkChoice
-from polyglotic_desktop.core.learning.load import (
-    MAX_SIZE,
-    MIN_SIZE,
-    Counting,
-    LoadRules,
-)
 from polyglotic_desktop.core.listening.dictation import DICTATION_LANGUAGES
 from polyglotic_desktop.core.listening.dictation_keys import (
     DEFAULT_KEY,
@@ -64,22 +57,14 @@ from polyglotic_desktop.core.listening.display import (
     WordLinks,
 )
 from polyglotic_desktop.core.listening.hidden import PAUSE_AFTER_MIN, PAUSE_CHOICES
-from polyglotic_desktop.core.listening.hotkeys import LIVE_SPACE, Hotkey, HotkeyScope
+from polyglotic_desktop.core.listening.hotkeys import (
+    LIVE_SPACE,
+    Hotkey,
+    HotkeyScope,
+)
+from polyglotic_desktop.core.listening.hotkeys import RETIRED as RETIRED_HOTKEYS
 from polyglotic_desktop.core.listening.hotkeys import refusal as hotkey_refusal
-from polyglotic_desktop.core.listening.offers import Use, offered
-from polyglotic_desktop.core.listening.playout import (
-    DELAY_SEC,
-    EAGER_DELAY_SEC,
-    TRANSLATION_AFTER_RANGE,
-    TRANSLATION_AFTER_SEC,
-    Ahead,
-    PlayoutRules,
-    ReadingPath,
-)
-from polyglotic_desktop.core.listening.preset_reading import (
-    VIDEO_LINE_CHOICES,
-    VIDEO_LINES,
-)
+from polyglotic_desktop.core.listening.line_keys import LineKey
 from polyglotic_desktop.core.listening.respeaking import DEFAULT_RESPEAK_KEY
 from polyglotic_desktop.core.listening.settling import (
     SETTLE_AFTER_SEC,
@@ -91,9 +76,9 @@ from polyglotic_desktop.core.listening.timing import (
     MAX_WAIT_FOR_TEXT_SEC,
     MAX_WAIT_RANGE,
     CaptionMode,
-    default_caption_mode,
 )
 from polyglotic_desktop.core.listening.type_theirs import TypeWhat
+from polyglotic_desktop.core.listening.window_actions import WindowAction
 from polyglotic_desktop.ports.clips import ClipMode
 from polyglotic_desktop.ports.settings import SettingsStore
 from polyglotic_desktop.ui.languages import NOT_OFFERED
@@ -155,19 +140,7 @@ FIRST_RUN_STEPS = ("consent", "done")
 """Where first-run set-up resumes after step 1's language relaunch, or done
 once set-up finishes (polyglotic-hq 658)."""
 WIDTH_SHARES = (0.2, 1.0)
-SUBTITLE_SIZE = 0.045
-"""Video's subtitles' text: its size as a share of the screen's height -
-4.5 %, about 47 px on a 1080p screen, 63 px at 1440p - so it reads as
-subtitles on any screen (polyglotic-hq 556; Claude, 2026-11-20: "about
-4.5-5 % of it per line"), not a caption window's text size."""
-SUBTITLE_SIZES = (0.015, 0.12)
-SUBTITLE_WIDTH = 0.8
-"""Video's subtitles' width, as a share of the work area (556)."""
-SUBTITLE_WIDTHS = (0.3, 1.0)
 OLD_LIVE_DEFAULT = 1.5  # the interval before there were caption modes
-# the caption mode as versions before 176 kept it: Steady whether chosen or
-# not, so only Quick preview and Live updates show a choice
-OLD_CAPTION_TIMING = "caption_timing"
 # Add-only keys for bindings 0.1.12 rejects (polyglotic-hq 977; RULES #8):
 # legacy keys keep only values 0.1.12 accepts so rolling back never resets
 # `hotkeys` or hold keys.
@@ -175,21 +148,107 @@ HOTKEYS_V2 = "hotkeys_v2"
 DICTATION_V2 = "dictation_key_v2"
 RESPEAK_V2 = "respeak_key_v2"
 LAST_RESPEAK_V2 = "last_respeak_key_v2"
+SETTINGS_VERSION_KEY = "settings_version"
+SETTINGS_VERSION = 1
+"""Written by 0.2.0 and later (add-only, RULES #8): a file with it was
+saved after the presets went, so the timing migration that the presets'
+`built_ins` (7) used to mark done is done (`_before_built_ins_7`)."""
 _STORED_ONLY_KEYS = frozenset(
     {
         HOTKEYS_V2,
         DICTATION_V2,
         RESPEAK_V2,
         LAST_RESPEAK_V2,
-        OLD_CAPTION_TIMING,
-        "video_layout",
+        SETTINGS_VERSION_KEY,
     }
 )
+RETIRED_VIDEO_KEYS = frozenset(
+    {
+        "subtitles",
+        "subtitle_size",
+        "subtitle_width",
+        "video_layout",
+        "video_lines_shown",
+        "video_timing_explained",
+    }
+)
+"""The retired Video mode's settings (polyglotic-hq 2401), among `RETIRED`."""
+RETIRED = frozenset(
+    {
+        # the presets (polyglotic-hq 556, 587, 638)
+        "preset",
+        "preset_values",
+        "preset_names",
+        "preset_parents",
+        "own_presets",
+        "built_ins",
+        # every timing but Instant, with its playout and display
+        "caption_mode_chosen",
+        "caption_timing",
+        "steady_newest_word",
+        "steady_two_zones",
+        "steady_cards",
+        "steady_words_ahead",
+        "caption_path",
+        "translation_after",
+        *RETIRED_VIDEO_KEYS,
+    }
+)
+"""Settings 0.2.0 retired with the presets, every timing but Instant and
+Video (polyglotic-hq DECISIONS #325, 2401; 1663's rule, its map's section
+1): never removed from the file and never checked. Each is a key
+`AppSettings` doesn't know, so `Settings` keeps it as filed - the presets'
+maps whole - and writes it back on every save, for a rollback. Only a file
+on another preset than Everyday is read, for Everyday's values as saved
+(`_on_everyday`)."""
+EVERYDAY = "everyday"
+"""The one setup 0.2.0 keeps: 0.1.x's Everyday preset, on Instant (the
+founder, 2026-12-06: "Basically just want everyday mode left over on
+instant")."""
+PRESET_HELD = (
+    "show_original",
+    "show_translation",
+    "show_language",
+    "show_source",
+    "fade_after",
+    "word_links",
+    "quiet_view",
+    "reading_lines",
+    "japanese_reading",
+    "reading_past",
+    "marks_off",
+    "common_words_only",
+    "opacity",
+    "original_color",
+    "translation_color",
+    "background_color",
+    "caption_edge",
+    "caption_weight",
+    "caption_contrast",
+    "caption_vibrance",
+    "long_lines",
+    "lyrics",
+    "preset_languages",
+    "preset_second_languages",
+    "my_speech",
+)
+"""The settings a 0.1.x preset held that 0.2.0 still has (0.1.x's
+`use_presets.PRESET_SETTINGS` less the retired timings). Choosing a preset
+copied its values into these flat settings, so a file on another preset
+reads them from Everyday's instead (`_on_everyday`)."""
+ROLLBACK_MARKERS: Mapping[str, object] = {"preset": "everyday", "built_ins": 7}
+"""Two retired keys a file without them is saved with, as 0.1.x's writer
+saved every file (its default preset, its built-ins' version 7): the last
+release then reads the file as one of its own, the flat values Everyday's
+as edited - never as one from before the presets, which it would move into
+a Custom preset with its older defaults (a fade after 4 s for "never").
+A file's own `built_ins` is kept as filed; its preset is always saved as
+Everyday (`saved_file`; polyglotic-hq 2301)."""
 _LEGACY_KEYS = frozenset((*LETTERS, *DIGITS, *FUNCTION_KEYS, *EDITING, *OTHER_KEYS))
 """Non-modifier keys 0.1.12's `DictationKey.parse` knew (before punctuation
 and media keys were added in 0.1.13)."""
-_HOTKEY_NAMES = frozenset(h.value for h in Hotkey)
-BUILT_INS = 7
+_HOTKEY_NAMES = frozenset(h.value for h in Hotkey) | RETIRED_HOTKEYS
+"""Every hotkey's name a file may hold: today's and the retired ones."""
 CAPTION_LAB_VERSION = 2
 """Version 2 expresses Older captions as retained WCAG contrast, not paint alpha."""
 FOLLOW_DEFAULT = (
@@ -203,7 +262,6 @@ FOLLOW_DEFAULT = (
     "live_update_interval",
     "max_wait_for_text",
     "text_settles_after",
-    "steady_words_ahead",
     "reading_lines",
     "interface_text_size",
     "reading_colour",
@@ -218,9 +276,7 @@ FOLLOW_DEFAULT = (
 the PC plays should be [the default]"); the quiet view's blue words, words
 at your edge ticked for a new learner (496, 503); the live-update
 interval, 1.0 s since polyglotic-hq 494 (DECISIONS.md #211; 1.5 before:
-`OLD_LIVE_DEFAULT`, never counted as changed); Steady's words ahead,
-drawn faint since polyglotic-hq 554 (the user, 2026-11-20: "Default faint
-ahead"); and the reading lines, on
+`OLD_LIVE_DEFAULT`, never counted as changed); and the reading lines, on
 over every language but the learner's own (the user, 2026-11-18: "default
 pinyin/script assistance on for next release"; polyglotic-hq 511) - in a
 file from before the record too, where none were on (`[]`, what an
@@ -282,7 +338,8 @@ class AppSettings:
     # no captions until the learner turns it on
     lyrics: bool = False
     preset_languages: dict[str, dict[str, str]] = field(default_factory=dict)
-    """The preset's language choices by window key. Missing fields follow
+    """Each window's language choices by its key, as the windows' language
+    menus save them (named for the presets that once held them). Missing fields follow
     the window's saved choices. An empty string means Detect or Original only."""
     preset_second_languages: dict[str, str] = field(default_factory=dict)
     """Second languages by translation language. An empty string leaves the line as is."""
@@ -359,38 +416,8 @@ class AppSettings:
     # moved from their defaults; {} untouched (polyglotic-hq 284)
     caption_lab: dict[str, object] = field(default_factory=dict)
     caption_lab_version: int = CAPTION_LAB_VERSION
-    # the caption mode the learner chose - Steady, Whole captions, Instant
-    # or Calm (a core.listening.timing.CaptionMode's value: "words",
-    # "steady", "live", "calm"). None until they choose: the default
-    # (`default_caption_mode`, Steady: desktop decision 0246), which can
-    # change for everyone who hasn't chosen. A stored "preview" (Quick
-    # preview, retired) is read as Steady. Saved as `caption_timing` too,
-    # the key versions before 176 read
-    caption_mode_chosen: str | None = None
     long_lines: str = LongLines.GROUPED.value
-    # Steady's newest word: shown too, a quarter second sooner (the
-    # playout's `EAGER_DELAY_SEC`), not held back until the next live
-    # update confirms it (polyglotic-hq 526, DECISIONS #233)
-    steady_newest_word: bool = False
-    # Steady's two zones (decision 0251): the live lines below and the
-    # settled transcript above; off: one list of captions, as the other
-    # modes show them
-    steady_two_zones: bool = True
-    # Steady's card stack (decision 0260): each line a card that never
-    # changes shape, the stack moved in one glide. It takes the two zones'
-    # place; off: the two zones, or the one list
-    steady_cards: bool = True
-    # what is read first in a paced mode (core.listening.playout's
-    # `ReadingPath`): "follow", "acquisition" or "both"; and Acquisition's
-    # seconds between a clause and its translation (decision 0253)
-    caption_path: str = "both"
-    translation_after: float = TRANSLATION_AFTER_SEC
-    # Steady's words ahead (karaoke): the words waiting for their moment
-    # drawn faint - "none", "waiting", or "all" (the newest word too);
-    # core.listening.playout's `Ahead`. Faint ahead by default, followed
-    # until changed (`FOLLOW_DEFAULT`; "none" until polyglotic-hq 554)
-    steady_words_ahead: str = "waiting"
-    # seconds, with Live updates; follows the default until changed
+    # seconds, with Instant; follows the default until changed
     # (`FOLLOW_DEFAULT`; 1.5 until polyglotic-hq 494)
     live_update_interval: float = LIVE_UPDATE_INTERVAL_SEC
     # the longest wait for text, in every caption mode: speech never runs
@@ -420,11 +447,9 @@ class AppSettings:
     # 555). Saved with every file since, so a learner who chooses it again
     # keeps it
     language_links_chosen: bool = True
-    # the learning load's rules for each language learned, by its code
-    # (core.learning.load.LoadRules, read leniently): its size, the meetings
-    # a stage, what counts as one, the most in a colour. Only what was
-    # chosen; {} none. Whether the mode is on is the Lab's (`caption_lab`'s
-    # "load": polyglotic-hq 324)
+    # the learning load's rules for each language learned, by its code, as
+    # versions before 0.2.0 kept them: the load went with Learning's card
+    # (1872, DECISIONS #301), and what a file has here stays, unread
     learning_load: dict[str, dict[str, object]] = field(default_factory=dict)
     # where each language learned goes back to on Learning's Reset after
     # "Mark the first N words known" (core.learning.first_known.Before, read
@@ -482,8 +507,6 @@ class AppSettings:
     # the tray said once that closing the main window keeps the app running
     # there (polyglotic-hq 135, finding 10): never again on this PC
     tray_note_shown: bool = False
-    # Requested Video timings and the substitutions already explained on this PC.
-    video_timing_explained: dict[str, str] = field(default_factory=dict)
     # the main window's size (width, height) as the learner left it, opened
     # at again - kept to the screen and its minimum (polyglotic-hq 586);
     # None: the usual first size
@@ -498,6 +521,10 @@ class AppSettings:
     # Home's line asking for the level (the first run doesn't: polyglotic-hq
     # 293) was answered Not now - never again; setting the level ends it too
     level_line_dismissed: bool = False
+    # Home's notice of the alpha's end was dismissed for this end date (as
+    # the server wrote it): hidden until then; a new date is a new notice
+    # (polyglotic-hq 1353, 2064)
+    alpha_notice_dismissed_until: str | None = None
     # the version whose release notes the learner has seen: Home's What's
     # new card shows each newer version's after an update, until it's
     # closed; a fresh install starts at its own (polyglotic-hq 345,
@@ -571,6 +598,17 @@ class AppSettings:
     # each hotkey's scope (polyglotic-hq 966), by its name: "app" (In
     # Polyglotic's windows) or "everywhere"; missing uses `default_scope(key)`
     hotkey_scopes: dict[str, str] = field(default_factory=dict)
+    # 0.2.0's keys, kept apart from `hotkeys` so 0.1.x (which refuses that
+    # whole map for one name it doesn't know) never meets them, and carries
+    # them unchanged as keys it doesn't know (1801 DEEP-3, decision 3; RULES
+    # #8). Each window key by its window action's name
+    # (`core.listening.window_actions.WindowAction`: "find", "side_panel",
+    # "open"...), each line key by its name (`core.listening.line_keys.
+    # LineKey`: "save", "copy"...): a DictationKey as kept, or "" for none; a
+    # name not in them has its default. `line_keys_on`: the Line keys switch.
+    window_keys: dict[str, str] = field(default_factory=dict)
+    line_keys: dict[str, str] = field(default_factory=dict)
+    line_keys_on: bool = True
     # Type what they said (669) keeps the former re-speaking binding. An
     # empty binding shares the dictation key using the tap-then-hold gesture.
     type_theirs: bool = True
@@ -580,38 +618,11 @@ class AppSettings:
     """The last accepted own key, retained while one key for both is used."""
     # Developer-only opt-in to the former microphone behaviour on that binding.
     legacy_respeaking: bool = False
-    # presets for use cases (polyglotic-hq 556, decision 0264; `use_presets`):
     # what each caption shows beside `show_original` - its translation, or
-    # none in every window ("Original only", the presets' Show); Video's
-    # subtitle place - every caption window at the bottom centre of its
-    # screen, `subtitle_width` of it wide, its text `subtitle_size` of its
-    # height, two lines tall, each window's own place kept for after; and my speech in
+    # none in every window ("Original only", once the presets' Show); and my speech in
     # every window (True), in none (False) or as each window has it (None)
     show_translation: bool = True
-    subtitles: bool = False
-    subtitle_size: float = SUBTITLE_SIZE
-    subtitle_width: float = SUBTITLE_WIDTH
-    video_lines_shown: int = field(default_factory=lambda: VIDEO_LINES.value)
     my_speech: bool | None = None
-    # the preset chosen: "everyday" (the base, a new install's),
-    # "conversation", "video", "learning", "custom" (a setup from before
-    # presets) or one of `own_presets` ("own1"...); each preset's own
-    # changes by its key, as saved - only what differs from what it would
-    # have; the settings above are the windows', which may hold changes the
-    # chosen one hasn't saved (587, `use_presets.edits`); a
-    # preset's name where the learner renamed it, an own one's always (on
-    # this PC only); Custom and the learner's own presets' keys
-    preset: str = "everyday"
-    preset_values: dict[str, dict[str, object]] = field(default_factory=dict)
-    preset_names: dict[str, str] = field(default_factory=dict)
-    preset_parents: dict[str, str] = field(default_factory=dict)
-    """Each saved preset's built-in parent key ("video", "learning"...), so
-    Save as new keeps its parent's timing recommendation (638)."""
-    own_presets: tuple[str, ...] = ()
-    # the built-in presets' version these settings follow (`BUILT_INS`): a
-    # file from before one changed a built-in's value moves the chosen one,
-    # untouched, to its new value on reading (`use_presets.BUILT_IN_BEFORE`)
-    built_ins: int = BUILT_INS
     # the settings changed on this PC since this record began (0.1.8), by
     # name - by the learner, or by the app for them: a switch that follows
     # the app's default (`FOLLOW_DEFAULT`) and isn't here takes the default
@@ -621,43 +632,11 @@ class AppSettings:
 
     @property
     def caption_mode(self) -> CaptionMode:
-        """The timing in use, shared by capture, playout and the windows."""
-        mode = self.requested_caption_mode
-        return offered(Use.WATCHING).nearest(mode) if self.video_timing else mode
-
-    @property
-    def video_timing(self) -> bool:
-        """Video's supported timings also apply to presets that kept its layout."""
-        return self.subtitles or self.preset == Use.WATCHING
-
-    @property
-    def requested_caption_mode(self) -> CaptionMode:
-        """The learner's preference, kept even when Video uses its fallback."""
-        if self.caption_mode_chosen is None:
-            return default_caption_mode()
-        return CaptionMode(self.caption_mode_chosen)
-
-    @property
-    def playout_rules(self) -> PlayoutRules:
-        """How the paced modes' words are played out (Steady and Calm):
-        the newest word held back and 1.75 s behind, or shown too and
-        1.5 s behind; the words ahead; Calm's established words only."""
-        eager = self.steady_newest_word
-        return PlayoutRules(
-            delay=EAGER_DELAY_SEC if eager else DELAY_SEC,
-            hold_back=0 if eager else 1,
-            ahead=Ahead(self.steady_words_ahead),
-            established_only=self.caption_mode is CaptionMode.CALM,
-            translation_after=self.translation_after if self.acquisition else 0.0,
-        )
-
-    @property
-    def acquisition(self) -> bool:
-        """Acquisition is the path, in a paced mode: what was said first."""
-        return (
-            self.caption_mode.paced
-            and self.caption_path == ReadingPath.ACQUISITION.value
-        )
+        """The timing in use, shared by capture and the windows: Instant,
+        the one timing since 0.2.0 (polyglotic-hq DECISIONS #325). A file's
+        retired timing (`caption_mode_chosen`, `caption_timing`) stays on
+        disk, unread (`RETIRED`)."""
+        return CaptionMode.INSTANT
 
     def second_language_of(self, target: str) -> str | None:
         """The language `target`'s lines already in it are translated into
@@ -692,8 +671,8 @@ class AppSettings:
         )
 
     def choices_for(self, code: str) -> LanguageChoices:
-        """What the learner chose for the language `code` (its learning
-        window's size); the defaults where nothing was."""
+        """What the learner chose for the language `code` (its word
+        links); the defaults where nothing was."""
         return LanguageChoices.from_stored(self.language_choices.get(code))
 
     def reset_point(self, code: str) -> Before | None:
@@ -702,20 +681,6 @@ class AppSettings:
         stored = self.known_reset.get(code)
         return Before.from_stored(stored) if stored is not None else None
 
-    def load_rules_for(self, code: str) -> LoadRules | None:
-        """The learning load's rules for the language `code` - the
-        defaults where nothing was chosen - or None while the Lab's mode is
-        off (polyglotic-hq 324)."""
-        if self.caption_lab.get("load") is not True and not self.load_chosen:
-            return None
-        return load_rules_from(self.learning_load.get(code))
-
-    @property
-    def load_chosen(self) -> bool:
-        """The quiet view shows the learning load's words in blue (477): the
-        load is kept up, as with the Lab's mode on, without its colours."""
-        return ChosenWords.LOAD.value in self.quiet_words
-
     @property
     def word_introductions(self) -> WordIntroductions:
         """How many new words captions point out (the Lab's choice)."""
@@ -723,15 +688,14 @@ class AppSettings:
 
     @property
     def live_interval(self) -> float | None:
-        """The live-update interval the caption mode follows (None: none)."""
-        return self.caption_mode.live_update_interval(self.live_update_interval)
+        """The live-update interval Instant follows (None: none)."""
+        return self.live_update_interval
 
     def to_stored(self) -> dict[str, object]:
         values = asdict(self)
         # Kept readable in `AppSettings` for old files, but live translation
         # is no longer a choice and a false value must never be written.
         values.pop("translate_live")
-        values["video_layout"] = 2  # Instant now wraps. Older "live" meant Scrolling.
         values["targets"] = list(self.targets)
         values["spelling_hints"] = list(self.spelling_hints)
         values["apps"] = list(self.apps)
@@ -743,11 +707,6 @@ class AppSettings:
         values["better_voice_quiet"] = list(self.better_voice_quiet)
         values["no_second_language"] = list(self.no_second_language)
         values["changed"] = list(self.changed)
-        values["own_presets"] = list(self.own_presets)
-        values["preset_values"] = {
-            k: {name: list(v) if isinstance(v, tuple) else v for name, v in own.items()}
-            for k, own in self.preset_values.items()
-        }
         # Keep legacy key fields strictly 0.1.12-valid so a rollback never makes
         # 0.1.12 reject the whole `hotkeys` map or reset hold keys (977).
         values["hotkeys"] = {
@@ -775,8 +734,7 @@ class AppSettings:
         else:
             values["last_respeak_key"] = DEFAULT_RESPEAK_KEY
             values[LAST_RESPEAK_V2] = self.last_respeak_key
-        # what versions before 176 read: the mode followed, chosen or not
-        values[OLD_CAPTION_TIMING] = self.requested_caption_mode.value
+        values[SETTINGS_VERSION_KEY] = SETTINGS_VERSION
         return values
 
     @classmethod
@@ -823,6 +781,14 @@ class AppSettings:
                 and (valid := as_valid(name, value, getattr(defaults, name)))
                 is not None
             }
+        # 0.2.0's keys are read entry by entry: one read wrong loses only
+        # itself (1801 DEEP-3), unlike `hotkeys`
+        for name, known in (
+            ("window_keys", _WINDOW_KEY_NAMES),
+            ("line_keys", _LINE_KEY_NAMES),
+        ):
+            if name in found:
+                found[name] = _kept_keys(found[name], known)
         # The retired switch remains a readable dataclass field for callers
         # opening old files, but its stored value has no effect.
         found.pop("translate_live", None)
@@ -875,7 +841,7 @@ class AppSettings:
         # an untouched 3 follows today's quicker defaults.
         for name in ("max_wait_for_text", "text_settles_after"):
             if (
-                found.get("built_ins", 0) < 7
+                _before_built_ins_7(stored)
                 and name in found
                 and found[name] != 3.0
                 and name not in changed
@@ -1038,10 +1004,11 @@ def language_choices_changes(
     value: AppSettings, code: str, choices: LanguageChoices
 ) -> dict[str, object]:
     """The settings change that keeps `choices` for the language `code`:
-    the other languages' as they are, and no entry for one with nothing
-    chosen."""
+    the other languages' as they are, what this version doesn't read for
+    `code` too (an older version's window), and no entry for one with
+    nothing kept."""
     kept = {k: dict(v) for k, v in value.language_choices.items() if k != code}
-    stored = choices.to_stored()
+    stored = choices.kept_with(value.language_choices.get(code))
     if stored:
         kept[code] = stored
     return {"language_choices": kept}
@@ -1086,7 +1053,6 @@ _TUPLES = (  # stored as lists
     "reading_lines",
     "quiet_words",
     "changed",
-    "own_presets",
     "main_window_size",
     "history_never_keep_from",
 )
@@ -1103,11 +1069,22 @@ def _old_text_size(as_filed: Mapping[str, object]) -> str | None:
     return OLD_TEXT_SIZES.get(old) if isinstance(old, str) else None
 
 
+def _before_built_ins_7(stored: Mapping[str, object]) -> bool:
+    """A file saved before the longest wait and the settle time followed
+    today's defaults: neither this version's (`SETTINGS_VERSION_KEY`) nor
+    one whose presets were at version 7 (`built_ins`, kept on disk and
+    otherwise not read)."""
+    if SETTINGS_VERSION_KEY in stored:
+        return False
+    built = stored.get("built_ins", 0)
+    return not (isinstance(built, int) and not isinstance(built, bool) and built >= 7)
+
+
 def _at_old_default(name: str, as_filed: Mapping[str, object]) -> bool:
     """A setting a file without the record of changes holds at a default
     that can't have been a choice: the live-update interval at 1.5 s, which
-    every version before the record saved, chosen or not
-    (`_mode_from_interval`) - so it follows today's (1.0 s, polyglotic-hq
+    every version before the record saved, chosen or not - so it follows
+    today's (1.0 s, polyglotic-hq
     494); and the panel at 72 %, saved by every version before 584 - so
     it follows today's 88 %."""
     if name == "respeak_key":
@@ -1179,24 +1156,12 @@ def _wcag_contrast(first: str, second: str) -> float:
 
 
 def _migrate_caption_labs(found: dict[str, object]) -> None:
-    """Apply caption Lab version 2 to the flat look and preset-carried looks."""
+    """Apply caption Lab version 2 to the flat look. The presets' maps are
+    kept on disk as they are and not read (`RETIRED`)."""
     version = found.get("caption_lab_version", 1)
     if isinstance(version, int) and not isinstance(version, bool) and version >= 2:
         return
     found["caption_lab"] = _contrast_older(found.get("caption_lab", {}), found)
-    presets = found.get("preset_values")
-    if isinstance(presets, dict):
-        migrated: dict[object, object] = {}
-        for key, values in presets.items():
-            if isinstance(values, dict) and "caption_lab" in values:
-                own = dict(values)
-                own["caption_lab"] = _contrast_older(
-                    own["caption_lab"], {**found, **values}
-                )
-                migrated[key] = own
-            else:
-                migrated[key] = values
-        found["preset_values"] = migrated
     found["caption_lab_version"] = CAPTION_LAB_VERSION
 
 
@@ -1209,63 +1174,22 @@ def _migrated(stored: Mapping[str, object]) -> Mapping[str, object]:
     """What an older version stored, in today's settings: one app picked
     (`app_name`, before several could be) is `apps` with that app alone;
     overlays moved before there were position presets are where they
-    were put ("custom"); and the caption mode chosen, from versions that
-    kept the mode followed (`_caption_mode_chosen_from`) - Quick preview,
-    retired, read as Steady."""
+    were put ("custom"); the long-line choices 0.1.x named "carry" and
+    "ellipsis", by today's names; and a file on another preset, on
+    Everyday's values (`_on_everyday`)."""
     found = dict(stored)
+    _on_everyday(found)
     _migrate_caption_labs(found)
     old = found.get("app_name")
     if "apps" not in found and isinstance(old, str):
         found["apps"] = [old]
     if "overlay_position" not in found and found.get("overlay_geometry"):
         found["overlay_position"] = "custom"
-    if "caption_mode_chosen" not in found:
-        found["caption_mode_chosen"] = _caption_mode_chosen_from(found)
-    if found["caption_mode_chosen"] == CaptionMode.PREVIEW.value:
-        # Quick preview is retired: who chose it is on Steady (decision 0246)
-        found["caption_mode_chosen"] = CaptionMode.STEADY.value
-    # The old bottom-centred subtitle renderer was also kept by presets
-    # copied from Video. Whole captions remains valid in the other layouts.
-    parents = found.get("preset_parents")
-
-    def was_video(key: object, values: Mapping[str, object]) -> bool:
-        subtitles = values.get("subtitles")
-        return (
-            key == "video"
-            or subtitles is True
-            or (
-                subtitles is None
-                and isinstance(key, str)
-                and isinstance(parents, dict)
-                and parents.get(key) == "video"
-            )
-        )
-
-    def caption_settings(
-        key: object, values: Mapping[str, object]
-    ) -> Mapping[str, object]:
-        long_lines = values.get("long_lines")
-        if long_lines == "carry":
-            values = {**values, "long_lines": LongLines.GROUPED.value}
-        elif long_lines == "ellipsis":
-            values = {**values, "long_lines": LongLines.DISPLAY_NEW_LINES.value}
-        mode = values.get("caption_mode_chosen")
-        if mode == "delayed_translation":
-            return {**values, "caption_mode_chosen": CaptionMode.INSTANT.value}
-        if was_video(key, values):
-            if mode == CaptionMode.WHOLE.value:
-                return {**values, "caption_mode_chosen": CaptionMode.INSTANT.value}
-            if mode == CaptionMode.INSTANT.value and found.get("video_layout") != 2:
-                return {**values, "caption_mode_chosen": CaptionMode.SCROLLING.value}
-        return values
-
-    found = dict(caption_settings(found.get("preset"), found))
-    presets = found.get("preset_values")
-    if isinstance(presets, dict):
-        found["preset_values"] = {
-            key: caption_settings(key, values) if isinstance(values, dict) else values
-            for key, values in presets.items()
-        }
+    long_lines = found.get("long_lines")
+    if long_lines == "carry":
+        found["long_lines"] = LongLines.GROUPED.value
+    elif long_lines == "ellipsis":
+        found["long_lines"] = LongLines.DISPLAY_NEW_LINES.value
     old_link_words = found.get(OLD_LINK_WORDS)
     if isinstance(old_link_words, bool):  # 0.1.7's previews: one for both (431)
         # off stays off, now that both are on by default (446)
@@ -1274,39 +1198,41 @@ def _migrated(stored: Mapping[str, object]) -> Mapping[str, object]:
     return found
 
 
-def _caption_mode_chosen_from(stored: Mapping[str, object]) -> str | None:
-    """The caption mode chosen, for settings saved by a version before 176
-    (polyglotic-hq project 176). Those kept the mode followed
-    (`caption_timing`), Steady by default, and saved it whether it was
-    chosen or not - so Quick preview and Live updates were chosen, and
-    Steady, or anything not valid, wasn't: it follows today's default.
-    Settings from before there were modes have only a live-update interval
-    (`_mode_from_interval`)."""
-    old = stored.get(OLD_CAPTION_TIMING)
-    if OLD_CAPTION_TIMING not in stored:
-        return _mode_from_interval(stored.get("live_update_interval", OLD_LIVE_DEFAULT))
-    if old in (CaptionMode.PREVIEW.value, CaptionMode.INSTANT.value):
-        return str(old)
-    return None
-
-
-def _mode_from_interval(interval: object) -> str | None:
-    """The caption mode chosen, for settings saved before there were modes,
-    from their live-update interval. Every version saved the interval, so a
-    changed one is the only sign of a choice: the old default (1.5s) - or
-    anything not valid - wasn't one; Off (None: finished captions only) was,
-    and Steady is the nearest mode to it; any other interval was chosen, so
-    it stays, with Live updates."""
-    if interval is None:
-        return CaptionMode.WHOLE.value
-    if (
-        isinstance(interval, int | float)
-        and not isinstance(interval, bool)
-        and interval != OLD_LIVE_DEFAULT
-        and LIVE_INTERVALS[0] <= interval <= LIVE_INTERVALS[1]
-    ):
-        return CaptionMode.INSTANT.value
-    return None
+def _on_everyday(found: dict[str, object]) -> None:
+    """A file on another preset than Everyday - a built-in or one of the
+    learner's own - lands on Everyday's values as last saved: its own
+    changes (`preset_values["everyday"]`, only read) over the app's
+    defaults, the record of changes naming the ones it saved and no other
+    preset setting that follows the default, as 0.1.x's `chosen` did. The
+    presets' maps stay as filed (`RETIRED`; polyglotic-hq 2301, the founder,
+    2026-12-06)."""
+    preset = found.get("preset")
+    if not isinstance(preset, str) or preset == EVERYDAY:
+        return
+    maps = found.get("preset_values")
+    saved = maps.get(EVERYDAY) if isinstance(maps, Mapping) else None
+    everyday = (
+        {k: v for k, v in saved.items() if k in PRESET_HELD}
+        if isinstance(saved, Mapping)
+        else {}
+    )
+    for name in PRESET_HELD:
+        if name in everyday:
+            found[name] = everyday[name]
+        else:
+            found.pop(name, None)
+    changed = found.get("changed")
+    if isinstance(changed, list | tuple):
+        following = {
+            name
+            for name in PRESET_HELD
+            if name in FOLLOW_DEFAULT and name not in everyday
+        }
+        kept = [name for name in changed if name not in following]
+        found["changed"] = [
+            *kept,
+            *(n for n in everyday if n in FOLLOW_DEFAULT and n not in kept),
+        ]
 
 
 def _valid(name: str, value: object, default: object) -> object:
@@ -1383,7 +1309,7 @@ def _is_legacy_hotkey(name: str, text: str) -> bool:
     key = DictationKey.parse(text)
     if key is None or key.key is None or key.key not in _LEGACY_KEYS:
         return False
-    if Hotkey(name) is Hotkey.LIVE and key == LIVE_SPACE:
+    if name == Hotkey.LIVE.value and key == LIVE_SPACE:
         return True
     return refusal(key, typing_in_app=False) is None
 
@@ -1397,6 +1323,8 @@ def _hotkeys(value: object) -> bool:
     for name, text in value.items():
         if name not in _HOTKEY_NAMES or not isinstance(text, str):
             return False
+        if name in RETIRED_HOTKEYS:  # kept as filed, never bound
+            continue
         key = DictationKey.parse(text) if text else None
         if text and (
             key is None or hotkey_refusal(key, hotkey=Hotkey(name)) is not None
@@ -1410,9 +1338,31 @@ def _hotkey_scopes(value: object) -> bool:
     to "app" or "everywhere"."""
     if not isinstance(value, dict):
         return False
-    names = {h.value for h in Hotkey}
+    names = _HOTKEY_NAMES
     valid_scopes = {s.value for s in HotkeyScope}
     return all(name in names and scope in valid_scopes for name, scope in value.items())
+
+
+_WINDOW_KEY_NAMES = frozenset(a.value for a in WindowAction)
+_LINE_KEY_NAMES = frozenset(k.value for k in LineKey)
+
+
+def _kept_keys(value: Mapping[str, object], names: frozenset[str]) -> dict[str, str]:
+    """The entries of a map of 0.2.0's keys (`window_keys`, `line_keys`)
+    that can be kept, each on its own: a name in `names` to "" (none) or a
+    key the hotkeys' rule doesn't refuse (`hotkeys.refusal`: a modifier
+    alone). Window actions have no key rule of their own
+    (`window_actions.resolve` only decides at a press), so theirs is the
+    hotkeys' one. One entry read wrong loses only itself."""
+    kept: dict[str, str] = {}
+    for name, text in value.items():
+        if name not in names or not isinstance(text, str):
+            continue
+        key = DictationKey.parse(text) if text else None
+        if text and (key is None or hotkey_refusal(key) is not None):
+            continue
+        kept[name] = text
+    return kept
 
 
 def _languages(value: object) -> bool:
@@ -1449,52 +1399,6 @@ def _text_map(value: object, valid: Callable[[str], bool]) -> bool:
     )
 
 
-def load_rules_from(stored: object) -> LoadRules:
-    """A language's learning load rules as the settings keep them: anything
-    missing or not valid takes its default."""
-    if not isinstance(stored, dict):
-        return LoadRules()
-    default = LoadRules()
-
-    def count(name: str, least: int, most: int, otherwise: int) -> int:
-        value = stored.get(name)
-        if isinstance(value, bool) or not isinstance(value, int):
-            return otherwise
-        return value if least <= value <= most else otherwise
-
-    counting = stored.get("counting")
-    return LoadRules(
-        size=count("size", MIN_SIZE, MAX_SIZE, default.size),
-        step=count("step", 1, 50, default.step),
-        counting=Counting(counting)
-        if isinstance(counting, str) and counting in set(Counting)
-        else default.counting,
-        stage_limit=count("limit", 0, MAX_SIZE, default.stage_limit),
-    )
-
-
-def load_rules_changes(
-    value: AppSettings, code: str, rules: LoadRules
-) -> dict[str, object]:
-    """The settings change that keeps `rules` for the language `code`'s
-    learning load: only what differs from the defaults, the other
-    languages' as they are."""
-    default = LoadRules()
-    stored: dict[str, object] = {}
-    if rules.size != default.size:
-        stored["size"] = rules.size
-    if rules.step != default.step:
-        stored["step"] = rules.step
-    if rules.counting is not default.counting:
-        stored["counting"] = rules.counting.value
-    if rules.stage_limit != default.stage_limit:
-        stored["limit"] = rules.stage_limit
-    kept = {k: dict(v) for k, v in value.learning_load.items() if k != code}
-    if stored:
-        kept[code] = stored
-    return {"learning_load": kept}
-
-
 def _choices_map(value: object) -> bool:
     """Languages' codes, each to a map of its choices (read leniently by
     `LanguageChoices.from_stored`: one value not valid loses only itself)."""
@@ -1518,6 +1422,7 @@ def _geometry(value: object) -> bool:
 
 
 _CHECKS: dict[str, Callable[[object], bool]] = {
+    "alpha_notice_dismissed_until": _text_or_none,
     "history_keep_for": lambda v: (
         isinstance(v, int) and not isinstance(v, bool) and v in {-1, 0, 7, 30}
     ),
@@ -1544,6 +1449,10 @@ _CHECKS: dict[str, Callable[[object], bool]] = {
     "dictation_key": lambda v: _hold_key(v, typing_in_app=True),
     "hotkeys": _hotkeys,
     "hotkey_scopes": _hotkey_scopes,
+    # a map, read entry by entry in `from_stored` (`_kept_keys`)
+    "window_keys": lambda v: isinstance(v, dict),
+    "line_keys": lambda v: isinstance(v, dict),
+    "line_keys_on": lambda v: isinstance(v, bool),
     "preset_languages": _preset_languages,
     "preset_second_languages": _language_map,
     "respeak_key": lambda v: v == "" or _hold_key(v),
@@ -1595,11 +1504,7 @@ _CHECKS: dict[str, Callable[[object], bool]] = {
     "language_choices": lambda v: _choices_map(v),
     "learning_load": lambda v: _choices_map(v),
     "known_reset": lambda v: _choices_map(v),
-    "caption_mode_chosen": lambda v: v is None or v in {m.value for m in CaptionMode},
     "long_lines": lambda v: isinstance(v, str) and v in LongLines,
-    "steady_words_ahead": lambda v: v in {a.value for a in Ahead},
-    "caption_path": lambda v: v in {p.value for p in ReadingPath},
-    "translation_after": _number_in(*TRANSLATION_AFTER_RANGE),
     "live_update_interval": _number_in(*LIVE_INTERVALS),
     "max_wait_for_text": _number_in(*MAX_WAIT_RANGE),
     "text_settles_after": _number_in(*SETTLE_RANGE),
@@ -1627,25 +1532,11 @@ _CHECKS: dict[str, Callable[[object], bool]] = {
     ),
     "source_colors": lambda v: _text_map(v, lambda c: bool(_COLOR.fullmatch(c))),
     "spelling_hints": _languages,  # a list of strings
-    "video_timing_explained": lambda v: _text_map(v, lambda mode: mode in CaptionMode),
     "app_capture_fell_back": lambda v: _text_map(v, lambda text: len(text) <= 100),
     # read whole by core.listening.maintenance.from_stored, which refuses the rest
     "maintenance": lambda v: isinstance(v, dict) and len(v) <= 3,
     "changed": _languages,  # a list of settings' names
-    # presets (556): each value read leniently where it's used (`use_presets`)
-    "subtitle_size": _number_in(*SUBTITLE_SIZES),
-    "subtitle_width": _number_in(*SUBTITLE_WIDTHS),
-    "video_lines_shown": lambda v: type(v) is int and v in VIDEO_LINE_CHOICES,
     "my_speech": lambda v: v is None or isinstance(v, bool),
-    "preset": lambda v: isinstance(v, str) and 0 < len(v) <= 20,
-    "built_ins": lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 1,
-    "preset_values": lambda v: (
-        isinstance(v, dict)
-        and all(isinstance(k, str) and isinstance(own, dict) for k, own in v.items())
-    ),
-    "preset_names": lambda v: _text_map(v, lambda name: len(name) <= 100),
-    "preset_parents": lambda v: _text_map(v, lambda parent: 0 < len(parent) <= 20),
-    "own_presets": _languages,  # their keys: "own1"...
 }
 
 # The fields captured by Settings > Look's reversible recommended looks.
@@ -1717,6 +1608,15 @@ def with_changed(before: AppSettings, after: AppSettings) -> AppSettings:
     return replace(after, changed=(*after.changed, *moved)) if moved else after
 
 
+def saved_file(unknown: Mapping[str, object], value: AppSettings) -> dict[str, object]:
+    """What a save writes: the keys this version doesn't know as they were
+    (`RETIRED`, a newer version's), over `ROLLBACK_MARKERS`, under today's
+    settings. Its preset is always Everyday, the one 0.2.0 has, whose
+    values the flat settings are (`_on_everyday`): a rollback opens on it,
+    every other preset still in the maps as filed."""
+    return {**ROLLBACK_MARKERS, **unknown, "preset": EVERYDAY, **value.to_stored()}
+
+
 class Settings(QObject):
     """The current settings: every change saved and announced."""
 
@@ -1728,19 +1628,11 @@ class Settings(QObject):
         super().__init__(parent)
         self._store = store
         stored = store.load() if store else {}
-        # the presets read beside (polyglotic-hq 556): Custom chosen in a file
-        # from before them, the chosen one's changes from the settings
-        from polyglotic_desktop.ui import use_presets  # it builds on this module
-
-        read = AppSettings.from_stored(stored)
-        self.value = use_presets.from_flat(
-            use_presets.follow_reading_defaults(read, stored),
-            before_presets="preset" not in stored,
-            built_ins=read.built_ins if "built_ins" in stored else 1,
-        )
-        # keys this version doesn't know (a newer version's, after a rollback)
-        # are kept on every save, so going back and forth loses nothing
-        # (polyglotic-hq project 107, 104's G11)
+        self.value = AppSettings.from_stored(stored)
+        # keys this version doesn't know - a newer version's, after a
+        # rollback, or a retired setting's (`RETIRED`: the presets' maps
+        # among them, whole) - are kept on every save, so going back and
+        # forth loses nothing (polyglotic-hq project 107, 104's G11; 1663)
         known = {f.name for f in fields(AppSettings)} | _STORED_ONLY_KEYS
         self._unknown = {k: v for k, v in stored.items() if k not in known}
 
@@ -1770,19 +1662,13 @@ class Settings(QObject):
         self.change(new)
 
     def update_from_bar(self, **changes: object) -> None:
-        """Apply and save the fields picked on the bar in one settings write."""
-        from polyglotic_desktop.ui import use_presets
-
-        new = with_changed(self.value, replace(self.value, **changes))  # type: ignore[arg-type]
-        self.change(use_presets.saved_into(new, changes))
+        """Apply and save the fields picked on a caption window's bar in one
+        settings write."""
+        self.change(with_changed(self.value, replace(self.value, **changes)))  # type: ignore[arg-type]
 
     def change(self, new: AppSettings) -> None:
-        """The settings become `new`, saved in the file and announced. A
-        change to a preset setting is the windows' at once and leaves the
-        chosen preset edited until the learner saves it (polyglotic-hq 587,
-        decision 0283; `use_presets`). `update` for a few settings; a
-        preset's own steps (`use_presets.chosen`, `saved_into`...) hand the
-        whole value."""
+        """The settings become `new`, saved in the file and announced:
+        `update` for a few settings, or the whole value."""
         if new == self.value:
             return
         self.value = new
@@ -1796,5 +1682,5 @@ class Settings(QObject):
             if stored:
                 known = {f.name for f in fields(AppSettings)} | _STORED_ONLY_KEYS
                 self._unknown = {k: v for k, v in stored.items() if k not in known}
-            self._store.save({**self._unknown, **new.to_stored()})
+            self._store.save(saved_file(self._unknown, new))
         self.changed.emit()

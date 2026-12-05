@@ -1,6 +1,6 @@
-"""Learning load's colours: every word of a caption, and every square of
-the map, in a colour by how well the learner knows it (polyglotic-hq 489,
-decision 0226; `core.learning.known_chance`). Plain Python, no Qt.
+"""Learning load's colours: every word of a caption in a colour by how
+well the learner knows it (polyglotic-hq 489,
+decision 0226; `core.learning.knowing`). Plain Python, no Qt.
 
 - **Two palettes** (`Palette`): red to green, the user's ("every word has
   a colour ... red (or completely unknown) ... green (mastered word)"),

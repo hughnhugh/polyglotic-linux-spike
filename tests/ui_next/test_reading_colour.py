@@ -9,7 +9,7 @@ word link's colour / Custom"; the Word links group: "Colour the linked
 words too". Each saved; drawn in the link's colour, readable on every
 preset's panel. Offscreen, made-up captions and the sample CC-CEDICT."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from itertools import cycle
 
@@ -23,6 +23,7 @@ from PySide6.QtGui import (
     QPainter,
     QTextCharFormat,
     QTextLayout,
+    QTextLine,
 )
 from PySide6.QtWidgets import QApplication, QWidget
 from tests.budget_judge import sampled, within
@@ -630,3 +631,73 @@ def test_an_untouched_reading_colour_follows_the_new_grey_and_a_choice_stays() -
         {"reading_colour": "link", "changed": ["reading_colour"]}
     )
     assert chosen.reading_colour == ReadingColour.LINK.value
+
+
+# -- Grey readings drawn once a row (unit 1940; 1720's finding 1) ------------------------
+
+
+def grey_window(qapp: QApplication) -> CaptionWindow:
+    """The real caption window with pinyin, word links off and readings in
+    their default Grey (`read_window`'s), 150 captions: every row's
+    readings share one muted grey."""
+    window = read_window(qapp, LABS["lined-up"], 150)
+    MADE.append(window)
+    assert window.look.word_links is WordLinks.OFF
+    assert window.look.reading_colour is ReadingColour.GREY
+    return window
+
+
+def test_grey_readings_without_links_are_drawn_in_one_call_a_row(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Grey with no word link joining a reading gives every reading of a
+    row the same colour: the row is one `QTextLayout.draw`, not a
+    `QTextLine.draw` a reading with the pen changed each time (8-13 us a
+    reading, 150-300 in view). The deterministic twin of
+    `test_reading_lines_shown`'s timed `test_a_live_update_with_pinyin_is_within_a_new_captions_budget`."""
+    window = grey_window(qapp)
+    rows: list[Sequence[QColor | None]] = []
+    line_draws: list[int] = []
+    reading_draws: list[int] = []
+    draw_row = reading_lines.draw
+    draw_layout = QTextLayout.draw
+    draw_line = QTextLine.draw
+
+    def row(painter: QPainter, readings: object, *args: object) -> None:
+        colours = args[3] if len(args) > 3 else ()
+        rows.append(tuple(colours))  # type: ignore[arg-type]
+        draw_row(painter, readings, *args)  # type: ignore[arg-type]
+
+    def layout(drawn: QTextLayout, *args: object) -> None:
+        if any(drawn is kept[2] for kept in reading_lines._DRAWN.values()):
+            reading_draws.append(1)
+        draw_layout(drawn, *args)  # type: ignore[arg-type]
+
+    def line(drawn: QTextLine, *args: object) -> None:
+        line_draws.append(1)
+        draw_line(drawn, *args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(reading_lines, "draw", row)
+    monkeypatch.setattr(QTextLayout, "draw", layout)
+    monkeypatch.setattr(QTextLine, "draw", line)
+    window.canvas.repaint()
+    assert rows, "no reading row was drawn"
+    assert all(any(c is not None for c in colours) for colours in rows)  # Grey
+    assert line_draws == []
+    assert len(reading_draws) == len(rows)
+
+
+def test_one_colour_readings_paint_the_pixels_a_line_a_reading_did(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drawn in one call, a Grey row's readings are the same pixels as
+    drawn a line a reading: the window grabbed with every row forced
+    through the per-line path (no shared colour found) and then as it
+    draws them."""
+    window = grey_window(qapp)
+    with monkeypatch.context() as forced:
+        forced.setattr(reading_lines, "_shared", lambda *_: None)
+        a_line_each = window.canvas.grab().toImage()
+    once_a_row = window.canvas.grab().toImage()
+    assert a_line_each.size() == once_a_row.size()
+    assert a_line_each == once_a_row

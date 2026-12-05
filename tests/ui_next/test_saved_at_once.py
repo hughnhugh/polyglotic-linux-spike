@@ -64,7 +64,7 @@ def painted(monkeypatch: pytest.MonkeyPatch) -> Painted:
     found = Painted()
     paint = CaptionLayout.paint
 
-    def recorded(self, painter, line, laid, at, ink, marks=None):
+    def recorded(self, painter, line, laid, at, ink, marks=None, **kwargs):
         colours: set[str] = set()
         for index, row in enumerate(line.rows):
             for start, end, format_ in marks(line, index) if marks else ():
@@ -74,7 +74,7 @@ def painted(monkeypatch: pytest.MonkeyPatch) -> Painted:
                 ):
                     colours.add(format_.foreground().color().name())
         found.seen[(id(painter.device()), line.key)] = frozenset(colours)
-        return paint(self, painter, line, laid, at, ink, marks)
+        return paint(self, painter, line, laid, at, ink, marks, **kwargs)
 
     monkeypatch.setattr(CaptionLayout, "paint", recorded)
     return found
@@ -202,7 +202,8 @@ def drawn_at_once(
             id(transcript),
             {
                 line.key
-                for line in transcript.transcript.lines
+                for line, rect in transcript.placed
+                if rect.bottom() >= 0 and rect.top() <= transcript.height()
                 if any(WORD in row.text for row in line.rows)
             },
         )
@@ -291,12 +292,15 @@ def test_joined_columns_take_the_colour_at_once(
         shown.windows.join()
         joined = shown.windows.joined_window
         assert joined is not None
-        joined.setGeometry(100, 150, 1500, 420)
+        joined.setGeometry(100, 150, 900, 420)
         joined.show()
         qapp.processEvents()
+        transcript = shown.transcripts.shown["app"]
+        assert transcript.parentWidget() is joined
         for each in shown.windows.windows.values():
             each.canvas.repaint()
         pin(shown, qapp)
+        assert transcript.isVisible() and transcript.list.isVisible()
         card = shown.windows.card
         assert card is not None
         drawn_at_once(

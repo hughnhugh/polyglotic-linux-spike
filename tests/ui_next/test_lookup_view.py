@@ -13,7 +13,7 @@ from tests.lexicon.test_basic import SPANISH, FakeSplit
 from tests.lexicon.test_compounds import GERMAN
 from tools.dictionaries import kaikki, packs
 
-from polyglotic_desktop.core.learning.knowledge import Knowledge
+from polyglotic_desktop.core.learning.knowing import WordKnowledge
 from polyglotic_desktop.core.learning.languages import LearningLanguages, learned_code
 from polyglotic_desktop.core.learning.levels import (
     UNKNOWN_LEVEL_LINKS_FROM,
@@ -115,9 +115,9 @@ class Learner:
     def pack_of(self, language: str | None) -> BasicDictionary | None:
         return self.basic.get(language or "")
 
-    def knowledge_of(self, language: str | None) -> Knowledge | None:
+    def knowledge_of(self, language: str | None) -> WordKnowledge | None:
         if language in self.basic:
-            return Knowledge.by_line(UNKNOWN_LEVEL_LINKS_FROM)
+            return WordKnowledge.by_line(UNKNOWN_LEVEL_LINKS_FROM)
         return self.of(language).vocabulary.knowledge
 
     def form_reading(self, word: str, language: str | None = None) -> str:
@@ -132,9 +132,6 @@ class Learner:
 
     def facts(self, entry: DictionaryEntry) -> EntryFacts:
         return entry.facts(self.vocabulary.scheme)
-
-    def add_to_load(self, entry_id: EntryId) -> bool:
-        return self.vocabulary.add_to_load(entry_id)
 
 
 def learner(english: bool = False) -> Learner:
@@ -422,11 +419,13 @@ def test_a_basic_dictionarys_word_is_read_only_and_kept_out_of_learning() -> Non
     tools = with_spanish()
     seen: list[object] = []
     tools.vocabulary.subscribe(seen.append)
-    model = Lookup(tools)
+    model = Lookup(tools, Offer())  # as `main` has it: the languages learned
     model.show("casa", LookupContext("Mi casa."), pinned=True, language="es")
     card = model.card()
     assert card.basic and card.shows is Shows.ENTRY
-    assert not card.actions and card.status is None and card.categories == ()
+    # Save alone shows (polyglotic-hq 1783): no status, deck or category
+    assert card.actions and card.saves_to == "es"
+    assert card.status is None and card.categories == ()
     assert model.entry() is None and model.add_to_deck() is None
     assert model.known() is None
     assert not any(isinstance(e, WordLookedUp) for e in seen)  # nothing reported

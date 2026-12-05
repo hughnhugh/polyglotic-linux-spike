@@ -311,7 +311,9 @@ def caption_model(
         old = kept[n] if n < len(kept) else None
         if (
             old is not None
-            and old.source is clause
+            # equal, not only the same object: each live update is decoded
+            # anew, and an unchanged clause isn't modelled again (1941)
+            and (old.source is clause or old.source == clause)
             and old.settled == settled
             and old.language == language
             and old.translation == translation

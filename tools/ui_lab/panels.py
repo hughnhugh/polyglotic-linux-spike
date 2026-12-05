@@ -1,7 +1,6 @@
 """The shared panels' states (polyglotic-hq project 109's structure,
 section 4), held to their budgets: Languages as Settings > Captions'
-Speech and in a transcript's rail ("This window"), Timing with Live
-updates, the look's groups in a rail - and a change made in one panel
+Speech and in a transcript's rail ("This window"), the look's groups in a rail - and a change made in one panel
 reaching every panel and three caption windows (a click: 30 ms).
 
 Each panel is photographed at a width it gets: half of a 720 px column,
@@ -10,7 +9,6 @@ theme is today's default (Margin, dark), from today's theme module, as
 `main` hands it over.
 """
 
-from collections.abc import Callable
 from dataclasses import asdict, replace
 
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
@@ -18,11 +16,6 @@ from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from polyglotic_desktop.core.lexicon.pack_download import PackProgress, Problem, Step
 from polyglotic_desktop.core.listening.display import WordLinks
 from polyglotic_desktop.core.listening.sources import SourceId
-from polyglotic_desktop.core.listening.timing import (
-    LIVE_UPDATE_INTERVAL_SEC,
-    OFFERED_MODES,
-    CaptionMode,
-)
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui import theme as todays_theme
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
@@ -34,7 +27,6 @@ from polyglotic_desktop.ui_next.panels import (
     LanguagesPanel,
     LookPanel,
     ResetCard,
-    TimingPanel,
     WordLinksPanel,
 )
 from polyglotic_desktop.ui_next.transcript_window import (
@@ -50,8 +42,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
     WindowLanguage,
     WindowLanguageView,
 )
@@ -106,7 +96,6 @@ def fits(shown: QWidget) -> None:
 
 SESSION = SessionLanguages(
     second_languages={"en": "zh"},
-    spelling_hints=("Caleb", "HSK"),
     in_use=("en", "ja"),
 )
 
@@ -140,27 +129,6 @@ def languages_this_window(lab: Lab) -> QWidget:
         budget=budgets.CLICK,
     )
     return shown
-
-
-def timing(mode: CaptionMode, value: Timing | None = None) -> Callable[[Lab], QWidget]:
-    """Show a Timing panel using the app default unless a state supplies its own."""
-
-    def run(lab: Lab) -> QWidget:
-        view = TimingView(value or Timing(mode, LIVE_UPDATE_INTERVAL_SEC))
-        panel = TimingPanel(view)
-        shown = page(lab, style.px(HALF), panel)
-        modes = list(OFFERED_MODES)
-        lab.time(
-            "caption_timing",
-            lambda: panel.mode.choose(modes[(modes.index(view.value.mode) + 1) % 4]),
-            repeat=6,
-            budget=budgets.CLICK,
-        )
-        panel.mode.choose(mode)
-        lab.pump()
-        return shown
-
-    return run
 
 
 def look_rail(lab: Lab) -> QWidget:
@@ -335,16 +303,6 @@ STATES = [
     for name, run in (
         ("speech", speech),
         ("languages_this_window", languages_this_window),
-        ("timing_steady", timing(CaptionMode.WHOLE)),
-        ("timing_words", timing(CaptionMode.STEADY)),
-        ("timing_calm", timing(CaptionMode.CALM)),
-        ("timing_live", timing(CaptionMode.INSTANT)),
-        # Live updates every 6 s, the longest wait 3 s: the 3 s is followed,
-        # and the panel says so (295)
-        (
-            "timing_live_slower",
-            timing(CaptionMode.INSTANT, Timing(CaptionMode.INSTANT, 6.0)),
-        ),
         ("look_rail", look_rail),
         ("change_everywhere", change_everywhere),
         ("fonts", fonts_card),

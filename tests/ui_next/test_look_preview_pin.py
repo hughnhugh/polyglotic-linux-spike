@@ -33,8 +33,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
 
 PAGES: list[SettingsPage] = []
@@ -62,7 +60,6 @@ def look_page(
         [("margin", "Margin")],
         *actions,
         look=look or LookView(CaptionLook()),
-        timing=TimingView(Timing()),
         speech=LanguagesView(SessionLanguages()),
     )
     page.keep = actions  # type: ignore[attr-defined]

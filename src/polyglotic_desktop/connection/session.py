@@ -151,7 +151,6 @@ from polyglotic_desktop.core.listening.settings import ListeningSettings
 from polyglotic_desktop.core.listening.sources import Capture
 from polyglotic_desktop.core.listening.summary import (
     ListeningSessionEnded,
-    PresetStep,
     SessionAction,
     SessionSummary,
 )
@@ -427,10 +426,6 @@ class ListeningSession:
         self._stopped_for = StopReason.CLOSED  # what `stop` was asked for
         self._mode = caption_mode.usage_value if caption_mode is not None else None
         self._live_interval = live_interval
-        self.preset_usage: dict[str, protocol.UsageValue] = {}
-        """The preset in use as the session started, as its summary's
-        optional properties (`ui.use_presets.usage`, polyglotic-hq 556):
-        sent with it, with consent to usage statistics."""
         # the session's caption timelines, summarised for its usage
         # statistics (perf.trace; polyglotic-hq 543)
         self._timelines = SessionTimelines(trace.tracer())
@@ -579,10 +574,6 @@ class ListeningSession:
     def did(self, action: SessionAction) -> None:
         """The learner did something the session's summary counts."""
         self._call(lambda: self._summary.did(action))
-
-    def preset_step(self, step: PresetStep, changes: int) -> None:
-        """A step on the chosen preset, counted in the summary (587)."""
-        self._call(lambda: self._summary.preset_step(step, changes))
 
     def songs(self, on: bool) -> None:
         """Songs mode came on or went off (its summary's `lyrics_seconds`)."""

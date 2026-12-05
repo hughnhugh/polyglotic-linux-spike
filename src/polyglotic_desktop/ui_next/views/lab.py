@@ -103,7 +103,7 @@ Each slider's ends were found by trying them (284's report says how):
   has a colour based on your knowledge of the language"): `load` turns
   the mode on - every word of a finished caption in the language in use
   in a colour by how well the learner knows it
-  (`core.learning.known_chance`), red to green, in place of new-word dots,
+  (`core.learning.knowing`), red to green, in place of new-word dots,
   deck dashes and saved words' colours; word links are drawn as ever
   (340). Off by default. `load_colours`: red to green (the default, the
   user's), or orange to blue for a learner who can't tell red from green

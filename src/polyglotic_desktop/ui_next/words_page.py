@@ -58,6 +58,7 @@ from PySide6.QtCore import (
     QDir,
     QEvent,
     QLocale,
+    QPoint,
     QRect,
     Qt,
     QTimer,
@@ -67,9 +68,12 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
+    QGuiApplication,
     QHideEvent,
     QKeyEvent,
+    QKeySequence,
     QPalette,
+    QShortcut,
     QShowEvent,
 )
 from PySide6.QtWidgets import (
@@ -94,6 +98,7 @@ from polyglotic_desktop.core.learning.exposures import ExposureCount
 from polyglotic_desktop.core.learning.languages import Tier, tier_of
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.saved_words import Category, CategoryId
+from polyglotic_desktop.core.learning.sentences import SentenceId
 from polyglotic_desktop.core.learning.vocabulary import (
     AnkiFormat,
     AnkiWords,
@@ -102,6 +107,7 @@ from polyglotic_desktop.core.learning.vocabulary import (
 from polyglotic_desktop.core.shared import EntryId, WordStatus
 from polyglotic_desktop.core.shared.papers import HELP_ANKI
 from polyglotic_desktop.perf import spans
+from polyglotic_desktop.ports.history import SessionIndex
 from polyglotic_desktop.ports.settings import SettingsStore
 from polyglotic_desktop.ui_next import line_actions, style
 from polyglotic_desktop.ui_next.caption_window import to_rect, work_areas
@@ -205,6 +211,12 @@ def word_note_editor(parent: QWidget, note: str) -> tuple[QDialog, QPlainTextEdi
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
+    # Save is Ctrl+Enter, either Enter key; Esc cancels (1903, row 104).
+    # Enter alone types a new line in the note.
+    for keys in ("Ctrl+Return", "Ctrl+Enter"):
+        save = QShortcut(QKeySequence(keys), dialog)
+        save.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        save.activated.connect(dialog.accept)
     dialog.setMinimumWidth(style.px(480))
     return dialog, editor
 
@@ -1073,6 +1085,7 @@ class LanguageWords(QWidget):
                     category=vocabulary.category(word.category_id),
                     sentence=sentence,
                     note=word.note,
+                    saved=True,
                 )
             )
         self.saved.set_items(items)
@@ -1107,7 +1120,7 @@ class LanguageWords(QWidget):
             self.menu = self._status_menu(entry_id)
             self.menu.popup(cell.bottomLeft())
         elif column == Column.MEANING:
-            self._edit_note(entry_id)
+            self._edit_note(entry_id, cell)
         elif column == Column.CATEGORY:
             self.menu = self._category_menu(entry_id)
             self.menu.popup(cell.bottomLeft())
@@ -1120,12 +1133,26 @@ class LanguageWords(QWidget):
                     self.sentences.reading.stop()
                 self.speech.toggle(text.headword, language_of(self.learner))
 
-    def _edit_note(self, entry_id: EntryId) -> None:
+    def _edit_note(self, entry_id: EntryId, cell: QRect | None = None) -> None:
+        """A saved word's note, written at its row (1903, row 104): the
+        editor opens with its top-left at the meaning cell's, just right of
+        the clicked row's word cell (`cell`, on screen), kept on the
+        screen's work area."""
         word = self.learner.vocabulary.saved_word(entry_id)
         if word is None:
             self.look_up(entry_id, QRect())
             return
         dialog, editor = word_note_editor(self, word.note)
+        if cell is not None and cell.isValid():
+            dialog.adjustSize()
+            at = QPoint(cell.right() + 1, cell.top())
+            screen = QGuiApplication.screenAt(at) or dialog.screen()
+            area = screen.availableGeometry()
+            size = dialog.frameGeometry().size()
+            dialog.move(
+                max(area.left(), min(at.x(), area.right() + 1 - size.width())),
+                max(area.top(), min(at.y(), area.bottom() + 1 - size.height())),
+            )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.learner.vocabulary.edit_saved_word_note(entry_id, editor.toPlainText())
 
@@ -1638,6 +1665,7 @@ class WordsPage(Page):
         words.sentences.listen_wanted.connect(
             lambda key, text: self.listen_wanted.emit(group.language, key, text)
         )
+        words.sentences.use_transcript_opener(self._transcript_opener)
         section = LanguageSection(group, words)
         section.toggled.connect(self.opened.set)
         # before the stretch, once there is one: in the order opened
@@ -1670,6 +1698,13 @@ class WordsPage(Page):
             if speaker is not None:
                 speaker.changed.connect(words.sentences._reading_changed)
 
+    _history_lines: SessionIndex | None = None  # History's, when it's on (1888)
+
+    def use_history_lines(self, lines: SessionIndex | None) -> None:
+        self._history_lines = lines
+        for words in self.languages:
+            words.sentences.use_history_lines(lines)
+
     def use_speech(self, speech: WordSpeech) -> None:
         """Give every language section the shared Say it speaker."""
         self._speech = speech
@@ -1681,6 +1716,14 @@ class WordsPage(Page):
         self._say_it = reading
         for words in self.languages:
             words.sentences.use_say_it(reading)
+
+    _transcript_opener: Callable[[str, int], bool] | None = None
+
+    def use_transcript_opener(self, opener: Callable[[str, int], bool]) -> None:
+        """Show in transcript opens a kept session at its line (`main`, 1887)."""
+        self._transcript_opener = opener
+        for words in self.languages:
+            words.sentences.use_transcript_opener(opener)
 
     def flush_undo(self) -> None:
         """Finalize any deferred deletions once Undo can no longer reach them."""
@@ -1729,6 +1772,7 @@ class WordsPage(Page):
         for section, group in zip(self.sections, groups, strict=False):
             section.fold(group.folds)
         self._add(learner, groups[-1])
+        self.use_history_lines(self._history_lines)  # the new section's editor too
 
     def show_in_use(self, running: Sequence[str], chosen: str | None) -> None:
         """Whose words these are, when the main language (`chosen`) is a full
@@ -1746,6 +1790,23 @@ class WordsPage(Page):
                     "next time Polyglotic starts, and keeps its own words."
                 ).format(running=names[shown], chosen=names[str(chosen)])
             )
+
+    def open_sentence(self, language: str, sentence_id: str) -> int | None:
+        """The section holding a saved sentence (`language`'s, if more than
+        one does), opened on Sentences (1744): its place, or None."""
+        holding = [
+            at
+            for at, words in enumerate(self.languages)
+            if words.learner.vocabulary.sentence(SentenceId(sentence_id)) is not None
+        ]
+        at = next(
+            (i for i in holding if self.sections[i].language == language),
+            holding[0] if holding else None,
+        )
+        if at is not None:
+            self.tabs.setCurrentIndex(0)  # Sentences
+            self.sections[at].heading.setChecked(True)  # shown, if it was closed
+        return at
 
     @property
     def first(self) -> "LanguageWords":

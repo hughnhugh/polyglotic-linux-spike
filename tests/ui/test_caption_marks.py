@@ -34,7 +34,6 @@ from polyglotic_desktop.core.listening.display import (
 )
 from polyglotic_desktop.core.shared import EntryId, WordStatus
 from polyglotic_desktop.main import caption_look
-from polyglotic_desktop.ui import use_presets
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui.recorded_captions import APP, clause, finished, live
 from polyglotic_desktop.ui.settings import AppSettings
@@ -79,8 +78,6 @@ EN = Language("en")
                 "new_look",
                 "exposure",
                 "status",
-                "empty_load",
-                "whole_load",
                 "missing_forget",
                 "present_forget",
                 "paint",
@@ -115,11 +112,6 @@ def test_revision_changes_exactly_when_marks_may_have_changed(
             changed = marks.learning_changed(Changed.EXPOSURES.value)
         elif operation == "status":
             changed = marks.learning_changed(Changed.STATUSES.value)
-        elif operation == "empty_load":
-            changed = bool(marks.load_changed(frozenset()))
-        elif operation == "whole_load":
-            outcome = marks.load_changed(None)
-            changed = outcome is None
         elif operation == "missing_forget":
             changed = bool(marks.forget(EntryId("missing"), ()))
         elif operation == "present_forget":
@@ -278,17 +270,12 @@ def test_a_word_class_link_uses_one_colour_clear_of_both_sides_in_every_look(
 def test_hover_pairing_colours_skip_classics_gold_neighbours() -> None:
     classic = BY_KEY["classic"]
     panel = Panel(classic.background, classic.original, classic.translation)
-    assert link_colours(panel) == tuple(
-        c for c in LINK_COLORS if c not in ("#ff9f43", "#acbf60")
-    )
+    assert link_colours(panel) == tuple(c for c in LINK_COLORS if c != LINK_COLORS[-1])
 
 
-@pytest.mark.parametrize(
-    "preset", [use_presets.EVERYDAY, use_presets.LEARNING, use_presets.VIDEO]
-)
 @pytest.mark.parametrize("vibrance", [-100, 0, 100])
-def test_a_links_colour_is_never_its_lines_own(preset: str, vibrance: int) -> None:
-    look = caption_look(use_presets.chosen(AppSettings(), preset))
+def test_a_links_colour_is_never_its_lines_own(vibrance: int) -> None:
+    look = caption_look(AppSettings())
     looks = [look, *(with_look(look, recommended.key) for recommended in LOOKS)]
     looks.extend(
         replace(

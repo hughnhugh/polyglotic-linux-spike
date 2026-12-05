@@ -20,7 +20,7 @@ def test_no_flag_is_past_its_expiry() -> None:
 
 
 def test_a_flag_set_for_a_run_and_back_to_its_default() -> None:
-    flag = flags.SPOKEN_NUDGE
+    flag = flags.FILL_THE_WIDTH
     flags.set_value(flag, not flag.default)
     assert flags.on(flag) is not flag.default
     flags.set_value(flag, None)

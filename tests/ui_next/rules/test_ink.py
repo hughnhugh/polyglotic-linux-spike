@@ -9,17 +9,36 @@ Every test pins one rule of `rules.toml` (`@pins`) or is its planted break
 tools.scene_replay judge`; these are the quick cases.
 """
 
+import math
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import replace
+
 import pytest
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 from tools.scene_replay import drive, plants, properties, streams
-from tools.scene_replay.frames import Frame
+from tools.scene_replay.frames import FRAME, Frame, Row
 from tools.scene_replay.rulebook import breaks, pins
 
+from polyglotic_desktop.ui import theme
+from polyglotic_desktop.ui_next import style
+from polyglotic_desktop.ui_next.transcript_window import TranscriptColors
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
+from polyglotic_desktop.ui_next.views.card_window_defaults import LINK_FADE_SEC
 from polyglotic_desktop.ui_next.views.lab import CaptionLab
+from polyglotic_desktop.ui_next.views.presets import (
+    AA_TEXT,
+    BY_KEY,
+    contrast,
+)
 from polyglotic_desktop.ui_next.word_classes import APART_FROM_TEXT
 
 LINKED = "rules/linked-words"
+LAST_LINKS = {
+    "original": ((3, 8), (9, 14), (22, 26)),
+    "translation": ((4, 8), (9, 14), (22, 26)),
+}
 
 
 def replay(stream: str, setup: str, plant: str | None = None) -> list[Frame]:
@@ -29,13 +48,216 @@ def replay(stream: str, setup: str, plant: str | None = None) -> list[Frame]:
         )
 
 
-def _rows(frames: list[Frame], state: str) -> list[object]:
+def _rows(frames: list[Frame], state: str) -> list[Row]:
     return [
         row
         for frame in frames
         for row in frame.rows
         if row.state == state and row.paper >= 0
     ]
+
+
+def _assert_painted_palette(rows: list[Row], name: str) -> dict[str, int]:
+    """Judge photographed glyphs and bars, not the palette that requested them."""
+    own: dict[str, int] = {}
+    for kind in ("original", "translation"):
+        colours = [
+            colour
+            for row in rows
+            if row.kind == kind
+            for char, colour in zip(row.chars, row.colours, strict=True)
+            if not any(left <= char.index < right for left, right in LAST_LINKS[kind])
+        ]
+        assert colours, f"no {name} unlinked {kind} glyph was photographed"
+        own[kind] = Counter(colours).most_common(1)[0][0]
+
+    assert own["original"] != own["translation"]
+    for row in rows:
+        paper = QColor(row.paper).name()
+        assert contrast(QColor(own[row.kind]).name(), paper) >= AA_TEXT
+        linked = [
+            colour
+            for char, colour in zip(row.chars, row.colours, strict=True)
+            if any(left <= char.index < right for left, right in LAST_LINKS[row.kind])
+        ]
+        assert linked, f"no {name} linked {row.kind} glyph was photographed"
+        # Linked glyphs remain ordinary row text; the photographed underline
+        # can bleed into their glyph boxes.  Judge the link's effective ink
+        # from the separately photographed bar below the descenders.
+        for ink in (colour for *_, colour in row.bars):
+            drawn = QColor(ink).name()
+            assert contrast(drawn, paper) >= AA_TEXT
+            assert all(drawn != QColor(plain).name() for plain in own.values()), (
+                f"{name} link {drawn} matches an ordinary row ink"
+            )
+    return own
+
+
+def _faded_in(frames: list[Frame], key: int) -> int:
+    """The first frame at least the link fade's duration after caption `key`
+    was first photographed finished: its links' fade-in (1499) has ended."""
+    finished = next(
+        frame.n
+        for frame in frames
+        for row in frame.rows
+        if row.key == key and row.state == "finished" and row.paper >= 0
+    )
+    return finished + math.ceil(float(LINK_FADE_SEC.value) / FRAME - 1e-9)
+
+
+def _newest_linked_rows(frames: list[Frame], key: int) -> list[Row]:
+    """Caption `key`'s linked rows in every finished frame. A link bar is a
+    link's final ink only once its fade-in has ended, so bars photographed
+    earlier are dropped; the glyphs are judged on every frame."""
+    faded_in = _faded_in(frames, key)
+    return [
+        row if frame.n >= faded_in else replace(row, bars=())
+        for frame in frames
+        for row in frame.rows
+        if row.key == key and row.state == "finished" and row.paper >= 0 and row.bars
+    ]
+
+
+def _nearest_painted(colours: list[int], requested: str) -> int:
+    """The photographed glyph pixel nearest its requested solid text ink."""
+    target = QColor(requested)
+    wanted = (target.red(), target.green(), target.blue())
+    return min(
+        colours,
+        key=lambda ink: sum(
+            (value - channel) ** 2
+            for value, channel in zip(
+                (QColor(ink).red(), QColor(ink).green(), QColor(ink).blue()),
+                wanted,
+                strict=True,
+            )
+        ),
+    )
+
+
+def _set_transcript_theme(themed: style.Theme) -> Callable[[drive.Stage, int], None]:
+    def apply(stage: drive.Stage, n: int) -> None:
+        if n == 0:
+            assert stage.transcript is not None
+            stage.transcript.set_theme(themed)
+
+    return apply
+
+
+def _caption_themes() -> dict[str, list[Frame]]:
+    """The linked-words stream on a caption panel in a dark and a light look."""
+    return {
+        "dark": replay(LINKED, "panel+links"),
+        "light": list(
+            drive.play(
+                streams.load(LINKED),
+                drive.Setup.named("panel+links"),
+                each=lambda stage, n: (
+                    stage.windows[0].set_look(
+                        CaptionLook(
+                            original=BY_KEY["paper"].original,
+                            translation=BY_KEY["paper"].translation,
+                            background=BY_KEY["paper"].background,
+                            opacity=BY_KEY["paper"].opacity,
+                            word_links=stage.windows[0].look.word_links,
+                        )
+                    )
+                    if n == 0
+                    else None
+                ),
+                ink=True,
+            )
+        ),
+    }
+
+
+@pins("ink.links-clear-of-the-text")
+def test_plain_rows_and_arrow_links_read_in_both_themes(
+    qapp: QApplication,
+) -> None:
+    """The real painters' effective inks clear their actual light/dark paper.
+
+    The interface theme applies to transcripts; caption windows deliberately
+    keep their selected preset.  Exercise both rather than confusing the light
+    interface with Paper, its separate light caption preset.
+    """
+    caption_states = _caption_themes()
+    for name, frames in caption_states.items():
+        rows = _rows(frames, "finished")
+        assert rows, f"no {name} finished caption was photographed"
+        assert any(row.bars for row in rows), f"no {name} arrow link was painted"
+        newest = max(row.key for row in rows)
+        painted = _newest_linked_rows(frames, newest)
+        barred = [n for n, row in enumerate(painted) if row.bars]
+        assert barred, f"no {name} link bar was photographed after its fade-in"
+        ordinary = _assert_painted_palette(painted, name)
+
+        # A link planted equal to a photographed ordinary ink must be rejected.
+        first = painted[barred[0]]
+        collision = replace(
+            first,
+            bars=tuple((*bar[:2], ordinary[first.kind]) for bar in first.bars),
+        )
+        with pytest.raises(AssertionError):
+            _assert_painted_palette(
+                [*painted[: barred[0]], collision, *painted[barred[0] + 1 :]],
+                f"{name} collision",
+            )
+
+    # Paper above is a caption preset.  Separately exercise the normal transcript
+    # after the real interface switches theme; its rows do not use Paper's inks.
+    for name, palette in (("light", theme.MARGIN.light), ("dark", theme.MARGIN.dark)):
+        themed = style.Theme(vars(palette), dark=name == "dark")
+        frames = list(
+            drive.play(
+                streams.load(LINKED),
+                drive.Setup.named("transcript+links"),
+                each=_set_transcript_theme(themed),
+                ink=True,
+            )
+        )
+        colors = TranscriptColors.of(themed)
+        rows = _rows(frames, "finished")
+        newest = max(row.key for row in rows)
+        painted = [row for row in rows if row.key == newest]
+        ordinary = {
+            row.kind: _nearest_painted(
+                [
+                    colour
+                    for char, colour in zip(row.chars, row.colours, strict=True)
+                    if not any(
+                        left <= char.index < right
+                        for left, right in LAST_LINKS[row.kind]
+                    )
+                ],
+                colors.text if row.kind == "original" else colors.translation,
+            )
+            for row in painted
+        }
+        assert ordinary["original"] != ordinary["translation"]
+        for ink in ordinary.values():
+            assert contrast(QColor(ink).name(), colors.background) >= AA_TEXT
+
+
+@pins("ink.links-clear-of-the-text")
+def test_link_bars_read_after_their_fade_in_both_themes(qapp: QApplication) -> None:
+    """Once a finished caption's links have faded in (1499), every link bar
+    clears its paper in both themes: the frame is photographed the fade's
+    duration after the caption finished, read from the tunable."""
+    for name, frames in _caption_themes().items():
+        newest = max(row.key for row in _rows(frames, "finished"))
+        faded_in = _faded_in(frames, newest)
+        assert faded_in < len(frames), f"the {name} replay ends inside the fade"
+        frame = frames[faded_in]
+        bars = [
+            (QColor(ink).name(), QColor(row.paper).name())
+            for row in frame.rows
+            if row.key == newest and row.state == "finished" and row.paper >= 0
+            for *_, ink in row.bars
+        ]
+        assert bars, f"no {name} link bar was photographed after its fade-in"
+        for drawn, paper in bars:
+            assert contrast(drawn, paper) >= AA_TEXT, (name, drawn, paper)
 
 
 # --- what was said in its colour, the translation in its own -------------------
@@ -50,11 +272,7 @@ def test_the_replays_colours_are_the_looks_own() -> None:
 
 OWN = [
     (LINKED, "panel+links"),
-    (LINKED, "zones+links"),
-    (LINKED, "cards+links"),
     (LINKED, "joined+links"),
-    (LINKED, "video-instant+links"),
-    (LINKED, "video-scrolling+links"),
     ("lines/a", "panel+narrow+links"),
     ("rebuild/two_speakers", "panel+links"),
 ]
@@ -74,11 +292,8 @@ def test_each_row_is_in_its_own_colour(
 def test_the_transcript_is_where_rows_take_the_interfaces_colours(
     qapp: QApplication,
 ) -> None:
-    """The rule's one exception, pinned so it stays the only one until the
-    transcript takes the live style: its translation is the interface's
-    grey, not the gold."""
-    broken = properties.own_colours(replay(LINKED, "transcript+links"))
-    assert broken and all("translation" in b.what for b in broken)
+    """The transcript now keeps the two rows distinct like the live style."""
+    assert properties.own_colours(replay(LINKED, "transcript+links")) == []
 
 
 @breaks("ink.own-colours")
@@ -93,7 +308,6 @@ SPOKEN = [
     (LINKED, "panel+links"),
     (LINKED, "joined+links"),
     (LINKED, "panel+narrow+links"),
-    (LINKED, "video-instant+links"),
     ("lines/a", "panel+links"),
     ("rebuild/live_supersedes_words", "panel+links"),
 ]
@@ -128,7 +342,6 @@ def test_a_caption_is_new_for_the_time_the_rulebook_allows() -> None:
 STEPS = [
     (LINKED, "panel+links"),
     (LINKED, "joined+links"),
-    (LINKED, "cards+links"),
     ("lines/a", "panel+links"),
     ("lines/b", "panel+links"),
 ]
@@ -152,10 +365,7 @@ def test_older_captions_as_bright_as_the_newest_are_seen(qapp: QApplication) -> 
 LINKS = [
     (LINKED, "panel+links"),
     (LINKED, "panel+narrow+links"),
-    (LINKED, "zones+links"),
     (LINKED, "joined+links"),
-    (LINKED, "video-instant+links"),
-    (LINKED, "video-scrolling+links"),
     ("rebuild/mandarin_to_english", "panel+links"),
 ]
 
@@ -169,19 +379,6 @@ def test_a_link_is_one_colour_at_both_ends(
     frames = replay(stream, setup)
     assert any(row.bars for frame in frames for row in frame.rows), "no link drawn"
     assert properties.one_link_colour(frames) == []
-
-
-@pins("ink.a-link-is-one-colour")
-@pytest.mark.xfail(
-    strict=True,
-    reason="the card stack draws a caption still being spoken in full ink and"
-    " the underlines of its finished clauses faint (rules.toml: the rule's"
-    " conflict with Text still being spoken is fainter)",
-)
-def test_a_link_is_one_colour_in_the_card_stack_while_spoken(
-    qapp: QApplication,
-) -> None:
-    assert properties.one_link_colour(replay(LINKED, "cards+links")) == []
 
 
 @pins("ink.a-link-is-one-colour")
@@ -208,7 +405,7 @@ def test_the_distance_kept_from_the_text_is_the_one_the_rulebook_states() -> Non
 
 
 @pins("ink.links-clear-of-the-text")
-@pytest.mark.parametrize("setup", ["panel+links", "joined+links", "cards+links"])
+@pytest.mark.parametrize("setup", ["panel+links", "joined+links"])
 def test_no_link_reads_like_its_rows_text(qapp: QApplication, setup: str) -> None:
     frames = replay(LINKED, setup)
     drawn = {
@@ -230,9 +427,7 @@ def test_the_orange_beside_the_gold_is_seen(qapp: QApplication) -> None:
 
 
 @pins("ink.no-links-while-spoken")
-@pytest.mark.parametrize(
-    "setup", ["panel+links", "joined+links", "video-instant+links", "zones+links"]
-)
+@pytest.mark.parametrize("setup", ["panel+links", "joined+links"])
 def test_a_caption_still_being_spoken_has_no_links(
     qapp: QApplication, setup: str
 ) -> None:

@@ -367,7 +367,8 @@ def test_the_keyboard_still_changes_a_list(built: Built, qapp: QApplication) -> 
     built.hub.window.go_to("settings")
     page = built.hub.settings
     qapp.processEvents()
-    box = page.dictation_language
+    box = page.language_picker  # the dictation language's list went (1663 U4)
+    box.blockSignals(True)  # choosing isn't this test's: moving through it is
     box.setCurrentIndex(0)
     QTest.keyClick(box, Qt.Key.Key_Down)
     assert box.currentIndex() == 1

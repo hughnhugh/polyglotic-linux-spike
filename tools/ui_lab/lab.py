@@ -28,9 +28,9 @@ import json
 import os
 import statistics
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -53,11 +53,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QWidget
 
-from polyglotic_desktop.core.listening.spoken import SteadyLanguage
+from polyglotic_desktop.core.shared import tunables
 from polyglotic_desktop.perf import budgets, spans
 from polyglotic_desktop.perf.budgets import Budget
 from polyglotic_desktop.ui import interface_language, theme
-from polyglotic_desktop.ui_next import caption_windows, style
+from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_layout import LATIN_FAMILIES
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow
 from polyglotic_desktop.ui_next.glyphs import Glyph
@@ -67,26 +67,28 @@ from tools.ui_lab import checks, design, goldens, reference
 from tools.ui_lab.checks import Finding
 from tools.ui_lab.goldens import Golden
 
-
-class _NeverSteady(SteadyLanguage):
-    """The lab's caption windows never ask "Always hear it as ...?"
-    (polyglotic-hq 317, decision 0109): its recorded sessions are steady
-    Mandarin, so the question would sit over every state's captions. It
-    has a state of its own (`caption_window.spoken_question`)."""
-
-    def heard(self, language: str | None, languages_heard: Iterable[str]) -> None:
-        return None
+LINK_FADE = "caption_window.link_fade_seconds"
 
 
 @contextmanager
-def _windows_never_ask() -> Iterator[None]:
-    """While the lab runs, and only then (the tests import the lab too)."""
-    real = caption_windows.SteadyLanguage
-    caption_windows.SteadyLanguage = _NeverSteady  # type: ignore[misc]
+def links_at_rest() -> Iterator[None]:
+    """Word links as a learner sees them once they've faded in (the 0.7 s
+    link fade, polyglotic-hq 2099): a state is photographed a pump after
+    it's built, when its links have only just started. Only for the
+    photograph and its checks; a state's timed actions keep the real fade.
+    Where the fade isn't declared, the extra name changes nothing."""
+    every = tunables.declarations()
+    before = tunables.Resolution(
+        {name: each.value for name, each in every.items()},
+        (),
+        {name: each.configured for name, each in every.items()},
+        tunables.refused_choices(),
+    )
+    tunables.install(replace(before, values={**before.values, LINK_FADE: 0.0}))
     try:
         yield
     finally:
-        caption_windows.SteadyLanguage = real  # type: ignore[misc]
+        tunables.install(before)
 
 
 SCENE = QColor("#4a5a6a")
@@ -495,12 +497,9 @@ def run(
     warm_fonts()
     # Synthetic captions show the same local time on every run and host.
     sample_time = datetime(2026, 1, 15, 21, 43).astimezone()
-    with (
-        _windows_never_ask(),
-        patch(
-            "polyglotic_desktop.core.listening.history._utc_now",
-            return_value=sample_time,
-        ),
+    with patch(
+        "polyglotic_desktop.core.listening.history._utc_now",
+        return_value=sample_time,
     ):
         return _run_states(app, states, out, failed, golden_store, shown, timed)
 
@@ -551,31 +550,32 @@ def _run_states(
             wave.timer.stop()
             wave.frame = Glyph.SPEAKING  # same frame for the photograph and its checks
             wave.update()
-        photo = photograph(widget, state.scene)
-        photo.save(str(out / f"{state.name}.png"))
-        lab.result.photo = photo
-        before = diff = None
-        if state.visual_checks and golden_store is not None and state.gated:
-            lab.result.golden, before, diff = goldens.compare(
-                state.name, photo, golden_store
+        with links_at_rest():
+            photo = photograph(widget, state.scene)
+            photo.save(str(out / f"{state.name}.png"))
+            lab.result.photo = photo
+            before = diff = None
+            if state.visual_checks and golden_store is not None and state.gated:
+                lab.result.golden, before, diff = goldens.compare(
+                    state.name, photo, golden_store
+                )
+            as_seen = partial(_as_seen, widget if state.scene else None)
+            inspected = checks.inspect(state.name, widget, as_seen)
+            lab.result.findings = (
+                inspected.findings
+                if state.visual_checks
+                else [
+                    finding
+                    for finding in inspected.findings
+                    if finding.check == "empty_content"
+                ]
             )
-        as_seen = partial(_as_seen, widget if state.scene else None)
-        inspected = checks.inspect(state.name, widget, as_seen)
-        lab.result.findings = (
-            inspected.findings
-            if state.visual_checks
-            else [
-                finding
-                for finding in inspected.findings
-                if finding.check == "empty_content"
-            ]
-        )
-        lab.result.notes = inspected.notes
-        lab.result.words = inspected.words
-        if state.visual_checks:
-            lab.result.design = design.inspect(widget, as_seen)
-        if shown is not None:
-            shown(state.name, widget)
+            lab.result.notes = inspected.notes
+            lab.result.words = inspected.words
+            if state.visual_checks:
+                lab.result.design = design.inspect(widget, as_seen)
+            if shown is not None:
+                shown(state.name, widget)
         _close(app, lab, widget)
         (out / f"{state.name}.json").write_text(
             json.dumps(lab.result.to_json(), indent=1), encoding="utf-8"

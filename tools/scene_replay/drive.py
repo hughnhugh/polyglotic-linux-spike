@@ -59,16 +59,13 @@ from tools.scene_replay.streams import FIRST, OTHER, Stream
 
 SURFACES = (
     "panel",
-    "cards",
-    "zones",
     "joined",
-    "video-instant",
-    "video-scrolling",
     "transcript",
 )
 """The surfaces a stream is played into. `panel` is a caption window in
-Instant; `cards` and `zones` are Steady with and without its card stack;
-`joined` is two caption windows as one, the stream in its first column."""
+Instant; `joined` is two caption windows as one, the stream in its first
+column. (Steady's `cards` and `zones` went with every timing but Instant:
+polyglotic-hq DECISIONS #325.)"""
 
 NARROW = (360, 690)
 """The narrow window, in px: 969's width, where a caption overflows onto a
@@ -99,7 +96,6 @@ PATHS = {
     "_flowed": "B the composer",
     "_poured": "the pour",
     "_laid_row_text": "A clause rows",
-    "_subtitle_tracks": "C Video tracks",
 }
 """`CaptionLayout`'s methods that mark which layout path laid a line out
 (827's SPEC, section 1.1). Clause rows are told apart by whether Qt may
@@ -292,18 +288,8 @@ class Stage:
             look = replace(look, word_links=LINKS)
         window.set_look(look)
         if setup.paired:
-            window.set_presets(
-                replace(window.preset_menu, long_lines=LongLines.DISPLAY_NEW_LINES)
-            )
-        if setup.surface in ("cards", "zones"):
-            window.set_cards(setup.surface == "cards")
-            window.set_timing(CaptionMode.STEADY)
-        elif setup.surface.startswith("video"):
-            window.set_video(True)
-            window.set_timing(
-                CaptionMode.SCROLLING
-                if setup.surface == "video-scrolling"
-                else CaptionMode.INSTANT
+            window.set_line_choices(
+                replace(window.line_choices, long_lines=LongLines.DISPLAY_NEW_LINES)
             )
         else:
             window.set_timing(CaptionMode.INSTANT)
@@ -331,7 +317,6 @@ class Stage:
         for n, window in enumerate(self.windows):
             prefix = f"col{n}." if self.group is not None else ""
             found.append((prefix + "panel", window.canvas))
-            found.append((prefix + "zone", window.zone))
         return found
 
     def close(self) -> None:
@@ -366,7 +351,6 @@ class Stage:
                 canvas: Any = widget
                 top, foot = float(canvas.clear_top), float(canvas.height())
                 page = [(ln, laid, rect, 1.0) for ln, laid, rect in canvas.placed]
-                page.extend(canvas.turning)
             surfaces.append(
                 Surface(
                     name,

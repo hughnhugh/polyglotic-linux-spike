@@ -33,8 +33,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
 from polyglotic_desktop.ui_next.views.sound import Sound, SoundView, level_of
 
@@ -358,7 +356,6 @@ def test_home_and_settings_show_one_state(qapp: QApplication) -> None:
         [("margin", "Margin")],
         QAction("Tell us"),
         look=LookView(CaptionLook()),
-        timing=TimingView(Timing()),
         speech=LanguagesView(SessionLanguages()),
         sound=view,
     )

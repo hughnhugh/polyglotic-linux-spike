@@ -14,48 +14,9 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
-
-from PySide6.QtCore import QPointF, QRectF
+from typing import Any
 
 from polyglotic_desktop.ui_next.views.cards import GLIDE_FASTEST
-
-if TYPE_CHECKING:
-    from polyglotic_desktop.ui_next.caption_window import CaptionWindow
-
-
-def painted_sizes(window: "CaptionWindow") -> dict[str, int]:
-    """553 recorder state for Video. Compare each visible visual line with
-    its own language's requested font, including during fades and resizes."""
-    canvas = window.canvas
-    counts = {"lines": 0, "wrong": 0}
-    if not window.video_enabled:
-        return counts
-    from polyglotic_desktop.ui_next.caption_surface import PAD
-
-    viewport = QRectF(
-        0,
-        canvas.clear_top,
-        canvas.width(),
-        PAD + canvas._seen_height() - canvas.clear_top,
-    )
-    for line, laid, rect in [
-        *canvas.placed,
-        *((line, laid, rect) for line, laid, rect, _ in canvas.turning),
-    ]:
-        # Re-measure this line with the same engine and the user's two sizes,
-        # independently of the layout that was actually sent to the painter.
-        reference = canvas.engine.laid(line, canvas._width(), window.view.text_size)
-        expected = {r.index: r.layout.font().pixelSize() for r in reference.rows}
-        for row in laid.rows:
-            actual = row.layout.font().pixelSize()
-            origin = rect.topLeft() + row.layout.position() + QPointF(0, row.top)
-            for i in range(row.layout.lineCount()):
-                box = row.layout.lineAt(i).naturalTextRect().translated(origin)
-                if box.intersects(viewport):
-                    counts["lines"] += 1
-                    counts["wrong"] += actual != expected[row.index]
-    return counts
 
 
 def size_changes(records: Iterable[dict[str, Any]]) -> dict[str, int] | None:

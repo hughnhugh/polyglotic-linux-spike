@@ -138,7 +138,6 @@ def _percent(value: float) -> str:
 class LabPanel(Panel):
     """The Lab's controls, bound to the look's view."""
 
-    load_wanted = Signal()
     introductions_chosen = Signal(object)
     """The experimental word-introduction choice changed."""
     """ "Open it on Learning", under Learning load: Learning's page, at the
@@ -543,7 +542,7 @@ class LabPanel(Panel):
 
     def _learning_load(self) -> None:
         """Learning load's viewing mode (324, 489): on or off, and its
-        colours. The load's words and its rules are on Learning."""
+        colours."""
         self.load = SwitchRow(
             _tr("Learning load"),
             _tr(
@@ -556,18 +555,6 @@ class LabPanel(Panel):
         )
         self.load.switch.toggled.connect(lambda on: self._set(load=bool(on)))
         self.add(self.load)
-        # where its words are: a link to them while it's on (342)
-        self.to_load = label(
-            _tr(
-                "{open} - its words, the check of what you know and its settings."
-            ).format(open=f"<a href='load'>{_tr('Open it on Learning')}</a>"),
-            "Faint",
-            wrap=True,
-        )
-        self.to_load.setObjectName("lab.to_learning")
-        self.to_load.setContentsMargins(INSET, 0, 0, 0)
-        self.to_load.linkActivated.connect(lambda _: self.load_wanted.emit())
-        self.add(self.to_load)
         self.load_colours = Segmented(
             [
                 (Palette.RED_GREEN, _tr("Red to green")),
@@ -636,7 +623,6 @@ class LabPanel(Panel):
         self.placing.set_value(lab.placing if lab.flow else Placing.PACKED)
         self.load.switch.set_quietly(lab.load)
         self.load_colours.set_value(lab.load_colours)
-        self.to_load.setVisible(lab.load)
         self.arrival_gap.show_value(
             lab.arrival_gap,
             _tr("As they come") if lab.arrival_gap <= 0 else _seconds(lab.arrival_gap),

@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from functools import partial
 from itertools import cycle, pairwise
+from typing import Any
 
 import pytest
 import shiboken6
@@ -16,6 +17,7 @@ from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 from tests.budget_judge import sampled, within
+from tests.ui_next.hand_clock import wheel
 from tests.ui_next.made_up import EN, finished_updates, live_update
 from tests.ui_next.test_caption_window import window_of
 
@@ -27,7 +29,6 @@ from polyglotic_desktop.core.listening.display import (
     RowKind,
     WordLinks,
 )
-from polyglotic_desktop.core.listening.timing import CaptionMode
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui.recorded_captions import (
     APP,
@@ -41,6 +42,7 @@ from polyglotic_desktop.ui.recorded_captions import (
     live,
 )
 from polyglotic_desktop.ui_next import caption_layout
+from polyglotic_desktop.ui_next import caption_window as caption_window_module
 from polyglotic_desktop.ui_next.caption_layout import (
     CJK_FAMILIES,
     DOT_DROP_PX,
@@ -121,6 +123,243 @@ def test_two_clauses_on_one_line_keep_separate_links_and_hover_colours() -> None
                 )
     assert len(colours[0]) == 4 and len(colours[1]) == 1
     assert colours[0].isdisjoint(colours[1])
+
+
+@pytest.mark.parametrize("style", [WordLinks.COLOURS, WordLinks.ARROWS])
+def test_link_fade_uses_both_visible_words_and_clock(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch, style: WordLinks
+) -> None:
+    window = window_of(qapp, captions=1)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=style))
+    now = [10.0]
+    window.clock = lambda: now[0]
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    glyphs: list[tuple[QColor, QColor, float]] = []
+    connectors: list[float] = []
+    connector_inks: list[float] = []
+    coloured_words = caption_layout._coloured_words
+
+    def record_words(*args: Any, **kwargs: Any) -> Any:
+        words = coloured_words(*args, **kwargs)
+        row = args[2]
+        fades = args[6]
+        clause = args[5]
+        assert isinstance(row, QColor) and isinstance(fades, dict)
+        for (_, _, colour, link), (_, _, actual) in zip(args[0], words, strict=True):
+            final = caption_layout.link_ink(colour, args[1], row)
+            glyphs.append((QColor(row), QColor(actual), fades[(clause, link)]))
+            share = fades[(clause, link)]
+            expected = QColor.fromRgbF(
+                row.redF() + (final.redF() - row.redF()) * share,
+                row.greenF() + (final.greenF() - row.greenF()) * share,
+                row.blueF() + (final.blueF() - row.blueF()) * share,
+                row.alphaF() + (final.alphaF() - row.alphaF()) * share,
+            )
+            assert actual.getRgbF() == pytest.approx(expected.getRgbF(), abs=1 / 255)
+        return words
+
+    monkeypatch.setattr(caption_layout, "_coloured_words", record_words)
+    if style is WordLinks.COLOURS:
+        bar_strokes = caption_layout._bar_strokes
+
+        def record_bars(*args: Any, **kwargs: Any) -> Any:
+            fades = args[4]
+            clause = args[3]
+            assert isinstance(fades, dict)
+            connectors.extend(fades[(clause, bar[2])] for bar in args[0])
+            strokes = bar_strokes(*args, **kwargs)
+            connector_inks.extend(colour.alphaF() for colour, _, _ in strokes)
+            return strokes
+
+        monkeypatch.setattr(caption_layout, "_bar_strokes", record_bars)
+    else:
+        arrows = caption_layout._arrows
+        arrow_curves = caption_layout._arrow_curves
+
+        def record_arrows(*args: Any, **kwargs: Any) -> Any:
+            fades = args[8]
+            clause = args[7]
+            assert isinstance(fades, dict)
+            connectors.extend(fades[(clause, linked[3])] for linked in args[3])
+            return arrows(*args, **kwargs)
+
+        monkeypatch.setattr(caption_layout, "_arrows", record_arrows)
+
+        def record_arrow_curves(*args: Any, **kwargs: Any) -> Any:
+            fades = args[2] if len(args) > 2 else kwargs.get("fades")
+            if isinstance(fades, dict):
+                for row, _, links in args[0]:
+                    connectors.extend(
+                        fades[(row.row.clause, linked[3])] for linked in links
+                    )
+            curves = arrow_curves(*args, **kwargs)
+            if isinstance(fades, dict):
+                connector_inks.extend(colour.alphaF() for colour, _, _ in curves)
+            return curves
+
+        monkeypatch.setattr(caption_layout, "_arrow_curves", record_arrow_curves)
+
+    frames = []
+    connector_frames = []
+    for elapsed in (0.0, 0.35):
+        now[0] = 10.0 + elapsed
+        progress = window.link_fades(line)
+        assert progress and all(
+            share == pytest.approx(elapsed / 0.7) for share in progress.values()
+        )
+        glyphs.clear()
+        connectors.clear()
+        connector_inks.clear()
+        window.canvas.repaint()
+        frames.append(window.canvas.grab().toImage())
+        assert glyphs and all(
+            share == pytest.approx(elapsed / 0.7) for _, _, share in glyphs
+        )
+        assert connectors and all(
+            share == pytest.approx(elapsed / 0.7) for share in connectors
+        )
+        assert connector_inks
+        connector_frames.append(max(connector_inks))
+        if elapsed == 0.0:
+            assert all(
+                actual.getRgbF() == pytest.approx(plain.getRgbF())
+                for plain, actual, _ in glyphs
+            )
+    dirty = window.canvas.link_area(line.key)
+    whole = window.canvas.line_area(line.key)
+    assert dirty is not None and whole is not None
+    assert whole.contains(dirty) and dirty != whole
+    # The timer owns the terminal repaint: crossing the deadline removes the
+    # animation only after queuing that last affected region.
+    updated = []
+    canvas_type = type(window.canvas)
+    update = canvas_type.update
+
+    def record_update(widget: QWidget, *args: Any) -> None:
+        if widget is window.canvas and args:
+            updated.append(args[0])
+        update(widget, *args)
+
+    monkeypatch.setattr(canvas_type, "update", record_update)
+    glyphs.clear()
+    connectors.clear()
+    connector_inks.clear()
+    now[0] = 10.71
+    window._tick()
+    qapp.processEvents()
+    frames.append(window.canvas.grab().toImage())
+    assert not window._link_fades_pending
+    assert updated and dirty in updated and whole not in updated
+    assert glyphs and all(share == pytest.approx(1.0) for _, _, share in glyphs)
+    assert connectors and all(share == pytest.approx(1.0) for share in connectors)
+    assert connector_inks
+    connector_frames.append(max(connector_inks))
+    assert connector_frames[0] == pytest.approx(0.0)
+    assert connector_frames[1] == pytest.approx(connector_frames[2] / 2, abs=1 / 255)
+    assert frames[0] != frames[1] != frames[2]
+    assert not window._tick_timer.isActive()
+
+
+def test_staggered_link_fades_only_dirty_the_links_still_finishing(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = window_of(qapp, captions=1)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=WordLinks.COLOURS))
+    now = [30.0]
+    window.clock = lambda: now[0]
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    window.canvas.repaint()
+    window.link_fades(line)
+    first, second = sorted(window._link_fades)[:2]
+    window._link_fades = {first: 30.0, second: 30.35}
+    window._link_fades_pending = {first, second}
+    first_area = window.canvas.link_area(line.key, {(first[1], first[2])})
+    second_area = window.canvas.link_area(line.key, {(second[1], second[2])})
+    assert first_area is not None and second_area is not None
+
+    updated = []
+    canvas_type = type(window.canvas)
+    update = canvas_type.update
+
+    def record_update(widget: QWidget, *args: Any) -> None:
+        if widget is window.canvas and args:
+            updated.append(args[0])
+        update(widget, *args)
+
+    monkeypatch.setattr(canvas_type, "update", record_update)
+    window._wake()
+    now[0] = 30.71
+    window._tick()
+    assert window._link_fades_pending == {second}
+    assert updated[-1] == first_area.united(second_area)
+    updated.clear()
+
+    now[0] = 31.06
+    window._tick()
+    assert not window._link_fades_pending
+    assert updated == [second_area]
+    assert not window._tick_timer.isActive()
+
+
+def test_link_fade_repaint_and_scroll_do_not_restart(qapp: QApplication) -> None:
+    window = window_of(qapp, captions=8)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=WordLinks.ARROWS))
+    now = [20.0]
+    window.clock = lambda: now[0]
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    window.link_fades(line)
+    started = dict(window._link_fades)
+    window.canvas.repaint()
+    now[0] += 0.7
+    finished_fade = window.link_fades(line)
+    assert finished_fade and all(
+        share == pytest.approx(1.0) for share in finished_fade.values()
+    )
+    wheel(window, 1)
+    window.go_live()
+    window.canvas.repaint()
+    now[0] += 20.0  # repainting after a scroll back keeps the same start time
+    finished_fade = window.link_fades(line)
+    assert finished_fade and all(
+        share == pytest.approx(1.0) for share in finished_fade.values()
+    )
+    assert all(window._link_fades[key] == since for key, since in started.items())
+
+
+@pytest.mark.parametrize("reason", ["zero", "reduced-motion"])
+def test_link_fade_is_instant_for_zero_or_reduced_motion(
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+) -> None:
+    if reason == "zero":
+        monkeypatch.setattr(
+            type(caption_window_module.LINK_FADE_SEC),
+            "value",
+            property(lambda _tunable: 0.0),
+        )
+    else:
+        monkeypatch.setattr(caption_window_module, "reduced_motion", lambda: True)
+    window = window_of(qapp, captions=1)
+    MADE.append(window)
+    window.set_look(replace(window.look, word_links=WordLinks.COLOURS))
+    window._link_fades.clear()
+    window._link_fades_pending.clear()
+    line = window.view.lines[-1]
+    finished_fade = window.link_fades(line)
+    assert finished_fade and all(
+        share == pytest.approx(1.0) for share in finished_fade.values()
+    )
+    assert not window._link_fades_pending
 
 
 def test_video_links_show_a_contrasting_edge_over_matching_footage(
@@ -419,10 +658,13 @@ def assert_parts_use_ordinary_placement(
     assert parts[1, RowKind.ORIGINAL] != pytest.approx(parts[1, RowKind.TRANSLATION])
 
 
-def test_settled_transcript_does_not_line_up_without_new_layout(
+def test_a_look_without_flow_does_not_line_up_without_new_layout(
     qapp: QApplication,
 ) -> None:
-    stored = CaptionLook(lab=CaptionLab(aligned=True))
+    # Poured, so the parts run on and ordinary placement moves them apart
+    # (a clause a row starts every part at 0: the cards poured them, and
+    # the cards went with Steady in 0.2.0, DECISIONS #325).
+    stored = CaptionLook(lab=CaptionLab(fill=Fill.PAIRED, aligned=True))
     window = flow_window(qapp, replace(stored.lab, flow=True), captions=0)
     window.view.apply(unequal_parts())
     window.apply_changed(new_caption=True)
@@ -431,9 +673,6 @@ def test_settled_transcript_does_not_line_up_without_new_layout(
     assert_parts_line_up(aligned)
 
     window.set_look(stored)
-    window.set_cards(False)
-    window.set_timing(CaptionMode.STEADY)
-    window.set_two_zones(True)
     window.canvas.repaint()
     settled = part_x(window.canvas.placed[-1][1])
     assert stored.lab.aligned and not stored.lab.flow
@@ -447,7 +686,7 @@ def test_settled_transcript_does_not_line_up_without_new_layout(
     assert restored == aligned
 
 
-def test_video_and_preview_use_the_effective_line_up_choice(
+def test_window_and_preview_use_the_effective_line_up_choice(
     qapp: QApplication,
 ) -> None:
     stored = CaptionLook(lab=CaptionLab(fill=Fill.PAIRED, aligned=True))
@@ -455,16 +694,15 @@ def test_video_and_preview_use_the_effective_line_up_choice(
     window = flow_window(qapp, restored.lab, captions=0)
     window.view.apply(unequal_parts())
     window.apply_changed(new_caption=True)
-    window.set_video(True)
     window.canvas.repaint()
-    aligned_video = window_part_x(window)
-    assert_parts_line_up(aligned_video)
+    aligned_window = window_part_x(window)
+    assert_parts_line_up(aligned_window)
 
     window.set_look(stored)
     window.canvas.repaint()
     assert_parts_use_ordinary_placement(window_part_x(window))
-    video_flow = window._style().flow
-    assert video_flow is not None and not video_flow.aligned
+    window_flow = window._style().flow
+    assert window_flow is not None and not window_flow.aligned
 
     view = LookView(restored)
     panel = LabPanel(view)
@@ -487,11 +725,11 @@ def test_video_and_preview_use_the_effective_line_up_choice(
     view.set_lab(restored.lab)
     window.canvas.repaint()
     panel.preview.surface.repaint()
-    video_flow = window._style().flow
+    window_flow = window._style().flow
     preview_flow = panel.preview.surface.engine.style.flow
-    assert video_flow is not None and video_flow.aligned
+    assert window_flow is not None and window_flow.aligned
     assert preview_flow is not None and preview_flow.aligned
-    assert window_part_x(window) == aligned_video
+    assert window_part_x(window) == aligned_window
     assert preview_part_x(panel, preview_line) == aligned_preview
 
 
@@ -972,16 +1210,17 @@ def test_a_translation_never_shows_without_the_line_it_translates(
     assert not halved
 
 
-def test_the_new_layout_starts_below_the_spoken_language_question(
+def test_the_new_layout_starts_below_the_notice_line(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """350's room for the question and 340's layout together: captions
-    that run on start below the question, at a whole pair, and no cut
-    line's link bars are left under it."""
+    """350's room above the captions and 340's layout together: captions
+    that run on start below the notice line, at a whole pair, and no cut
+    line's link bars are left under it (the spoken-language question that
+    first took this room was retired, 1663 U4)."""
     a_chinese_face()
     window = flow_window(qapp, LABS["run on"], captions=20)
     window.resize(900, 300)
-    monkeypatch.setattr(window, "question_foot", lambda: 61.0)
+    monkeypatch.setattr(window, "notice_foot", lambda: 61.0)
     window.canvas.grab()
     top = window.canvas.clear_top
     assert top >= 61.0

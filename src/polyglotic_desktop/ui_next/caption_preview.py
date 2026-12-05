@@ -37,6 +37,7 @@ from polyglotic_desktop.core.listening.captions import (
 from polyglotic_desktop.core.listening.display import DisplayOptions
 from polyglotic_desktop.core.listening.sources import SourceId, SourceLabel
 from polyglotic_desktop.core.listening.timing import CaptionId
+from polyglotic_desktop.core.shared.language_rules import ReadingLine, rules
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_layout import CaptionLayout, Ink
 from polyglotic_desktop.ui_next.caption_marks import CaptionMarks
@@ -50,7 +51,6 @@ from polyglotic_desktop.ui_next.caption_window import (
     paint_loading,
 )
 from polyglotic_desktop.ui_next.languages import spoken_names
-from polyglotic_desktop.ui_next.reading_lines import language_of
 from polyglotic_desktop.ui_next.views.arrivals import older_alphas
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
 from polyglotic_desktop.ui_next.views.captions import CaptionLines, Labels, Line
@@ -158,7 +158,7 @@ def sample_readings(text: str, language: str | None) -> list[Reading]:
     """The made-up captions' reading lines (`SAMPLE_PINYIN`); a live
     caption's text may end in its trail."""
     words = next((w for t, w in SAMPLE_PINYIN.items() if text.startswith(t)), None)
-    if words is None or language_of(language) != "zh":
+    if words is None or rules(language).reading is not ReadingLine.PINYIN:
         return []
     found, at = [], 0
     for word in words.split("|"):

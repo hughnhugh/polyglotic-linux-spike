@@ -51,7 +51,6 @@ from polyglotic_desktop.core.listening.check import (
 )
 from polyglotic_desktop.core.listening.dictation_keys import DEFAULT_KEY
 from polyglotic_desktop.core.listening.respeaking import DEFAULT_RESPEAK_KEY
-from polyglotic_desktop.core.listening.timing import MAX_WAIT_FOR_TEXT_SEC
 from polyglotic_desktop.core.listening.unreachable import Unreachable
 from polyglotic_desktop.core.shared.papers import (
     PRIVACY_NOTICE,
@@ -1142,13 +1141,6 @@ def microphone_help() -> str:
     )
 
 
-def _default_wait() -> str:
-    wait = MAX_WAIT_FOR_TEXT_SEC
-    if wait == int(wait):
-        return _trn("%Ln second(s)", int(wait))
-    return _tr("{seconds} s").format(seconds=QLocale().toString(wait))
-
-
 def questions() -> list[tuple[str, str]]:
     return [
         (
@@ -1156,21 +1148,21 @@ def questions() -> list[tuple[str, str]]:
             pc_or_mac(
                 _tr(
                     "Only speech leaves this PC. Our server turns it into captions and "
-                    "translations and doesn't store them or the audio. Your transcript "
-                    "stays on this PC until you quit, unless you save it. We keep your "
-                    "account, your minutes, a record of each session (never what was "
-                    "said) and the words you look up, save or mark. Usage statistics and "
-                    "word counts are shared only if you turn them on (Account > Choose "
-                    "what to share). The privacy notice has the rest."
+                    "translations and doesn't store them or the audio. Your transcripts "
+                    "and recordings stay on this PC, kept or deleted as you choose. We "
+                    "keep your account, your minutes, a record of each session (never "
+                    "what was said) and the words you look up, save or mark. You choose "
+                    "what's shared in Account > Choose shared data. The privacy notice "
+                    "has the rest."
                 ),
                 _tr(
                     "Only speech leaves this Mac. Our server turns it into captions and "
-                    "translations and doesn't store them or the audio. Your transcript "
-                    "stays on this Mac until you quit, unless you save it. We keep your "
-                    "account, your minutes, a record of each session (never what was "
-                    "said) and the words you look up, save or mark. Usage statistics and "
-                    "word counts are shared only if you turn them on (Account > Choose "
-                    "what to share). The privacy notice has the rest."
+                    "translations and doesn't store them or the audio. Your transcripts "
+                    "and recordings stay on this Mac, kept or deleted as you choose. We "
+                    "keep your account, your minutes, a record of each session (never "
+                    "what was said) and the words you look up, save or mark. You choose "
+                    "what's shared in Account > Choose shared data. The privacy notice "
+                    "has the rest."
                 ),
             ),
         ),
@@ -1179,9 +1171,7 @@ def questions() -> list[tuple[str, str]]:
             _tr(
                 "Captions and translations are made by machine and can be wrong, "
                 "most of all with names, slang, music behind a voice and several "
-                "people talking at once. Add slang, memes and names you hear often "
-                "- rizz, yyds, a streamer's name - in Names and slang, under "
-                "Settings > Speech, so they're spelled your way."
+                "people talking at once."
             ),
         ),
         (
@@ -1196,18 +1186,6 @@ def questions() -> list[tuple[str, str]]:
                 "in another language comes out as a translation into it. Music "
                 "without words isn't captioned."
             ),
-        ),
-        (
-            # The default first (626), in the order of Settings > Timing.
-            _tr("When do captions appear?"),
-            _tr(
-                "Instant, the default: words appear as they're said and may change "
-                "until the sentence ends. Whole captions shows each finished sentence "
-                "at once. Steady follows the speaker's pace with a short delay. "
-                "Calm waits for words the speech model is sure of. Choose a mode in "
-                "Settings > Timing or from the caption bar. The longest wait for text "
-                "is {wait} by default.",
-            ).format(wait=_default_wait()),
         ),
         (
             _tr("Look up a word, and keep it"),

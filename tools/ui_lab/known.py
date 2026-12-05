@@ -9,30 +9,24 @@ ranks (`RANKS`), over the made-up conversation.
 
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime
-from zlib import crc32
 
 from PySide6.QtWidgets import QWidget
 from tests.learning.fakes import Clock, MemoryLearningStore
 from tests.lexicon.sample import chinese_sample
 
-from polyglotic_desktop.core.learning.known_map import MAP_WORDS
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
-from polyglotic_desktop.core.shared import EntryFacts, EntryId, WordInLine, WordStatus
+from polyglotic_desktop.core.shared import EntryFacts, EntryId, WordStatus
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
-from polyglotic_desktop.ui_next.known_map_card import KnownMapCard
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
-from polyglotic_desktop.ui_next.views.known_map import known_map_view
 from polyglotic_desktop.ui_next.views.lab import CaptionLab, Palette
 from polyglotic_desktop.ui_next.views.presets import BY_KEY
 from tools.ui_lab.caption_window import LABELS, _areas
 from tools.ui_lab.lab import Lab, State
 from tools.ui_lab.new_parts import finished
-from tools.ui_lab.panels import page
 
 RANKS = {
     "了": 1, "人": 10, "这": 14, "还": 29, "个": 41, "这个": 88, "研究": 157,
@@ -153,53 +147,7 @@ STATES = [
 
 # -- the map on Learning --------------------------------------------------------------
 
-MAP_LINES = {"beginner": 500, "intermediate": 2000, "near_native": 20000}
-
-
-def map_learner(known: int) -> tuple[Vocabulary, list[tuple[int, EntryFacts]]]:
-    """A learner of `known` words over 20,000 made-up words in order; the
-    intermediate one said, saved, heard and looked up some this week."""
-    words = [
-        (n, EntryFacts(EntryId(f"lab:{n}"), None, n, crc32(b"%d" % n) % 140 == 0))
-        for n in range(1, MAP_WORDS + 1)
-    ]  # about 1 in 140 a name, scattered: drawn neutral
-    by_id = {f.entry_id: f for _, f in words}
-    clock = Clock(datetime(2026, 11, 4, 9, 0, tzinfo=UTC))
-    vocabulary = Vocabulary(
-        MemoryLearningStore(), lambda e, _: by_id.get(e), "hsk-2025", clock
-    )
-    vocabulary.set_known_words(known)
-    clock.advance(days=10)
-    if known == MAP_LINES["intermediate"]:
-        for day in range(3):
-            heard = [WordInLine(0, 1, f) for _, f in words[2000:2600:3]]
-            vocabulary.caption_finished(f"m{day}", heard, by_you=False)
-            clock.advance(days=1)
-        for _, f in words[3000:3400:2]:
-            vocabulary.set_status(f.entry_id, WordStatus.KNOWN)
-        for _, f in words[1200:1260:3]:
-            vocabulary.looked_up(f, pinned=True)
-    return vocabulary, words
-
-
-def known_map(known: int) -> Callable[[Lab], QWidget]:
-    def run(lab: Lab) -> QWidget:
-        vocabulary, words = map_learner(known)
-        card = KnownMapCard()
-        view = known_map_view(
-            "Mandarin",
-            words,
-            vocabulary.chances,
-            vocabulary.chances_as_of,
-            datetime(2026, 11, 18, 9, 0, tzinfo=UTC),
-        )
-        card.show_map(view, lambda e: str(e))
-        return page(lab, 640, card)
-
-    return run
-
-
-MAP_STATES = [
-    State(f"ui_next.known_map_{name}", known_map(words), gated=True)
-    for name, words in MAP_LINES.items()
-]
+MAP_STATES: list[State] = []
+"""Learning's known map went in 1872 (DECISIONS #301), and its three states
+with it; `tools/ui_lab/__main__.py` still adds this list (outside 1872's
+lease): drop the name there, then here."""

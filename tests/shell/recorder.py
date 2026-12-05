@@ -608,7 +608,7 @@ def _wrap_deferred_modules(
     """
     from polyglotic_desktop.connection import feedback, problem_reports
     from polyglotic_desktop.platform import dictation_mic, speech_pipeline
-    from polyglotic_desktop.ui import dictation, respeaking
+    from polyglotic_desktop.ui import dictation
 
     orig_sender_close = feedback.FeedbackSender.close
 
@@ -658,22 +658,6 @@ def _wrap_deferred_modules(
 
     dictation.Dictating.__init__ = dictating_init  # type: ignore[method-assign]
     dictation.Dictating.stop = dictating_stop  # type: ignore[method-assign]
-
-    orig_respeaking_init = respeaking.Respeaking.__init__
-    orig_respeaking_stop = respeaking.Respeaking.stop
-
-    def respeaking_init(self: Any, *args: Any, **kwargs: Any) -> None:
-        orig_respeaking_init(self, *args, **kwargs)
-        state["respeaking"] = self
-        log.record("respeaking.init")
-
-    def respeaking_stop(self: Any) -> None:
-        if log.phase == "stop":
-            log.record("respeaking.stop", phase="stop")
-        orig_respeaking_stop(self)
-
-    respeaking.Respeaking.__init__ = respeaking_init  # type: ignore[method-assign]
-    respeaking.Respeaking.stop = respeaking_stop  # type: ignore[method-assign]
 
     orig_dmic_init = dictation_mic.DictationMic.__init__
     orig_dmic_stop = dictation_mic.DictationMic.stop
@@ -972,7 +956,6 @@ def _install_main_wrappers(
                     "per_app": state.get("per_app"),
                     "dictating": state.get("dictating"),
                     "typing_theirs": state.get("typing_theirs"),
-                    "respeaking": state.get("respeaking"),
                     **{
                         f"timer.{name}": timer
                         for name, timer in state.get("timers", {}).items()

@@ -34,16 +34,15 @@ from pathlib import Path
 PACKAGE = "src/polyglotic_desktop"
 
 FILES = (
-    # the six surface and renderer files (ADR-009's context)
+    # the five surface and renderer files (ADR-009's context; Video went in 2401)
     "ui_next/caption_window.py",
     "ui_next/caption_layout.py",
-    "ui_next/video.py",
     "ui_next/transcript_window.py",
     "ui_next/reading_lines.py",
     "ui_next/caption_marks.py",
     # the caption rows before any window sees them
     "core/listening/display.py",
-    # the plain views the six import to decide a caption's look
+    # the plain views the five import to decide a caption's look
     "ui_next/views/arrivals.py",
     "ui_next/views/caption_window.py",
     "ui_next/views/captions.py",
@@ -61,15 +60,16 @@ FILES = (
     "ui_next/views/scroll.py",
     "ui_next/views/sentences.py",
     "ui_next/views/tone.py",
-    "ui_next/views/zones.py",
     # three smaller files
     "ui_next/caption_surface.py",
     "ui_next/caption_selection.py",
     "ui_next/joined_window.py",
 )
-"""The display's 28 files, as ADR-009 names them: six surface files, the
-caption rows in core, 18 view modules and three smaller files. Files that
-join the display later (969's `views/row_positions.py`) are in `LATER`."""
+"""The display's 27 files: ADR-009's 28 (six surface files, the caption
+rows in core, 18 view modules and three smaller files) less
+`views/zones.py`, which went with Steady in 0.2.0 (polyglotic-hq
+DECISIONS #325). Files that join the display later (969's
+`views/row_positions.py`) are in `LATER`."""
 
 LATER = ("ui_next/views/row_positions.py",)
 """Display files newer than ADR-009's count; listed the same way."""
@@ -261,15 +261,14 @@ ASIDE: tuple[tuple[str, str, str], ...] = (
             r"update)_(scroll_)?bar\w*|_bar_\w+|_\w*band\w*|_chip_\w+|"
             r"_strip_\w+|_draw_glyphs|_sync_controls|_style_line_actions|_action|"
             r"open_bar_controls|_on_label|_tip_text_size|set_usage|set_mic_level|"
-            r"set_respeaking|set_unlock_keys|_show_links)$"
+            r"set_unlock_keys|_show_links)$"
         ),
         "window chrome: the bar, its buttons and the scroll bar",
     ),
     (
         "caption_window.py",
         (
-            r"^CaptionWindow\.(ask_set_up|_show_set_up|suggest_spoken|_nudge_\w+|"
-            r"_place_nudge|question_foot|set_spoken_language|heard_language|"
+            r"^CaptionWindow\.(ask_set_up|_show_set_up|set_spoken_language|heard_language|"
             r"_sync_size_languages|set_capture_message|set_listening|set_connection|"
             r"set_hint|show_notice|_show_notice|_notice_place|notice_foot|"
             r"sync_notice_foot)$"
@@ -289,8 +288,7 @@ ASIDE: tuple[tuple[str, str, str], ...] = (
         (
             r"^(restore_minimised\.restore|work_areas|say_resized|to_qrect|to_rect)$|"
             r"^CaptionWindow\.(_primary|_area|area_at|area_now|_start_place|_set_place|"
-            r"_minimum|move_by|_edges|take_place|set_host|changeEvent|batch_settings|"
-            r"set_path|_path_changed|path_style)$"
+            r"_minimum|move_by|_edges|set_host|changeEvent|batch_settings)$"
         ),
         "where the window itself sits on the screen",
     ),

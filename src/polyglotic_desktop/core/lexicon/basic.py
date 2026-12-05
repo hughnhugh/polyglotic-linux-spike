@@ -48,6 +48,7 @@ from polyglotic_desktop.core.lexicon.entries import (
     words_in_runs,
 )
 from polyglotic_desktop.core.shared import EntryFacts, EntryId, WordInLine
+from polyglotic_desktop.core.shared.language_rules import Split, rules
 from polyglotic_desktop.ports.dictionary import (
     DictionaryFile,
     EntryRecord,
@@ -159,7 +160,7 @@ class BasicDictionary:
     def class_entries(self, word: str, split: SplitWord) -> list[DictionaryEntry]:
         """Entries from the exact token and trusted routes, with its reading."""
         found = self._lookup_split(word, split, for_classes=True)
-        if self.language != "ja" or not found:
+        if rules(self.language).split is not Split.JAPANESE or not found:
             return found
         readings = {
             furigana.hiragana(entry.reading or entry.headword) for entry in found
@@ -219,7 +220,8 @@ class BasicDictionary:
         self, word: str, found: dict[str, DictionaryEntry]
     ) -> list[DictionaryEntry]:
         entries = list(found.values())
-        wanted = _JAPANESE_GRAMMAR_CLASS.get(word) if self.language == "ja" else None
+        japanese = rules(self.language).split is Split.JAPANESE
+        wanted = _JAPANESE_GRAMMAR_CLASS.get(word) if japanese else None
         if wanted is not None:
             entries.sort(
                 key=lambda candidate: (

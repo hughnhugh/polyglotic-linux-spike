@@ -568,12 +568,12 @@ def test_the_banner_in_the_windows_words(qapp: QApplication) -> None:
 
 def test_languages_and_timing_moved_to_settings(qapp: QApplication) -> None:
     """248's section 2.1 (261): Home keeps the state, the picker and the
-    caption windows' row; Languages and Timing are Settings > Captions'."""
-    from polyglotic_desktop.ui_next.panels import LanguagesPanel, TimingPanel
+    caption windows' row; Languages are Settings > Captions' (the Timing
+    panel went with every timing but Instant, DECISIONS #325)."""
+    from polyglotic_desktop.ui_next.panels import LanguagesPanel
 
     page, _ = home(Picker())
     assert not page.findChildren(LanguagesPanel)
-    assert not page.findChildren(TimingPanel)
     page.deleteLater()
 
 

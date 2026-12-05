@@ -22,8 +22,7 @@ arrival and every frame of its slide, in Panel and in Strip (step and
 slide, polyglotic-hq 267).
 """
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
@@ -50,8 +49,6 @@ from polyglotic_desktop.core.listening.timing import CaptionId
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui.recorded_captions import APP, MIC, clause
 from polyglotic_desktop.ui_next import caption_window as caption_window_module
-from polyglotic_desktop.ui_next import caption_windows as caption_windows_module
-from polyglotic_desktop.ui_next import joined_window as joined_window_module
 from polyglotic_desktop.ui_next import maintenance as maintenance_words
 from polyglotic_desktop.ui_next.caption_window import (
     MIN_PANEL,
@@ -484,18 +481,13 @@ def long_translation_200(lab: Lab) -> QWidget:
     return _long_translation(lab, 2.0)
 
 
-def overflow_lines(
-    lab: Lab, size: float, choice: LongLines, video: bool = False
-) -> QWidget:
+def overflow_lines(lab: Lab, size: float, choice: LongLines) -> QWidget:
     """A Japanese walking route and its English translation, each wider than the window."""
     shown = window(lab, captions=0, text_size=size, translation_size=size)
     clock = _Clock()
     shown.clock = clock
     shown.set_look(replace(shown.look, show_source=False, show_language=False))
-    shown.set_video(video)
-    shown.set_presets(
-        replace(shown.preset_menu, video_lines_shown=6, long_lines=choice)
-    )
+    shown.set_line_choices(replace(shown.line_choices, long_lines=choice))
     shown.resize(600, round(310 * size))
     shown.receive(
         CaptionUpdate(
@@ -1068,15 +1060,6 @@ class _Screen(QWidget):
         painter.end()
 
 
-def spoken_question(lab: Lab) -> QWidget:
-    """Detect has heard its app speak Mandarin steadily: the window asks
-    whether to always hear it as Mandarin (317, decision 0109)."""
-    shown = window(lab)
-    shown.suggest_spoken("zh")
-    lab.pump()
-    return shown
-
-
 class _Together(QWidget):
     """A window and what opens over it or beside it (a top-level window of
     its own), drawn where they are on the screen."""
@@ -1211,60 +1194,11 @@ def three_windows(lab: Lab) -> QWidget:
 
 
 def bar(lab: Lab) -> CaptionWindow:
-    """The one Saved button in the caption bar, including its count."""
+    """The caption bar's one way out, Transcript (row 5; 1673 carried
+    1326, which moved Saved sentences into the transcript's Saved tab)."""
     shown = window(lab, captions=8)
     hovered(lab, shown)
-    shown.controls["saved_sentences"].setText("2 saved sentences")
     return shown
-
-
-@contextmanager
-def side_panel_offered() -> Iterator[None]:
-    """The retained side panel, switched on while a side or drawer state opens it.
-
-    0.1.15 ships with the panel off (`SIDE_PANEL_OFFERED`, polyglotic-hq
-    DECISIONS #286); its states stay photographed until 0.1.16 deletes the panel
-    and retires them (933 PLAN section 2.6, tw-1b and tw-4). The tests' fixture of the same
-    name does this for pytest; the lab runs outside it.
-    """
-    # caption_windows and joined_window import the switch by name, so each
-    # module's own copy is set; mypy sees no re-export, hence the named attribute.
-    switch = "SIDE_PANEL_OFFERED"
-    modules = (caption_window_module, caption_windows_module, joined_window_module)
-    before = [getattr(module, switch) for module in modules]
-    for module in modules:
-        setattr(module, switch, True)
-    try:
-        yield
-    finally:
-        for module, was in zip(modules, before, strict=True):
-            setattr(module, switch, was)
-
-
-def _side_panel(lab: Lab, *, tab: int = 0, empty: bool = False) -> CaptionWindow:
-    shown = window(lab, captions=12)
-    if not empty:
-        vocabulary = chinese_tools().vocabulary
-        for line in shown.view.lines[:2]:
-            shown._saved_occurrences[line.key] = (vocabulary, "made-up-id")
-    with side_panel_offered():
-        shown.toggle_side_panel()
-    assert shown.side_panel is not None
-    shown.side_panel.tabs.setCurrentIndex(tab)
-    lab.pump()
-    return shown
-
-
-def side_saved(lab: Lab) -> CaptionWindow:
-    return _side_panel(lab)
-
-
-def side_saved_empty(lab: Lab) -> CaptionWindow:
-    return _side_panel(lab, empty=True)
-
-
-def side_transcript_live(lab: Lab) -> CaptionWindow:
-    return _side_panel(lab, tab=1)
 
 
 def end_kept(lab: Lab) -> QWidget:
@@ -1291,9 +1225,6 @@ STATES = [
     for name, run, scene in (
         ("idle", idle, True),
         ("bar", bar, True),
-        ("side_saved", side_saved, True),
-        ("side_saved_empty", side_saved_empty, True),
-        ("side_transcript_live", side_transcript_live, True),
         ("arriving", arriving, True),
         ("hovered", hovered_state, True),
         ("caption_hovered", caption_hovered, True),
@@ -1343,7 +1274,6 @@ STATES = [
         ("listening_still", listening_still, True),
         ("preview_line", preview_line, True),
         ("three_windows", three_windows, True),
-        ("spoken_question", spoken_question, True),
         ("faces", faces, True),
         ("faces_light", faces_light, True),
         ("faces_still_spoken", faces_still_spoken, True),
@@ -1355,12 +1285,11 @@ STATES = [
     )
 ] + [
     State(
-        f"ui_next.w1_overflow_{'carry' if choice is LongLines.GROUPED else choice.value}{'_video' if video else ''}_{percent}",
-        partial(overflow_lines, size=percent / 100, choice=choice, video=video),
+        f"ui_next.w1_overflow_{'carry' if choice is LongLines.GROUPED else choice.value}_{percent}",
+        partial(overflow_lines, size=percent / 100, choice=choice),
         gated=True,
         scene=True,
     )
     for choice in (LongLines.DISPLAY_NEW_LINES, LongLines.GROUPED)
-    for video in (False, True)
     for percent in (100, 200)
 ]

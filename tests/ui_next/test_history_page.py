@@ -517,6 +517,7 @@ def test_as_heard_pairs_original_source_and_translation(qapp, tmp_path):
     assert "fixed translation" not in page.transcript.item(0).text()
 
 
+@pytest.mark.row(95)
 def test_overlapping_sessions_are_bracketed_but_apart_sessions_are_not(qapp, tmp_path):
     archive = _archive(tmp_path)
     start = datetime(2026, 11, 29, 12, tzinfo=UTC)
@@ -548,6 +549,7 @@ def test_overlapping_sessions_are_bracketed_but_apart_sessions_are_not(qapp, tmp
     ]
 
 
+@pytest.mark.row(95)
 def test_four_overlapping_sessions_have_one_group_label(qapp, tmp_path):
     archive = _archive(tmp_path)
     start = datetime(2026, 11, 29, 12, tzinfo=UTC)

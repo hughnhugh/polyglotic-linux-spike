@@ -24,6 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from polyglotic_desktop.core.lexicon import korean_forms
+from polyglotic_desktop.core.shared.language_rules import Split, rules
 
 LINKS: dict[str, tuple[str, ...]] = {"de": ("", "s", "es", "n", "en", "e", "er", "ens")}
 """The languages that write compounds closed up, and what may stand
@@ -32,9 +33,6 @@ Sonne-n-schein, Kind-er-garten); the part before is the word without them."""
 CUT_SHORT: dict[str, tuple[str, ...]] = {"de": ("e", "en", "n")}
 """What a part may have lost at its end (Schul-bus: Schule; Wohn-zimmer:
 wohnen; Wander-weg: wandern)."""
-NOUNS_CAPITALISED = frozenset({"de"})
-"""Languages whose nouns are written with a capital: a part inside a
-compound, in lower case there, is a noun first ("zeit" is Zeit)."""
 MIN_PART = 3
 """The fewest letters a closed compound's part has: Eis, Tag, Ort."""
 MIN_CUT_SHORT = 4
@@ -79,7 +77,7 @@ def parts(word: str, language: str, find: Find) -> list[Part]:
     """`word`'s parts, in order - [] if it has none the pack has."""
     if "-" in word.strip("-"):
         return _hyphenated(word, language, find)
-    if language == "ko":
+    if rules(language).split is Split.KOREAN:
         return _korean(word, find)
     return _closed(word, language, find)
 
@@ -150,9 +148,11 @@ def _korean_noun(noun: str, find: Find) -> list[Part]:
 def spellings(text: str, language: str) -> tuple[str, ...]:
     """How a part written `text` may be in the pack, likeliest first: as
     written, in lower case, capitalised - a noun first where nouns are
-    capitalised - and in each case with what it lost (`CUT_SHORT`)."""
+    capitalised (`LanguageRules.capitalised_nouns`: a part inside a
+    compound, in lower case there, is a noun first - "zeit" is Zeit) - and
+    in each case with what it lost (`CUT_SHORT`)."""
     whole = (text, *(text + ending for ending in CUT_SHORT.get(language, ())))
-    nouns = [w.capitalize() for w in whole] if language in NOUNS_CAPITALISED else []
+    nouns = [w.capitalize() for w in whole] if rules(language).capitalised_nouns else []
     rest = [x for w in whole for x in (w, w.lower(), w.capitalize())]
     return tuple(dict.fromkeys([*nouns, *rest]))
 

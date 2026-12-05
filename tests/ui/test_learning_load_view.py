@@ -11,11 +11,10 @@ from dataclasses import replace
 import pytest
 from PySide6.QtWidgets import QApplication
 from tests.lexicon.sample import chinese_sample
-from tests.ui.fakes import Built, MemorySettingsStore, tools_for
+from tests.ui.fakes import Built, tools_for
 from tests.ui.test_caption_marks import colours, dashed, dotted, saved_in
 
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
-from polyglotic_desktop.core.learning.load import Counting, LoadRules
 from polyglotic_desktop.core.learning.vocabulary import Changed
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.listening.captions import Language
@@ -23,7 +22,6 @@ from polyglotic_desktop.core.listening.display import DisplayOptions, WordLinks
 from polyglotic_desktop.core.shared import EntryId, WordStatus
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui.recorded_captions import APP, clause, finished, live
-from polyglotic_desktop.ui.settings import load_rules_changes, load_rules_from
 from polyglotic_desktop.ui_next.caption_layout import LINK_MARK
 from polyglotic_desktop.ui_next.caption_marks import CaptionMarks, Panel
 from polyglotic_desktop.ui_next.views.captions import CaptionLines, Line
@@ -43,14 +41,13 @@ SPANS = {"这个": (0, 2), "人": (2, 3), "研究": (3, 5), "电脑": (5, 7)}
 SPANS |= {"游戏": (7, 9), "足球": (9, 11)}
 
 
-def learner(size: int = 3) -> LearningTools:
-    """A learner of 1,000 words with a load of the next `size`: 电脑, 游戏
-    and 研究; 足球 is past it, 这个 and 人 known."""
+def learner() -> LearningTools:
+    """A learner of 1,000 words: 电脑, 游戏 and 研究 just past them, 足球
+    further, 这个 and 人 known."""
     tools = tools_for(
         ChineseDictionary(chinese_sample(frequency_ranks=RANKS)), "hsk-2025"
     )
     tools.vocabulary.set_known_words(1000)
-    tools.vocabulary.set_load_rules(LoadRules(size=size))
     return tools
 
 
@@ -85,8 +82,8 @@ def on(key: str = "classic", palette: Palette = Palette.RED_GREEN) -> Panel:
 
 
 def chance_of(tools: LearningTools, word: str) -> float:
-    found = tools.vocabulary.chances.of(tools.words_in(word)[0].entry)
-    assert found is not None
+    found = tools.vocabulary.knowledge.known(tools.words_in(word)[0].entry)
+    assert found.chance is not None
     return found.chance
 
 
@@ -245,17 +242,6 @@ def test_the_colours_read_on_every_preset_in_order_of_lightness(
     assert coloured == set(SPANS.values())
 
 
-def test_the_learning_loads_stages_no_longer_redraw_its_lines(
-    qapp: QApplication,
-) -> None:
-    tools = learner()
-    marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, on())
-    marks(shown(), 0)
-    assert not marks.learning_changed(Changed.LOAD.value)
-    assert marks.load_changed(None) == set()  # the colours don't follow stages
-
-
 # -- the Lab's switch, the settings and the app ----------------------------------
 
 
@@ -269,66 +255,6 @@ def test_the_lab_keeps_the_mode_and_reads_it_leniently() -> None:
     # 324's dimming, kept by an older app, is read as nothing
     older = {"load": True, "load_rare": "dimmed"}
     assert CaptionLab.from_stored(older) == CaptionLab(load=True)
-
-
-def test_a_languages_rules_are_kept_and_read_leniently() -> None:
-    store = MemorySettingsStore()
-    built = Built(store)
-    try:
-        settings = built.desktop.settings
-        assert settings.value.load_rules_for("zh") is None  # the mode is off
-        settings.update(caption_lab={"load": True})
-        assert settings.value.load_rules_for("zh") == LoadRules()
-        rules = LoadRules(size=250, step=2, counting=Counting.DAY, stage_limit=40)
-        settings.update(**load_rules_changes(settings.value, "zh", rules))
-        assert settings.value.learning_load == {
-            "zh": {"size": 250, "step": 2, "counting": "day", "limit": 40}
-        }
-        assert settings.value.load_rules_for("zh") == rules
-        assert settings.value.load_rules_for("en") == LoadRules()  # its own
-        settings.update(**load_rules_changes(settings.value, "zh", LoadRules()))
-        assert settings.value.learning_load == {}  # the defaults: nothing kept
-    finally:
-        built.close()
-    odd = {"size": "big", "step": 0, "counting": "weekly", "limit": -1}
-    assert load_rules_from(odd) == LoadRules()
-    assert load_rules_from({"size": True}) == LoadRules()
-    assert load_rules_from(None) == LoadRules()
-
-
-def test_the_labs_switch_turns_the_load_on_for_the_learner(qapp: QApplication) -> None:
-    built = Built(tools=True)
-    try:
-        tools = built.desktop.tools
-        assert tools is not None
-        assert tools.vocabulary.load.rules is None
-        built.panels.look.set_lab(replace(built.panels.look.value.lab, load=True))
-        built.panels.save_look()  # as it settles
-        assert tools.vocabulary.load.rules == LoadRules()
-        window = next(iter(built.windows.windows.values()), None)
-        if window is not None:
-            assert window.marks.panel.load
-        built.panels.look.set_lab(replace(built.panels.look.value.lab, load=False))
-        built.panels.save_look()
-        assert tools.vocabulary.load.rules is None
-    finally:
-        built.close()
-
-
-def test_words_added_by_hand_raise_the_size_the_settings_keep(
-    qapp: QApplication,
-) -> None:
-    built = Built(tools=True)
-    try:
-        tools = built.desktop.tools
-        assert tools is not None
-        settings = built.desktop.settings
-        settings.update(caption_lab={"load": True})
-        tools.add_next_to_load(25)
-        assert settings.value.load_rules_for("zh") == LoadRules(size=525)
-        assert tools.vocabulary.load.rules == LoadRules(size=525)
-    finally:
-        built.close()
 
 
 def test_the_lab_card_has_the_switch_and_the_colours(qapp: QApplication) -> None:
@@ -373,8 +299,8 @@ def test_choosing_the_colours_turns_learning_load_on(qapp: QApplication) -> None
 
 @pytest.mark.timing
 def test_a_new_caption_in_the_mode_within_its_budget(qapp: QApplication) -> None:
-    """The mode on with every word of the made-up conversation in the load
-    (the most there is to colour), the window holding 150 captions: a new
+    """The mode on, every word of the made-up conversation coloured (the
+    most there is to colour), the window holding 150 captions: a new
     caption - its meetings counted, its words coloured - still within
     NEW_CAPTION (8 ms), timed as the other budget tests are."""
     from tests.budget_judge import sampled, within
@@ -394,8 +320,6 @@ def test_a_new_caption_in_the_mode_within_its_budget(qapp: QApplication) -> None
     tools = tools_for(
         ChineseDictionary(chinese_sample(frequency_ranks=ranks)), "hsk-2025"
     )
-    tools.vocabulary.set_load_rules(LoadRules(size=500))
-    assert len(tools.vocabulary.load.members()) > 20
     window = CaptionWindow(
         "lab",
         APP,

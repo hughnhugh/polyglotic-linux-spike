@@ -667,23 +667,6 @@ def test_wrapped_japanese_translation_keeps_its_last_reading_inside_the_window(
     assert_reading_geometry(shown, choice, RowKind.TRANSLATION)
 
 
-def test_video_tracks_keep_both_japanese_readings(learner: LearningTools) -> None:
-    choice = JapaneseReading.BOTH
-    shown = window(
-        learner, replace(FURIGANA, japanese_reading=choice), translate_into=JA
-    )
-    at_one_moment(shown)
-    shown.set_video(True)
-    shown.receive(finished("video", clause("My friend", "友達", into=JA), language=EN))
-    QApplication.processEvents()
-    shown.canvas.grab()
-    now = shown.clock()
-    shown.clock = lambda: now + 1.0
-    shown.canvas.grab()
-    assert shown.canvas.placed
-    assert_reading_geometry(shown, choice, RowKind.TRANSLATION)
-
-
 def assert_reading_geometry(
     shown: CaptionWindow, choice: JapaneseReading, kind: RowKind
 ) -> None:

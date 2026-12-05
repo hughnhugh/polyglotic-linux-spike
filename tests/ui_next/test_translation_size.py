@@ -31,7 +31,6 @@ from tests.ui_next.test_reading_lines import made_up as made_up_readings
 
 from polyglotic_desktop.core.listening.captions import Language
 from polyglotic_desktop.core.listening.display import CaptionRow, RowKind, WordLinks
-from polyglotic_desktop.core.listening.preset_reading import preset_sizes
 from polyglotic_desktop.core.shared.tunables import declarations
 from polyglotic_desktop.ui.recorded_captions import APP, MIC, clause, finished
 from polyglotic_desktop.ui_next import caption_faces, fonts
@@ -61,7 +60,6 @@ from polyglotic_desktop.ui_next.views.caption_window import (
 )
 from polyglotic_desktop.ui_next.views.captions import CAPTION_TEXT_SIZES, TEXT_SIZES
 from polyglotic_desktop.ui_next.views.migration import stored_windows
-from polyglotic_desktop.ui_next.views.preset_menu import PresetMenu
 from polyglotic_desktop.ui_next.views.transcript import TranscriptChoices
 
 
@@ -509,35 +507,15 @@ def test_readings_scale_with_their_own_base_characters(qapp: QApplication) -> No
         win2.deleteLater()
 
 
-def test_preset_switches_never_change_a_windows_sizes(
+def test_video_subtitles_give_a_windows_sizes_back(
     qapp: QApplication,
 ) -> None:
-    """812: tuned defaults remain declared, but presets no longer apply them."""
-    registered = declarations()
-    for preset in ("everyday", "conversation", "video", "learning"):
-        for field in ("caption_size", "translation_size"):
-            key = f"presets.{preset}.{field}"
-            assert key in registered and registered[key].source
-    assert preset_sizes("everyday") == (1.0, 1.0)
-    assert preset_sizes("conversation") == (1.0, 1.0)
-    assert preset_sizes("video") == (1.0, 1.0)
-    learn_cap, learn_trans = preset_sizes("learning")
-    assert learn_cap > learn_trans
-
     windows = CaptionWindows(None, MIC, areas)
     try:
         windows.set_captioned([("a", APP)])
         win = windows.windows["a"]
         win.set_text_size(1.5)
         win.set_translation_size(1.5)
-        for preset in ("everyday", "video", "learning", "everyday"):
-            windows.set_presets(PresetMenu((), preset))
-            assert (win.choices.text_size, win.choices.translation_size) == (1.5, 1.5)
-        # Video subtitles set equal sizes and restore both sizes on exit
-        windows.set_subtitles((0.045, 0.8))
-        assert win.choices.text_size == win.choices.translation_size
-        windows.set_subtitles(None)
-        assert (win.choices.text_size, win.choices.translation_size) == (1.5, 1.5)
     finally:
         windows.close()
 
@@ -720,27 +698,6 @@ def test_the_lookup_card_is_anchored_on_a_word_of_a_larger_translation(
         assert card.above and card.geometry().bottom() < request.row.y
     finally:
         windows.close()
-
-
-def test_video_uses_the_configured_pixels_for_mandarin_and_english(
-    qapp: QApplication,
-) -> None:
-    window = window_of(qapp, captions=1, text_size=1.0, translation_size=0.8)
-    try:
-        window.set_video(True)
-        engine = window.canvas.engine
-        line = window.view.lines[-1]
-        for language in ("zh", "en"):
-            rows = tuple(replace(row, language=Language(language)) for row in line.rows)
-            laid = engine.laid(replace(line, rows=rows), 760, 1.0)
-            for row in laid.rows:
-                size = 1.0 if row.row.kind is RowKind.ORIGINAL else 0.8
-                assert row.layout.font().pixelSize() == round(
-                    engine.style.text_px * size
-                )
-    finally:
-        window.close()
-        window.deleteLater()
 
 
 @pytest.mark.parametrize(

@@ -538,9 +538,7 @@ def maintenance(when: datetime, lab: Lab) -> QWidget:
 
 def notice(lab: Lab) -> QWidget:
     """Listening at a busy time: the banner in the caption windows' words."""
-    built = hub(
-        lab, {"apps": ["Discord"], "targets": ["en"], "caption_mode_chosen": "live"}
-    )
+    built = hub(lab, {"apps": ["Discord"], "targets": ["en"]})
     built.desktop.set_connection(ConnectionState.LISTENING)
     built.desktop.set_minutes(41, None)
 
@@ -555,7 +553,6 @@ def notice(lab: Lab) -> QWidget:
 LEVEL_SET_ASIDE: dict[str, object] = {
     "apps": ["Discord"],
     "targets": ["en"],
-    "caption_mode_chosen": "live",
     "level_line_dismissed": True,  # the banner is the subject, not the level
 }
 """Listening to Discord, the level line put off: the banners' states."""

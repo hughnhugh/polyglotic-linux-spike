@@ -79,7 +79,7 @@ def check(shot: Path | None) -> None:
         lambda _key: False,
         lambda _wanted: True,
         clock=lambda: now,
-        holds=Dictation(source=THEIRS_SOURCE, text_of=lambda u: theirs_text(u, None)),
+        holds=Dictation(source=THEIRS_SOURCE, text_of=theirs_text),
         from_speakers=True,
         window_is_ours=lambda hwnd: own and window_is_ours(hwnd),
     )

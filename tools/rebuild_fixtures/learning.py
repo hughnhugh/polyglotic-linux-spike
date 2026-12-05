@@ -32,7 +32,7 @@ from polyglotic_desktop.adapters.sqlite_dictionary import (
 from polyglotic_desktop.adapters.sqlite_learning import SqliteLearningStore
 from polyglotic_desktop.core.learning.anki import AnkiNote, anki_csv, deck_notes
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
-from polyglotic_desktop.core.learning.knowledge import Knowledge
+from polyglotic_desktop.core.learning.knowing import WordKnowledge
 from polyglotic_desktop.core.learning.levels import KnownLine, LanguageChoices
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.statuses import StatusRecord, StatusSource
@@ -247,7 +247,7 @@ class _CardLearner:
         """Return the recorded dictionary for its fixture language."""
         return self.dictionary if language == self.language else None
 
-    def knowledge_of(self, language: str | None) -> Knowledge:
+    def knowledge_of(self, language: str | None) -> WordKnowledge:
         return self.vocabulary.knowledge
 
     def form_reading(self, word: str, language: str | None = None) -> str:
@@ -261,9 +261,6 @@ class _CardLearner:
 
     def facts(self, entry: Any) -> EntryFacts:
         return entry.facts(self.vocabulary.scheme)
-
-    def add_to_load(self, entry_id: EntryId) -> bool:
-        return self.vocabulary.add_to_load(entry_id)
 
     def words_in(
         self, line: str, language: str | None = None, said: Any = ()
@@ -410,14 +407,20 @@ def _write_learning_answers(out: Path) -> None:
     statuses = {
         "fixture:known": StatusRecord(WordStatus.KNOWN, StatusSource.LEARNER, AT)
     }
-    knowledge = Knowledge(
+    knowledge = WordKnowledge(
         statuses.get, lambda: KnownLine.words(50), KnownLine.words(10)
     )
     answers = []
     for index in range(200):
         entry_id = "fixture:known" if index == 0 else f"fixture:answer:{index:03d}"
         facts = EntryFacts(EntryId(entry_id), None, index + 1, False)
-        answers.append({"entry": _plain(facts), "answer": _plain(knowledge.of(facts))})
+        known = knowledge.known(facts)
+        answer = {
+            "status": known.status,
+            "confidence": known.confidence,
+            "reason": known.reason,
+        }  # the status's part, as recorded before the chance joined it (2402)
+        answers.append({"entry": _plain(facts), "answer": _plain(answer)})
     _json(out / "knowledge-200.json", answers)
 
 

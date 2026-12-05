@@ -143,8 +143,9 @@ def _fill(path: Path, sessions: int) -> None:
     for session in range(sessions):
         session_id = f"synthetic-{session}"
         db.execute(
-            "INSERT INTO sessions VALUES (?, ?, NULL, 'video', 'made-up', 'en',"
-            " 'Invented', '', 0, 'benchmark')",
+            "INSERT INTO sessions (id, started_at, ended_at, app_category, source_id,"
+            " languages, title, notes, keep, digest) VALUES (?, ?, NULL, 'video',"
+            " 'made-up', 'en', 'Invented', '', 0, 'benchmark')",
             (session_id, f"2026-11-28T00:{session % 60:02d}:00+00:00"),
         )
         db.executemany(

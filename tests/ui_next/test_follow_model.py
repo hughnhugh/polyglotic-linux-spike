@@ -2,14 +2,15 @@
 
 The model deliberately uses keys, wheels, the scrollbar, the pill, and the
 hotkey's public command rather than assigning ``Scroll.following``.  That keeps
-the contract useful when the display lane replaces today's card stack.
+the contract useful whatever paints the captions.
 """
 
 import gc
 import os
 import re
+from collections.abc import Callable
 from dataclasses import replace
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
 import pytest
 from hypothesis import Phase, settings
@@ -20,17 +21,17 @@ from hypothesis.stateful import (
     run_state_machine_as_test,
 )
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QKeyEvent, QMouseEvent
+from PySide6.QtGui import QCursor, QKeyEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+from tests.ui_next.hand_clock import Clock, wheel
 from tests.ui_next.made_up import OTHER_APP, SEPARATE, finished_updates, live_update
-from tests.ui_next.test_card_stack import Clock, wheel
 from tests.ui_next.test_lookup_card import AREA
 
 from polyglotic_desktop.core.listening.captions import Language
-from polyglotic_desktop.core.listening.playout import PlayoutRules
+from polyglotic_desktop.core.listening.display import LongLines
 from polyglotic_desktop.core.listening.sources import SourceId
-from polyglotic_desktop.core.listening.timing import CaptionId, CaptionMode
+from polyglotic_desktop.core.listening.timing import CaptionId
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
@@ -60,9 +61,9 @@ def _new_count(window: CaptionWindow) -> int:
 
 
 def _finish_go_live(window: CaptionWindow) -> None:
-    """Deliver Back to live's deferred fade midpoint without aging captions."""
-    if window._veil.isActive():
-        window._veil.timeout.emit()
+    """Back to live is at once in Instant: the cards' fade home (the veil)
+    went with Steady in 0.2.0 (polyglotic-hq DECISIONS #325)."""
+    del window
 
 
 def _logical_placed(window: CaptionWindow):
@@ -73,22 +74,14 @@ def _logical_placed(window: CaptionWindow):
 
 
 def _settle(machine: "FollowMachine", *, advance: bool = True) -> None:
-    """Drain playout/layout work and both ordinary and deliberately queued events."""
+    """Drain layout work and both ordinary and deliberately queued events."""
     for _ in range(4):
-        for _release in range(20):
-            due = machine.windows.playout.due()
-            if due is None:
-                break
-            clock = cast(Clock, machine.windows.word_clock)
-            clock.now = max(clock.now + 0.1, due)
-            machine.windows.release_words()
         # The model checks the stable geometry, not an arrival/glide frame.
         if advance:
-            cast(Clock, machine.windows.word_clock).now += 2.0
+            machine.clock.now += 2.0
         for window in machine.windows.windows.values():
             if advance:
                 _finish_go_live(window)
-            window.check_card_room()
             window.grab()
         machine.qapp.processEvents()
 
@@ -103,16 +96,14 @@ class FollowMachine(RuleBasedStateMachine):
         self._before_widgets = {id(widget) for widget in self.qapp.topLevelWidgets()}
         self.windows = CaptionWindows(None, MIC, lambda: [AREA])
         self.windows.stored.joined = SEPARATE
-        self.windows.word_clock = Clock()
+        self.clock = Clock()
         self.windows.set_captioned(
             [(f"source-{n}", source) for n, source in enumerate(SOURCES)]
         )
-        self.windows.set_playout(PlayoutRules(delay=0.0, hold_back=0))
-        self.windows.set_timing(CaptionMode.STEADY)
         self.pointer_pos = QPoint(-1000, -1000)
         for window in self.windows.windows.values():
             window.resize(420, 320)
-            window.clock = self.windows.word_clock
+            window.clock = self.clock
             window.pointer = lambda: self.pointer_pos
             window.set_language("en")
         self.next_caption = 0
@@ -125,6 +116,20 @@ class FollowMachine(RuleBasedStateMachine):
     def target(self) -> CaptionWindow:
         columns = self.columns()
         return columns[self.focus % len(columns)]
+
+    def join(self) -> None:
+        """Join every source into one window that reads the model's pointer,
+        never the real cursor wherever an earlier test left it (1860)."""
+        self.windows.join("source-0")
+        self.use_fake_pointer()
+
+    def use_fake_pointer(self) -> None:
+        """The joined window and `CaptionWindows` read `pointer_pos`, as
+        each separate window already does."""
+        self.windows.pointer = lambda: self.pointer_pos
+        joined = self.windows.joined_window
+        assert joined is not None
+        joined.pointer = lambda: self.pointer_pos
 
     def add(self, *, partial: bool = False, long: bool = False) -> None:
         held = self._held_columns()
@@ -357,49 +362,33 @@ class FollowMachine(RuleBasedStateMachine):
         self.post_live.discard(window)
         window.resize(360 if window.width() > 400 else 520, 280)
         window.set_text_size(1.1 if window.choices.text_size == 1.0 else 1.0)
-        self.windows.set_timing(
-            CaptionMode.CALM if window.deck is not None else CaptionMode.STEADY
+        grouped = window.line_choices.long_lines is LongLines.GROUPED
+        window.set_line_choices(
+            replace(
+                window.line_choices,
+                long_lines=LongLines.DISPLAY_NEW_LINES
+                if grouped
+                else LongLines.GROUPED,
+            )
         )
         window.hide()
         window.show()
         _settle(self)
 
-    @rule()
-    def join_or_separate_and_filter_source(self) -> None:
-        self.post_live.clear()
-        if self.windows.joined_window is None:
-            self.windows.join("source-0")
-            joined = self.windows.joined_window
-            assert joined is not None
-            joined.pointer = lambda: self.pointer_pos
-            joined.toggle_side_panel()
-        else:
-            self.windows.separate()
-        _settle(self)
-
-    @rule()
-    def space_in_transcript_find_box_types(self) -> None:
-        if self.windows.joined_window is None:
-            self.post_live.clear()
-            self.windows.join("source-0")
-        joined = self.windows.joined_window
-        assert joined is not None
-        joined.pointer = lambda: self.pointer_pos
-        if joined.side_panel is None:
-            joined.toggle_side_panel()
-        assert joined.side_panel is not None
-        search = joined.side_panel.find_field
-        before = search.text()
-        search.setFocus()
-        QTest.keyClick(search, Qt.Key.Key_Space)
-        assert search.text() == before + " "
-
     @invariant()
     def each_column_has_a_consistent_visible_follow_state(self) -> None:
         _settle(self)
         for window in self.columns():
-            # (a), per separate window and per joined column.
-            assert window.view.scroll.following or not window.pill.isHidden()
+            # (a), per separate window and per joined column. Instant's
+            # mouse hold (`_hold_view`) stands where it is, as scrolled
+            # back, with no pill until captions come past it (0.2.0: the
+            # cards' hold, which kept following, went with Steady).
+            held_quietly = window._mouse_anchor is not None and window.pill.isHidden()
+            assert (
+                window.view.scroll.following
+                or not window.pill.isHidden()
+                or held_quietly
+            )
             # (b/e/f): at live, placement has no scroll debt or oversized gap.
             logical = _logical_placed(window)
             if window.view.lines and window.view.scroll.following and logical:
@@ -414,7 +403,11 @@ class FollowMachine(RuleBasedStateMachine):
                     <= 1.0
                 )
             # (c): the displayed count is derived from lines newer than the anchor.
-            if window.view.lines and not window.view.scroll.following:
+            if (
+                window.view.lines
+                and not window.view.scroll.following
+                and not held_quietly
+            ):
                 assert not window.pill.isHidden()
                 assert _new_count(window) == sum(
                     line.key > window._seen for line in window.view.lines
@@ -443,7 +436,6 @@ class FollowMachine(RuleBasedStateMachine):
         gc.collect()
 
 
-@pytest.mark.usefixtures("side_panel_offered")
 def test_follow_state_model_across_separate_joined_and_transcript_windows(
     qapp: QApplication,
 ) -> None:
@@ -533,6 +525,36 @@ def test_mouse_model_control_catches_the_pre_1399_rehold(
         machine.teardown()
 
 
+def _founder_path(
+    machine: FollowMachine,
+    *,
+    joined: bool,
+    after_join: Callable[[FollowMachine], None] = lambda _machine: None,
+) -> None:
+    """The founder's steps: hold the second column on its words, let six
+    captions arrive, return with the hotkey, move again, six more."""
+    for _ in range(18):
+        machine.add()
+    if joined:
+        machine.join()
+        _settle(machine)
+        after_join(machine)
+    machine.focus = 1
+    target = machine.target()
+    words = machine._words(target)
+    assert words is not None
+    machine._move(target, words)
+    for _ in range(6):
+        machine.add()
+    assert not target.pill.isHidden()
+
+    machine.global_hotkey_command()
+    machine._move(target, words + QPointF(2, 1))
+    for _ in range(6):
+        machine.add()
+    assert target.view.scroll.following and target.pill.isHidden()
+
+
 @pytest.mark.parametrize("joined", (False, True), ids=("two-windows", "joined"))
 def test_founder_path_in_second_window_or_joined_column(
     qapp: QApplication, joined: bool
@@ -540,24 +562,48 @@ def test_founder_path_in_second_window_or_joined_column(
     FollowMachine.qapp = qapp
     machine = FollowMachine()
     try:
-        for _ in range(18):
-            machine.add()
-        if joined:
-            machine.windows.join("source-0")
-            _settle(machine)
-        machine.focus = 1
-        target = machine.target()
-        words = machine._words(target)
-        assert words is not None
-        machine._move(target, words)
-        for _ in range(6):
-            machine.add()
-        assert not target.pill.isHidden()
-
-        machine.global_hotkey_command()
-        machine._move(target, words + QPointF(2, 1))
-        for _ in range(6):
-            machine.add()
-        assert target.view.scroll.following and target.pill.isHidden()
+        _founder_path(machine, joined=joined)
     finally:
+        machine.teardown()
+
+
+def _park_real_cursor_off_the_joined_window(machine: FollowMachine) -> None:
+    """Leave the real cursor where an earlier test could - beside the joined
+    window - and let a slow runner's `STILL_OVER_MS` (250 ms) pass between
+    the founder's Back to live and their next move. Reading the real cursor,
+    the joined window's still-over check sees the mouse gone, lets its
+    columns go, and the founder's jitter holds again (1722 FINDINGS item 1:
+    `assert window.pill.isHidden()` in `add`)."""
+    joined = machine.windows.joined_window
+    assert joined is not None
+    beside = joined.geometry().topLeft() - QPoint(40, 50)
+    QCursor.setPos(beside)
+    machine.qapp.processEvents()
+    assert QCursor.pos() == beside
+    # The slow step falls where CI's did: not before Back to live, but after.
+    joined._still_over.setInterval(24 * 60 * 60 * 1000)
+    back_to_live = machine.global_hotkey_command
+
+    def back_to_live_then_a_slow_step() -> None:
+        back_to_live()
+        assert joined._still_over.isActive()  # the founder's mouse is over it
+        joined._still_over.timeout.emit()  # STILL_OVER_MS passes
+        machine.qapp.processEvents()
+
+    machine.global_hotkey_command = back_to_live_then_a_slow_step  # type: ignore[method-assign]
+
+
+def test_founder_path_ignores_a_real_cursor_parked_in_the_joined_column(
+    qapp: QApplication,
+) -> None:
+    """The joined founder path reads the model's pointer, not the real one."""
+    FollowMachine.qapp = qapp
+    machine = FollowMachine()
+    before = QCursor.pos()
+    try:
+        _founder_path(
+            machine, joined=True, after_join=_park_real_cursor_off_the_joined_window
+        )
+    finally:
+        QCursor.setPos(before)
         machine.teardown()

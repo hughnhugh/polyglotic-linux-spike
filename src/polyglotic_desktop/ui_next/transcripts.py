@@ -11,13 +11,13 @@ window, Home's app row.
 - **It follows the caption windows** (`follow`, on their
   `languages_changed` and whenever `main` changes the session's
   settings): each transcript in its window's language (or Original
-  only), with my speech while its window shows it, its label and the
-  session's timing. A transcript's own controls - its strip's language,
+  only), with my speech while its window shows it and its label. A
+  transcript's own controls - its strip's language,
   and its rail's "This window" rows (a `WindowLanguageView` per app) -
   change its caption window's language and Show my speech here through
   that window, so the two never disagree.
 - **The rail's panels** are the session's (`panels`: the views every
-  Languages, Timing and Look panel binds to - Home's, the Look window's),
+  Languages and Look panel binds to - Home's, the Look window's),
   so a change in one shows in all.
 - **An app no longer captioned:** its transcript window closes; its lines
   are kept for this session, and show again if the app is captioned again
@@ -47,7 +47,7 @@ from enum import Enum
 from functools import partial
 from typing import Protocol
 
-from PySide6.QtCore import QObject, QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QCheckBox, QMenu, QMessageBox, QWidget
 
 from polyglotic_desktop.core.learning.vocabulary import Changed
@@ -59,10 +59,14 @@ from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ports.settings import SettingsStore
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_marks import Learner
-from polyglotic_desktop.ui_next.caption_window import work_areas
+from polyglotic_desktop.ui_next.caption_window import (
+    ScreenWorkArea,
+    screen_work_areas,
+    to_rect,
+)
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.line_actions import LineSpeaker
-from polyglotic_desktop.ui_next.panels import LanguagesPanel, LookPanel, TimingPanel
+from polyglotic_desktop.ui_next.panels import LanguagesPanel, LookPanel
 from polyglotic_desktop.ui_next.save_folder import SaveFolder
 from polyglotic_desktop.ui_next.selection_reading import SelectionReading
 from polyglotic_desktop.ui_next.transcript_window import YOU, TranscriptWindow
@@ -70,13 +74,13 @@ from polyglotic_desktop.ui_next.views.caption_window import Notice
 from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
-    TimingView,
     WindowLanguage,
     WindowLanguageView,
 )
 from polyglotic_desktop.ui_next.views.placement import Rect, Size, area_for
 from polyglotic_desktop.ui_next.views.transcript import (
     DEFAULT_SIZE,
+    GAP,
     STORED_KEY,
     StoredTranscripts,
     Transcript,
@@ -87,6 +91,13 @@ from polyglotic_desktop.ui_next.views.transcript import (
 )
 
 SAVE_AFTER_MS = 400
+ATTACHED_KEY = "transcript_attached"
+FREE_PLACES_KEY = "transcript_free_places"
+DOCK_GAP_PX = GAP
+"""Gap between caption and transcript, in logical pixels (range 0-24).
+
+Twelve keeps the windows visually distinct without wasting scarce screen room.
+"""
 """A transcript's choices are saved this long after the last change."""
 
 
@@ -95,9 +106,6 @@ class SessionPanels(Protocol):
 
     @property
     def languages(self) -> LanguagesView: ...
-
-    @property
-    def timing(self) -> TimingView: ...
 
     @property
     def look(self) -> LookView: ...
@@ -170,8 +178,6 @@ def question(name: str, lines: int) -> QMessageBox:
 
 
 class Transcripts(QObject):
-    timing_wanted = Signal(str)
-    """The session's caption timing, chosen on a transcript's strip."""
     opened = Signal()
     """A transcript window was opened or brought forward (the listening
     session's usage statistics count it; polyglotic-hq project 134)."""
@@ -183,7 +189,8 @@ class Transcripts(QObject):
         windows: CaptionWindows,
         store: SettingsStore | None,
         learner: Learner | None = None,
-        areas: Callable[[], list[Rect]] = work_areas,
+        areas: Callable[[], list[Rect]] | None = None,
+        screens: Callable[[], list[ScreenWorkArea]] | None = None,
         parent: QObject | None = None,
         clock: Callable[[], datetime] | None = None,
         save_folder: SaveFolder | None = None,
@@ -228,8 +235,29 @@ class Transcripts(QObject):
         self.line_speaker: LineSpeaker | None = None
         """Reads a selection aloud from its menu (polyglotic-hq 495)."""
         self._store = store
-        self._areas = areas
+        if areas is not None and screens is not None:
+            raise ValueError("supply areas or screens, not both")
+        self._screens = screens or (
+            (lambda: [ScreenWorkArea(area) for area in areas()])
+            if areas is not None
+            else screen_work_areas
+        )
         self._read: dict[str, object] = store.load() if store else {}
+        self.attached = self._read.get(ATTACHED_KEY, True) is not False
+        self._anchors: dict[QObject, set[str]] = {}
+        raw_places = self._read.get(FREE_PLACES_KEY, {})
+        self._free_places: dict[str, tuple[int, int, int, int]] = (
+            {
+                key: tuple(place)
+                for key, place in raw_places.items()
+                if isinstance(key, str)
+                and isinstance(place, list)
+                and len(place) == 4
+                and all(isinstance(value, int) for value in place)
+            }
+            if isinstance(raw_places, dict)
+            else {}
+        )
         """The settings file as last read, for `save_now`."""
         self.stored = StoredTranscripts.from_stored(self._read)
         self.menu = QMenu(_tr("Transcript"))
@@ -239,6 +267,7 @@ class Transcripts(QObject):
         self._save.timeout.connect(self.save_now)
         windows.languages_changed.connect(self.follow)
         windows.look_changed.connect(self._follow_look)
+        windows.joined_changed.connect(self._joined_changed)
         self.follow()
 
     # -- in step with the caption windows ---------------------------------------------
@@ -247,6 +276,14 @@ class Transcripts(QObject):
         mic = self.windows.mic
         found = self.windows.labels.get(mic) if mic else None
         return found or SourceLabel(self.windows.you, YOU)
+
+    def _joined_changed(self, _joined: bool) -> None:
+        """Move open attached transcripts to the joined window (or back)."""
+        if not self.attached:
+            return
+        for key, shown in self.shown.items():
+            self._place(key, shown)
+            shown.show()
 
     def set_kept(self, kept: bool) -> None:
         """Update what open transcript footers say about this session."""
@@ -289,9 +326,7 @@ class Transcripts(QObject):
                     window.label,
                     choices.translate_into,
                     choices.show_mic,
-                    windows.timing,
                     self._you(),
-                    video=window.video_enabled or window.preset_menu.chosen == "video",
                 )
         for key in [k for k in self.shown if k not in windows.windows]:
             self._close(key)
@@ -432,7 +467,7 @@ class Transcripts(QObject):
 
     # -- the windows -------------------------------------------------------------------
 
-    def show(self, key: str, line: int | None = None) -> None:
+    def show(self, key: str, line: CaptionId | None = None) -> None:
         """App `key`'s transcript window, opened beside its caption window -
         or brought forward."""
         found = self.transcripts.get(key)
@@ -441,21 +476,35 @@ class Transcripts(QObject):
             return
         with spans.span("transcripts.show"):
             shown = self.shown.get(key)
+            opened_now = shown is None
             if shown is None:
                 shown = self.shown[key] = self._open(key, found)
             shown.follow(
                 window.label,
                 window.choices.translate_into,
                 window.choices.show_mic,
-                self.windows.timing,
                 self._you(),
-                video=window.video_enabled or window.preset_menu.chosen == "video",
             )
+            # The attribute must precede native-window creation: opening an
+            # attached companion cannot activate over the captioned app.
+            opening_attached = self.attached and self._anchor(key) is not None
+            shown.setAttribute(
+                Qt.WidgetAttribute.WA_ShowWithoutActivating, opening_attached
+            )
+            # Create the native handle without mapping first; changing its
+            # owner after a map would hide and remap it inside the click.
+            shown.winId()
+            self._place(key, shown)
+            shown.installEventFilter(self)
             shown.show()
             if line is not None:
-                shown.show_line(line)
-            shown.raise_()
-            shown.activateWindow()
+                shown.show_caption(line)
+            # A newly mapped window is already raised and activated by Qt.
+            # These calls are only needed when the learner brings an existing
+            # transcript forward; some window managers make them synchronous.
+            if not opened_now:
+                shown.raise_()
+                shown.activateWindow()
         self.opened.emit()
 
     def _open(self, key: str, found: Transcript) -> TranscriptWindow:
@@ -475,6 +524,8 @@ class Transcripts(QObject):
             self._panels(key) if window is not None else [],
             self.save_folder,
             self.kept,
+            self.windows.look,
+            defer_secondary_controls=True,
         )
         shown.set_live_keys(self.live_keys)
         shown.list.line_speaker = self.line_speaker
@@ -488,7 +539,7 @@ class Transcripts(QObject):
         if anchor is not None:
             corner = anchor.mapToGlobal(QPoint(0, 0))
             near = Rect(corner.x(), corner.y(), anchor.width(), anchor.height())
-        areas = self._areas()
+        areas = self._work_areas()
         found_area = area_for(near, areas) if near is not None else None
         area = found_area or (areas[0] if areas else Rect(0, 0, 1920, 1040))
         left = self._choices(key).size  # as the learner left it (586)
@@ -505,13 +556,200 @@ class Transcripts(QObject):
         place = clear_of(place, taken, area)
         shown.setGeometry(place.x, place.y, place.width, place.height)
         shown.changed.connect(lambda: self._changed(shown))
+        shown.attach_wanted.connect(lambda: self._toggle_attachment(key))
         shown.language_wanted.connect(lambda code: self._language(key, code))
-        shown.timing_wanted.connect(self.timing_wanted)
         shown.set_notice(self._notice())
-        shown.list.set_reading(self.windows.look)
         shown.list.set_tone(self.windows.look)
         shown.list.use_say_it(self.say_it)
         return shown
+
+    def _anchor(self, key: str) -> QWidget | None:
+        joined = self.windows.joined_window
+        return (
+            joined
+            if joined is not None and joined.isVisible()
+            else self.windows.windows.get(key)
+        )
+
+    def _work_areas(self) -> list[Rect]:
+        """Screen work areas converted once into Qt's logical coordinates."""
+        return [screen.logical_geometry() for screen in self._screens()]
+
+    def _place(self, key: str, shown: TranscriptWindow) -> None:
+        """Attach beside the caption on its screen, or restore a free window."""
+        anchor = self._anchor(key)
+        areas = self._work_areas()
+        if not self.attached or anchor is None:
+            self._forget_anchor(key)
+            was_attached = shown.parentWidget() is not None
+            if shown.parentWidget() is not None:
+                shown.setParent(None, Qt.WindowType.Window)
+            area = area_for(
+                Rect(shown.x(), shown.y(), shown.width(), shown.height()), areas
+            )
+            if area is not None:
+                shown.keep_to(area)
+            # A deliberately independent transcript behaves as an ordinary
+            # activating window when it appears.
+            shown.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
+            shown.show_attached(False)
+            place = self._free_places.get(key)
+            if place is not None:
+                self._restore_free_place(shown, place)
+            elif was_attached:
+                preferred_size = shown.choices.size
+                shown.resize(
+                    *(
+                        preferred_size
+                        or (style.px(DEFAULT_SIZE.width), style.px(DEFAULT_SIZE.height))
+                    )
+                )
+            return
+        anchor_frame = anchor.frameGeometry()
+        caption = to_rect(anchor_frame)
+        area = area_for(caption, areas) or (
+            areas[0] if areas else Rect(0, 0, 1920, 1040)
+        )
+        width = min(shown.width(), area.width)
+        right = caption.right + DOCK_GAP_PX
+        left = caption.x - DOCK_GAP_PX - width
+        on_right = right + width <= area.right
+        x = right if on_right else left if left >= area.x else None
+        if x is None:
+            self._forget_anchor(key)
+            shown.setParent(None, Qt.WindowType.Window)
+            shown.show_attached(False)
+            place = self._free_places.get(key)
+            if place is not None:
+                self._restore_free_place(shown, place)
+            else:
+                shown.move(
+                    area.x + (area.width - shown.width()) // 2,
+                    area.y + (area.height - shown.height()) // 2,
+                )
+            self._remember_free_place(shown)
+            return
+        self._forget_anchor(key)
+        if shown.parentWidget() is not anchor:
+            shown.setParent(anchor, Qt.WindowType.Window)
+        # Opening an attached companion must not steal focus from the video or
+        # game behind the non-activating caption window. A later click inside
+        # the transcript can still activate it normally.
+        shown.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        shown.setGeometry(x, caption.y, width, caption.height)
+        # Qt's decorated top-level geometry is its client rectangle. Align the
+        # frames after the platform has supplied the transcript's decoration.
+        transcript_frame = shown.frameGeometry()
+        frame_x = x if on_right else caption.x - DOCK_GAP_PX - transcript_frame.width()
+        shown.move(
+            shown.x() + frame_x - transcript_frame.x(),
+            shown.y() + anchor_frame.top() - transcript_frame.top(),
+        )
+        attached_height = (
+            shown.height() + anchor_frame.height() - transcript_frame.height()
+        )
+        shown.setMinimumHeight(max(1, attached_height))
+        shown.resize(shown.width(), attached_height)
+        shown.show_attached(True)
+        keys = self._anchors.setdefault(anchor, set())
+        keys.add(key)
+        if len(keys) == 1:
+            anchor.installEventFilter(self)
+            hidden = getattr(anchor, "hidden", None)
+            if hidden is not None:
+                hidden.connect(lambda a=anchor: self._anchor_hidden(a))
+
+    def _forget_anchor(self, key: str) -> None:
+        """Remove `key` from an old owner's event bookkeeping."""
+        for anchor, keys in list(self._anchors.items()):
+            if key not in keys:
+                continue
+            keys.discard(key)
+            if not keys:
+                anchor.removeEventFilter(self)
+                del self._anchors[anchor]
+
+    def _anchor_hidden(self, anchor: QObject) -> None:
+        """Hide every transcript still attached to a caption that hid."""
+        if not self.attached:
+            return
+        for key in self._anchors.get(anchor, set()):
+            shown = self.shown.get(key)
+            if shown is not None and shown.parentWidget() is anchor:
+                shown.hide()
+
+    def _toggle_attachment(self, key: str) -> None:
+        shown = self.shown[key]
+        if shown.parentWidget() is not None:
+            self.attached = False
+        else:
+            self.attached = True
+        for shown_key, open_window in self.shown.items():
+            self._place(shown_key, open_window)
+            open_window.show()
+        self._changed(shown)
+
+    def _remember_free_place(self, shown: TranscriptWindow) -> None:
+        """Remember the learner's actual independent frame rectangle."""
+        if shown.parentWidget() is not None:
+            return
+        geometry = shown.frameGeometry()
+        self._free_places[shown.key] = (
+            geometry.x(),
+            geometry.y(),
+            geometry.width(),
+            geometry.height(),
+        )
+        self._save.start()
+
+    @staticmethod
+    def _restore_free_place(
+        shown: TranscriptWindow, place: tuple[int, int, int, int]
+    ) -> None:
+        """Restore a stored frame rectangle despite platform decorations."""
+        x, y, width, height = place
+        shown.setGeometry(x, y, width, height)
+        frame = shown.frameGeometry()
+        shown.resize(
+            shown.width() + width - frame.width(),
+            shown.height() + height - frame.height(),
+        )
+        frame = shown.frameGeometry()
+        shown.move(shown.x() + x - frame.x(), shown.y() + y - frame.y())
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if isinstance(watched, TranscriptWindow):
+            if event.type() in (QEvent.Type.Move, QEvent.Type.Resize):
+                self._remember_free_place(watched)
+            return super().eventFilter(watched, event)
+        keys = self._anchors.get(watched, set())
+        if self.attached:
+            if event.type() in (QEvent.Type.Move, QEvent.Type.Resize):
+                for key in list(keys):
+                    shown = self.shown.get(key)
+                    if shown is not None:
+                        visible = shown.isVisible()
+                        self._place(key, shown)
+                        if visible:
+                            shown.show()
+
+                        def settle(
+                            k: str = key,
+                            s: TranscriptWindow = shown,
+                            was_visible: bool = visible,
+                        ) -> None:
+                            still_visible = s.isVisible()
+                            self._place(k, s)
+                            if was_visible or still_visible:
+                                s.show()
+
+                        QTimer.singleShot(0, settle)
+            elif event.type() in (QEvent.Type.Hide, QEvent.Type.Close):
+                for key in list(keys):
+                    shown = self.shown.get(key)
+                    if shown is not None and shown.parentWidget() is watched:
+                        shown.hide()
+        return super().eventFilter(watched, event)
 
     def use_say_it(self, reading: SelectionReading) -> None:
         """Each transcript's selection menu says it aloud through `reading`
@@ -528,7 +766,7 @@ class Transcripts(QObject):
 
     def _panels(self, key: str) -> list[Callable[[], QWidget]]:
         """What makes the rail's panels for app `key`'s transcript: the
-        session's Languages (with its window's rows), Timing and Look."""
+        session's Languages (with its window's rows) and Look."""
         views = self.panels
         if views is None:
             return []
@@ -539,7 +777,6 @@ class Transcripts(QObject):
             )
         return [
             partial(LanguagesPanel, views.languages, own),
-            partial(TimingPanel, views.timing),
             partial(LookPanel, views.look),
         ]
 
@@ -567,6 +804,8 @@ class Transcripts(QObject):
     def _close(self, key: str) -> None:
         self._own.pop(key, None)
         shown = self.shown.pop(key)
+        self._forget_anchor(key)
+        shown.removeEventFilter(self)
         shown.close()
         shown.deleteLater()
 
@@ -618,6 +857,10 @@ class Transcripts(QObject):
         read = self._store.load()
         if read:
             self._read = read
+        self._read[ATTACHED_KEY] = self.attached
+        self._read[FREE_PLACES_KEY] = {
+            key: list(place) for key, place in self._free_places.items()
+        }
         # nothing read - the file gone or unreadable for a moment - keeps
         # today's settings as last read rather than losing them (the rule
         # `Settings.update` follows; polyglotic-hq 121, 127)

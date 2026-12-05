@@ -29,10 +29,18 @@ class SessionHeader:
     saved_count: int = 0
     new_word_count: int = 0
     duration_minutes: int = 0
+    clock_origin_at: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class SessionLine:
+    """One finished caption as heard.
+
+    Word timings describe ``original``. They remain attached after an edit,
+    but consumers must treat them as stale whenever ``edited_original``
+    differs from ``original``.
+    """
+
     session_id: str
     number: int
     at: str
@@ -43,6 +51,20 @@ class SessionLine:
     edited_translation: str | None = None
     edited_at: str | None = None
     matched: str | None = field(default=None, compare=False)
+    spoken_language: str = ""
+    by_you: bool = False
+    source_id: str = ""
+    start_ms: int | None = None
+    end_ms: int | None = None
+    words_json: str = "[]"
+    links_json: str = "[]"
+
+    @property
+    def timings_stale(self) -> bool:
+        """Whether edited source text no longer matches the timed text."""
+        return (
+            self.edited_original is not None and self.edited_original != self.original
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +117,12 @@ class SessionIndex(Protocol):
     ) -> None: ...
     def marks(self, session_id: str) -> list[SessionMark]: ...
     def heard_in(self, word_id: str, *, limit: int = 200) -> list[HeardLine]: ...
+
+
+class SessionRecording(Protocol):
+    """A dormant recording adapter that can adopt History's durable identity."""
+
+    def adopt_session(self, source_id: str, session_id: str) -> None: ...
 
 
 class OpenSessionIndex:
@@ -150,28 +178,21 @@ class OpenSessionIndex:
     ) -> None:
         for index, item in enumerate(self.lines):
             if (item.session_id, item.number) == (session_id, line):
-                self.lines[index] = SessionLine(
-                    item.session_id,
-                    item.number,
-                    item.at,
-                    item.original,
-                    item.translation,
-                    item.edited,
-                    original,
-                    translation,
-                    edited_at,
+                self.lines[index] = replace(
+                    item,
+                    edited_original=original,
+                    edited_translation=translation,
+                    edited_at=edited_at,
                 )
                 return
 
     def restore_line(self, session_id: str, line: int) -> None:
         for index, item in enumerate(self.lines):
             if (item.session_id, item.number) == (session_id, line):
-                self.lines[index] = SessionLine(
-                    item.session_id,
-                    item.number,
-                    item.at,
-                    item.original,
-                    item.translation,
-                    item.edited,
+                self.lines[index] = replace(
+                    item,
+                    edited_original=None,
+                    edited_translation=None,
+                    edited_at=None,
                 )
                 return

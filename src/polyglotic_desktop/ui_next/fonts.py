@@ -26,6 +26,7 @@ import sys
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
+from polyglotic_desktop.core.shared.language_rules import rules
 from polyglotic_desktop.core.shared.tunables import Applies, tunable
 
 WEIGHT_FACES: dict[int, tuple[str, ...]] = {
@@ -268,30 +269,6 @@ Kai" (its Reserved Font Name). Until one is here, the OS's own draws."""
 FACES = {face.family: face for face in (*BUNDLED, *PACKED)}
 BY_PACK = {face.pack: face for face in PACKED}
 
-SCRIPTS = {
-    "zh": "zh",
-    "zh-hans": "zh",
-    "zh-hant": "zh-hant",
-    "yue": "yue",
-    "wuu": "zh",
-    "hak": "zh",
-    "nan": "zh",
-    "ja": "ja",
-    "ko": "ko",
-    "th": "th",
-    "vi": "vi",
-    "ar": "ar",
-    "fa": "ar",
-    "ur": "ar",
-    "hi": "deva",
-    "mr": "deva",
-    "ne": "deva",
-    "ru": "cyrl",
-    "uk": "cyrl",
-    "be": "cyrl",
-}
-"""A caption language's faces go by its script; every language not named
-is written in Latin letters (or Greek, which the Latin face has too)."""
 
 DEFAULTS = {
     "yue": "Noto Sans HK Captions",
@@ -332,8 +309,21 @@ WINDOWS = {
 captions were drawn in before 482 - Thai's and Arabic's now named, as
 Windows 11 has them (479: Qt's fallback was Tahoma)."""
 
-ALL_SCRIPTS = tuple(dict.fromkeys((*SCRIPTS.values(), "latin")))
-"""Every caption script the app configures faces for."""
+ALL_SCRIPTS = (
+    "zh",
+    "zh-hant",
+    "yue",
+    "ja",
+    "ko",
+    "th",
+    "vi",
+    "ar",
+    "deva",
+    "cyrl",
+    "latin",
+)
+"""Every caption script the app configures faces for: each language's is
+the language table's (`LanguageRules.face`)."""
 
 CHOICES: dict[str, tuple[str, ...]] = {
     script_: tuple(
@@ -478,8 +468,10 @@ provisional line alike (polyglotic-hq 526, DECISIONS #230 item 3)."""
 
 
 def script(language: str | None) -> str:
-    """The script a caption language is written in (`SCRIPTS`)."""
-    return SCRIPTS.get((language or "").lower(), "latin")
+    """The script a caption language's faces go by (`LanguageRules.face`):
+    Latin letters for every language without its own (and Greek, which the
+    Latin face has too)."""
+    return rules(language).face
 
 
 def own(script_: str, system: str = sys.platform) -> tuple[str, ...]:

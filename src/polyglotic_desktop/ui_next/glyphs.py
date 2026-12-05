@@ -95,8 +95,6 @@ class Glyph(StrEnum):
     """Settings > Timing: a clock."""
     LANGUAGES = "languages"
     """The caption bar's language choices: a globe."""
-    PRESET = "preset"
-    """The caption bar's preset choices: a stack of cards."""
     SPEECH = "speech"
     """Settings > Speech: a speech bubble."""
     APP = "app"
@@ -195,15 +193,6 @@ def _outline(glyph: Glyph) -> tuple[QPainterPath, QPainterPath]:
         lines.addEllipse(QRectF(5, 1.5, 6, 13))
         lines.moveTo(1.5, 8)
         lines.lineTo(14.5, 8)
-    elif glyph is Glyph.PRESET:
-        lines.addRoundedRect(QRectF(1.5, 4.5, 10, 9.5), 1.5, 1.5)
-        lines.moveTo(4.5, 2)
-        lines.lineTo(13, 2)
-        lines.quadTo(14.5, 2, 14.5, 3.5)
-        lines.lineTo(14.5, 11)
-        for y in (8, 10.5):
-            lines.moveTo(4, y)
-            lines.lineTo(9, y)
     elif glyph is Glyph.LOCK:
         lines.addRoundedRect(QRectF(2.25, 6.5, 11.5, 8.75), 2, 2)
         lines.moveTo(4.5, 6.5)

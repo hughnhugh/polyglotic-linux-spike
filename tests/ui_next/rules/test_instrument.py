@@ -16,10 +16,8 @@ from tools.scene_replay.clock import START, Hands
 
 RUNS = [
     ("lines/a", "panel"),
-    ("lines/a", "cards"),
-    ("lines/a", "zones+readings"),
     ("lines/a", "joined"),
-    ("lines/d", "video-scrolling"),
+    ("lines/d", "panel+narrow"),
     ("rebuild/two_speakers", "transcript"),
     ("rules/revised-shorter", "panel+narrow+paired"),
 ]
@@ -64,7 +62,7 @@ def test_characters_are_read_in_the_same_order_every_launch(qapp: QApplication) 
     in about half its runs (this test, likewise, fails about half the time
     without it)."""
     stream = streams.load("rebuild/japanese_readings")
-    played = list(drive.play(stream, drive.Setup.named("cards+narrow+paired")))
+    played = list(drive.play(stream, drive.Setup.named("panel+narrow+paired")))
     rows = [row for frame in played for row in frame.rows]
     assert any(len({char.glyph for char in row.chars}) > 1 for row in rows)
     for row in rows:
@@ -200,7 +198,7 @@ def test_the_patched_clock_rings_timers_in_order(qapp: QApplication) -> None:
 
 def test_the_kept_list_of_deciding_functions_is_a_list() -> None:
     kept = json.loads((rulebook.RULES / "deciding.json").read_text("utf-8"))
-    assert len(kept["files"]) == 29 and len(kept["deciding"]) > 500
+    assert len(kept["files"]) == 28 and len(kept["deciding"]) > 500
     today = {each.key for each in deciding.scan(rulebook.ROOT).listed}
     for rule in rulebook.load():
         assert {each["function"] for each in rule.decided} <= today
@@ -208,7 +206,7 @@ def test_the_kept_list_of_deciding_functions_is_a_list() -> None:
 
 def test_every_display_file_is_scanned() -> None:
     found = deciding.scan(rulebook.ROOT)
-    assert len(deciding.FILES) == 28
+    assert len(deciding.FILES) == 27
     assert set(found.files) == {*deciding.FILES, *deciding.LATER}
 
 

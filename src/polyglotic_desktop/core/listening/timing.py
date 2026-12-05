@@ -27,14 +27,10 @@ glimpse), a shorter silence hangover, breath cuts (finishing a long
 stretch at the next short pause), and turn cuts (finishing a caption
 sooner when another source starts speaking).
 
-The app doesn't use those defaults: it follows the learner's
-`CaptionMode` - Instant (the default, project 626), Whole captions,
-Steady or Calm - each a
-set of these rules that projects 021, 037 and 046 measured, and each
-joining only onto fragments - and the learner's longest wait for text
-(`max_wait`, 3s unless they choose 2-6s; polyglotic-hq 277): in every
-mode, speech never runs longer than that without a live update asked
-for.
+The app doesn't use those defaults: it follows Instant's rules
+(`CaptionMode.rules`, joining only onto fragments) and the learner's
+longest wait for text (`max_wait`; polyglotic-hq 277): speech never runs
+longer than that without a live update asked for.
 
 A caption finished while the speech goes on - a breath cut's limit, a
 long-speech split - is cut at the quietest moment of the last
@@ -50,8 +46,8 @@ Not thread-safe: one caller at a time (capture threads take a lock).
 """
 
 import uuid
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import NewType
 
@@ -111,13 +107,6 @@ JOIN_GAP_SEC = 2.0
 # not a whole sentence (project 033; project 021 measured whole-run joins
 # as the biggest waste: each re-heard the whole run, up to 20s).
 FRAGMENT_SEC = 2.0
-# Steady and Quick preview: a caption finishes after this much silence
-# (project 033's Y; the proof of concept's 0.8s stays for Live updates).
-STEADY_HANGOVER_SEC = 0.6
-# Quick preview: its first provisional live update is taken this far into a
-# caption (project 033's Z); then the growing schedule's, at GROWING_OFFSETS_SEC
-# into each live section (polyglotic-hq 260).
-PREVIEW_AFTER_SEC = 1.5
 # The longest wait for text: in every caption mode, speech never runs longer
 # than this without text asked for - a live update when nothing else is due
 # (polyglotic-hq 277; the user, 2026-11-11: "max 3s or something before
@@ -188,7 +177,7 @@ class BreathCut:
     deliberate, so what follows it is never joined onto it. Gives finished
     captions in pieces of a few seconds instead of nothing until a long
     stretch ends (project 021's item 2). The defaults are 021's; the
-    caption modes' own are `BREATH_CUTS`."""
+    caption modes' own are `INSTANT_BREATH`."""
 
     after: float = 4.0
     pause: float = 0.3
@@ -226,76 +215,30 @@ class TimingRules:
 
 
 class CaptionMode(StrEnum):
-    """How captions are timed and shown: the learner's choice on the
-    Captions page (polyglotic-hq DECISIONS.md #4, #107 and #230; until they
-    choose, `default_caption_mode`). Each mode is a set of `TimingRules`
-    and a live-update interval (`rules`, `live_update_interval`); in all of
-    them, joins only repair fragments (FRAGMENT_SEC). Steady and Calm show
-    their live updates through the playout (`paced`; `playout`, decision
-    0245).
+    """How captions are timed and shown. 0.2.0 keeps one timing, Instant
+    (polyglotic-hq DECISIONS #325: every other timing and the presets are
+    gone, Video's Scrolling with Video: 2401). Old settings that name a
+    retired timing ("words", "steady", "preview", "calm", "scrolling") read
+    as Instant. The values are what the settings kept: Instant was Live
+    updates and keeps "live" (decision 0246)."""
 
-    The values are what the settings keep, so two are older than their
-    names (decision 0246): Whole captions was called Steady until
-    2026-11-20 and keeps "steady"; Instant was Live updates and keeps
-    "live"."""
-
-    STEADY = "words"
-    """Word by word, in the speaker's rhythm, a constant delay behind: live
-    updates every `LIVE_UPDATE_INTERVAL_SEC`, their words shown through
-    the playout - each at the moment it was said plus the delay, the
-    newest held back until it is confirmed (polyglotic-hq 526)."""
-    WHOLE = "steady"
-    """Whole captions: each caption once, finished - at a 0.6s pause, or
-    at a breath once it has run a while (`BREATH_CUTS`: 3s, cut at 6s).
-    Project 033's Y: the least GPU work, the first words a median ~3.6s
-    after the speaker starts. No live updates of its own - only the
-    longest wait for text's (polyglotic-hq 277): a provisional line once a
-    caption has run that long, and again each time it runs that long more,
-    replaced by the finished caption. Nothing sooner."""
-    PREVIEW = "preview"
-    """Quick preview, retired 2026-11-20 (decision 0246): not offered, and
-    a learner who chose it is on Steady (`ui.settings`). Its rules stay
-    until polyglotic-hq DECISIONS #230 is answered: Whole captions, plus
-    provisional live updates on the growing schedule - 1.5 and 3s into
-    each piece of a caption - all replaced by the finished caption."""
     INSTANT = "live"
     """Every live update shown as it comes, every few seconds (the
     learner's interval) while someone talks, finished at a 0.8s pause: the
-    proof of concept's timing, kept as an option - except that joins only
-    repair fragments, and that long speech is finished in pieces
-    (`BREATH_CUTS`: at a breath once it has run 3s, cut at 6s), so a
-    finished caption never rewrites more than its own line or two
-    (decision 0088; the proof of concept redid up to 20s at once)."""
-    SCROLLING = "scrolling"
-    """Video uses live originals and translations in scrolling rows."""
-    CALM = "calm"
-    """Steady, showing only the words the server calls established: later
-    (about as late as Whole captions), and the fewest shown words ever
-    changed."""
+    proof of concept's timing - except that joins only repair fragments,
+    and that long speech is finished in pieces (`INSTANT_BREATH`: at a
+    breath once it has run 3s, cut at 6s), so a finished caption never
+    rewrites more than its own line or two (decision 0088; the proof of
+    concept redid up to 20s at once)."""
 
     @property
     def rules(self) -> TimingRules:
-        return _MODE_RULES[self]
+        return _INSTANT_RULES
 
     @property
     def usage_value(self) -> str:
         """The original speech timing in the existing version-1 tracking plan."""
-        return (
-            CaptionMode.INSTANT.value if self is CaptionMode.SCROLLING else self.value
-        )
-
-    @property
-    def paced(self) -> bool:
-        """Whether the mode's live updates are shown through the playout."""
-        return self in (CaptionMode.STEADY, CaptionMode.CALM)
-
-    @property
-    def provisional_lines(self) -> bool:
-        """Whether the mode's live updates are provisional lines - dim,
-        translated, replaced by the finished caption: Whole captions' (the
-        longest wait for text's only) and Quick preview's. The other
-        modes' are the caption itself."""
-        return self in (CaptionMode.WHOLE, CaptionMode.PREVIEW)
+        return CaptionMode.INSTANT.value
 
     @property
     def live_translated(self) -> bool:
@@ -303,80 +246,27 @@ class CaptionMode(StrEnum):
         return True
 
     def live_update_interval(self, chosen: float) -> float | None:
-        """The live-update interval the mode follows, given the learner's
-        `chosen` one (which only Instant uses): None for Whole captions,
-        PREVIEW_AFTER_SEC for Quick preview, `LIVE_UPDATE_INTERVAL_SEC`
-        for the paced modes (what the playout's delay was measured at)."""
-        if self is CaptionMode.WHOLE:
-            return None
-        if self is CaptionMode.PREVIEW:
-            return PREVIEW_AFTER_SEC
-        if self.paced:
-            return LIVE_UPDATE_INTERVAL_SEC
+        """The live-update interval the mode follows: the learner's
+        `chosen` one."""
         return chosen
 
 
-OFFERED_MODES = (
-    CaptionMode.INSTANT,
-    CaptionMode.WHOLE,
-    CaptionMode.STEADY,
-    CaptionMode.CALM,
-)
-"""The modes a learner can choose, in the order shown: Quick preview is
-retired (decision 0246)."""
-
-
 def default_caption_mode() -> CaptionMode:
-    """Instant for a learner who follows the app's default (project 626)."""
+    """Instant: the one timing (project 626; DECISIONS #325)."""
     return CaptionMode.INSTANT
 
 
-_INSTANT_BREATH = BreathCut(after=3.0, pause=0.3, limit=6.0)
-BREATH_CUTS: Mapping[CaptionMode, BreathCut] = {
-    CaptionMode.WHOLE: BreathCut(after=3.0, pause=0.3, limit=6.0),
-    CaptionMode.PREVIEW: BreathCut(after=3.0, pause=0.3, limit=6.0),
-    CaptionMode.INSTANT: _INSTANT_BREATH,
-    CaptionMode.SCROLLING: _INSTANT_BREATH,
-    CaptionMode.STEADY: BreathCut(after=3.0, pause=0.3, limit=6.0),
-    CaptionMode.CALM: BreathCut(after=3.0, pause=0.3, limit=6.0),
-}
-"""Each mode's breath cut - where it's tuned, `after` and `limit` above all
-(polyglotic-hq 260): the mode's rules take it from here. 3s, a 0.3s pause,
-cut at 6s (polyglotic-hq 268, from 243's phase 2 on the real models,
-2026-11-09): in continuous speech 021's 4/0.3/8 almost never found its
-pause, so the 8s limit fired and Steady showed nothing for 8.2s at a time
-(the user's F34); at 3/6 it's 6.2s, and the card's p95 drops a third
-(shorter requests batch better). 021's accuracy check at the shorter cut
-is still to run. Live updates has the same since polyglotic-hq 296
-(decision 0088; the user, 2026-11-13: "We don't need to rewrite words
-spoken 3 seconds ago right?"): without one its finished caption redid the
-whole stretch, up to the long-speech split's 20s - 14 to 22 clauses
-rewritten at once. In pieces, text more than a line or two up never
-changes."""
+INSTANT_BREATH = BreathCut(after=3.0, pause=0.3, limit=6.0)
+"""Instant's breath cut - 3s, a 0.3s pause, cut at 6s (polyglotic-hq 268,
+from 243's phase 2 on the real models, 2026-11-09): in continuous speech
+021's 4/0.3/8 almost never found its pause, so the 8s limit fired and
+showed nothing for 8.2s at a time (the user's F34); at 3/6 it's 6.2s.
+Since polyglotic-hq 296 (decision 0088; the user, 2026-11-13: "We don't
+need to rewrite words spoken 3 seconds ago right?"): without one the
+finished caption redid the whole stretch, up to the long-speech split's
+20s. In pieces, text more than a line or two up never changes."""
 
-_WHOLE_RULES = TimingRules(
-    silence_hangover=STEADY_HANGOVER_SEC,
-    breath_cut=BREATH_CUTS[CaptionMode.WHOLE],
-    join_only_under=FRAGMENT_SEC,
-)
-_INSTANT_RULES = TimingRules(
-    breath_cut=BREATH_CUTS[CaptionMode.INSTANT], join_only_under=FRAGMENT_SEC
-)
-_MODE_RULES = {
-    CaptionMode.WHOLE: _WHOLE_RULES,
-    CaptionMode.PREVIEW: replace(
-        _WHOLE_RULES,
-        schedule=LiveSchedule.GROWING,
-        breath_cut=BREATH_CUTS[CaptionMode.PREVIEW],
-    ),
-    CaptionMode.INSTANT: _INSTANT_RULES,
-    CaptionMode.SCROLLING: _INSTANT_RULES,
-    # the paced modes are fed as Instant is: the playout was measured on its updates
-    CaptionMode.STEADY: replace(
-        _INSTANT_RULES, breath_cut=BREATH_CUTS[CaptionMode.STEADY]
-    ),
-    CaptionMode.CALM: replace(_INSTANT_RULES, breath_cut=BREATH_CUTS[CaptionMode.CALM]),
-}
+_INSTANT_RULES = TimingRules(breath_cut=INSTANT_BREATH, join_only_under=FRAGMENT_SEC)
 
 
 class WithdrawalReason(StrEnum):
@@ -528,8 +418,7 @@ class CaptionTiming:
         self.max_wait = max_wait
         """The longest wait for text (seconds): speech never runs longer
         than this since its caption's start or its last live update
-        without a live update, whatever the schedule - in Steady, the only
-        live updates (polyglotic-hq 277). The learner's choice, in
+        without a live update, whatever the schedule (polyglotic-hq 277). The learner's choice, in
         MAX_WAIT_RANGE; None: no such rule (the proof of concept's)."""
         self.rules = rules = rules or TimingRules()
         self.pace_hint: float | None = None
@@ -901,7 +790,7 @@ class CaptionTiming:
         self, state: _SourceState, segment: _SpeechSegment, end: float
     ) -> list[Decision]:
         """Still talking: update the growing live caption on the schedule -
-        or, whatever the schedule (none, in Steady), once the longest wait
+        or, whatever the schedule, once the longest wait
         for text has passed since the caption's start or its last live
         update."""
         interval = self.paced_interval

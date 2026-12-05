@@ -361,7 +361,7 @@ def test_every_word_of_a_mixed_caption_opens_its_own_languages_card_in_every_lay
     looked up as a click pins it - opens its own script's language's
     entry, in every layout: the New layout hit-tests and looks up through
     the same word split as today's."""
-    from tests.ui_next.test_card_stack import Clock
+    from tests.ui_next.hand_clock import Clock
     from tests.ui_next.test_lookup_card import AREA
 
     windows = CaptionWindows(None, MIC, lambda: [AREA], learner=both)
@@ -373,8 +373,8 @@ def test_every_word_of_a_mixed_caption_opens_its_own_languages_card_in_every_lay
         shown.clock = clock
         wrapped = layout in ("today's", "display new lines")
         if layout == "display new lines":
-            shown.set_presets(
-                replace(shown.preset_menu, long_lines=LongLines.DISPLAY_NEW_LINES)
+            shown.set_line_choices(
+                replace(shown.line_choices, long_lines=LongLines.DISPLAY_NEW_LINES)
             )
         said_last = "they keep running left"
         if wrapped:

@@ -18,10 +18,12 @@ the `light` runner (768 MiB, one CPU), so it only sends and waits:
    tree that goes public).
 2. One commit of it on the copy's newest base snapshot of main
    (remote_test.py's `remote-test/base-*`, so the push carries only what
-   differs), pushed to three scratch branches.
+   differs), pushed to a scratch branch per lane.
 3. The copy's `remote-test.yml` started on each: ordinary tests cut into
-   contiguous slices, timing tests alone on one worker, and the static checks
-   (`STATIC`), one command each.
+   contiguous slices, the static checks (`STATIC`), one command each, and
+   on main and the train's pull request (`timing_mode`) timing tests
+   alone on one worker. On other release pull requests, the ordinary
+   plan includes timing tests with budget enforcement disabled.
 4. Waits, brings the JUnit reports back, prints the failures and the
    totals, deletes the branches and the reports, and exits 0 when
    everything passed, 1 when a check failed or a report is missing, 2 when
@@ -58,7 +60,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import FrameType
-from typing import Any
+from typing import Any, Literal
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = "hughnhugh/polyglotic-linux-spike"
@@ -92,8 +94,16 @@ PROCESSES = 3
 """Ordinary pytest processes side by side on each machine, 1-4 (GitHub's 4 CPUs)."""
 TIMING_PROCESSES = 1
 """Timing pytest processes on its machine. Always one: budgets must not compete."""
-POLL_S = 20
-"""Seconds between looks at the runs, 10-60: three runs, about 3 calls each."""
+POLL_S = 45
+"""Seconds between looks at the runs, 30-90: one call a pending plan a look
+(`wait`), so three plans for 20 minutes cost under 100 calls. GitHub's
+5,000 calls an hour are the founder's account's, shared with every cloud
+worker; at 20 s and two calls a plan a look, CI's waits spent them all on
+2026-12-05 and turned 16 PRs red (1997)."""
+JOBS_EVERY = 5
+"""Looks at a pending run between reads of its jobs, 3-10: their lines for
+progress (every 3-4 min at `POLL_S`); a completed run's jobs are read
+anyway, so no job's line is lost (1997)."""
 WAIT_S = 50 * 60
 """Seconds to wait for all runs before giving up, under the job's 60 min:
 a shard's own limit is 30 min, plus a queue behind other runs."""
@@ -104,6 +114,14 @@ race from a run that never appeared while leaving most of `WAIT_S` to run it."""
 RETRY_S = (5, 15, 45)
 """Seconds before each new try of a call that only reads (remote_test.py,
 569: one GitHub 500 while polling once ended a run)."""
+RATE_PAUSE_S = 60
+"""Seconds to pause on a rate limit that names no time, 60-120: GitHub's
+rule for a limit without `retry-after` or a spent `x-ratelimit-remaining`
+is to wait at least a minute (1997)."""
+RATE_PAUSE_MAX_S = 15 * 60
+"""Longest single pause for a rate limit, 5-30 min: the primary limit
+resets within the hour, and `WAIT_S` still ends a wait that runs too long;
+after a pause the read is tried again, as often as it takes (1997)."""
 BUDGET = re.compile(r"over its [\d.]+ ms \(any one run|the interface thread froze")
 """A timing budget's failure (tests/budget_judge.py). GitHub's VMs are slower
 and noisier than this PC (565), so a budget missed there is listed, not
@@ -111,6 +129,9 @@ failed, as remote_test.py lists it: the train's own runners judge the
 budgets (the UI lab, Checks (Windows)). Searched in the failure's message
 and, as pytest shortens that to about 500 characters, in its E lines
 (polyglotic-hq 1004)."""
+TRAIN = "train"
+"""The label of the train's pull request, which keeps the timing lane, as
+it starts Checks (Windows) (ci.yml, decision 0167)."""
 LONG_FILE_S = 60.0
 """A test file this long or longer keeps its tests' times, to cut it in parts."""
 STATE = ROOT / "build" / "public-copy"
@@ -169,8 +190,8 @@ def make_plan(
     """The whole suite in `slices` contiguous runs in pytest's order, cut
     where the running time (a file's time from earlier runs, else its size)
     reaches each slice's share; `processes` slices to a machine. A file
-    longer than a slice whose tests' times are known is cut by its tests
-    (`--deselect`). remote_test.py's make_plan, for the whole suite."""
+    longer than half a slice whose tests' times are known is cut by its
+    tests (`--deselect`) into pieces of at most half a slice. remote_test.py's make_plan, for the whole suite."""
     items: list[tuple[str, float]] = []
     for name in test_files(root):
         weight = times.get(name)
@@ -184,7 +205,9 @@ def make_plan(
         split: list[tuple[str, float]] = []
         for name, weight in items:
             known = nodes.get(name) or []
-            pieces = min(len(known), int(-(-weight // (total / slices))))
+            # over half a share, a whole file would push its slice past
+            # about 1.25 shares: cut it into pieces of at most half a share
+            pieces = min(len(known), int(-(-weight // (total / slices / 2))))
             if pieces < 2:
                 split.append((name, weight))
                 continue
@@ -244,17 +267,24 @@ def static_plan() -> Plan:
 
 
 def test_plans(
-    root: Path, times: dict[str, float], nodes: dict[str, list[list[Any]]]
+    root: Path,
+    times: dict[str, float],
+    nodes: dict[str, list[list[Any]]],
+    *,
+    functional_only: bool = False,
 ) -> dict[str, Plan]:
-    """Ordinary and wall-clock cases, partitioned by pytest's markers.
+    """Let release PRs run every case together with budget enforcement off.
 
-    Both plans name the same files and let pytest retain complete node IDs (including
-    parameters). Marker selection therefore covers timing cases embedded in a
-    functional file. A shard containing only the other group's tests is a valid,
-    reported empty selection; the plugin changes only pytest's no-tests exit.
+    When judging budgets, both plans name the same files and let pytest retain
+    complete node IDs (including parameters). Marker selection therefore covers
+    timing cases embedded in a functional file. A shard containing only the other
+    group's tests is a valid, reported empty selection.
     """
     empty_ok = ["-p", "tools.pytest_empty_ok", "--empty-selection-ok"]
     ordinary = make_plan(root, SHARDS * PROCESSES, times, PROCESSES, nodes)
+    if functional_only:
+        ordinary.common = [*empty_ok, "-p", "tools.pytest_budgets_not_judged"]
+        return {"tests": ordinary}
     ordinary.common = [*empty_ok, "-m", "not timing"]
     timing = Plan(
         [*empty_ok, "-m", "timing"],
@@ -361,12 +391,38 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def rate_limit_pause(error: urllib.error.HTTPError) -> int | None:
+    """Seconds to wait if `error` is GitHub's rate limit, else None.
+
+    GitHub's "Rate limits for the REST API" (docs.github.com/en/rest/
+    using-the-rest-api/rate-limits-for-the-rest-api, "Exceeding the rate
+    limit" and "Handle rate limit errors appropriately"): a limit is a 403 or
+    a 429; with `retry-after`, wait that many seconds; else with
+    `x-ratelimit-remaining` 0, until `x-ratelimit-reset` (UTC epoch
+    seconds); else at least a minute. A 403 with neither header isn't a
+    limit: a token without the right, which must fail loudly."""
+    headers = error.headers
+    after = headers.get("Retry-After") if headers is not None else None
+    spent = headers is not None and headers.get("X-RateLimit-Remaining") == "0"
+    if error.code != 429 and not (error.code == 403 and (after is not None or spent)):
+        return None
+    if after is not None and after.strip().isdigit():
+        seconds = int(after)
+    elif spent and str(headers.get("X-RateLimit-Reset", "")).strip().isdigit():
+        seconds = int(headers["X-RateLimit-Reset"]) - int(time.time()) + 1
+    else:
+        seconds = RATE_PAUSE_S
+    return max(1, min(seconds, RATE_PAUSE_MAX_S))
+
+
 class GitHub:
     """The REST API as the public copy's token (urllib: the runner has no gh)."""
 
     def __init__(self, token: str, opener: Callable[..., Any] | None = None) -> None:
         self._token = token
         self._open = opener or urllib.request.build_opener(_NoRedirect).open
+        self.rate_limited = False
+        """A read met GitHub's rate limit and waited it out (`read`)."""
 
     def call(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         request = urllib.request.Request(
@@ -391,7 +447,21 @@ class GitHub:
 
     def read(self, path: str) -> Any:
         """A call that only reads, tried again after `RETRY_S` on a server
-        error or a dropped connection."""
+        error or a dropped connection, and after GitHub's rate limit lifts,
+        as often as it takes (1997): a limit is a wait, never a failure.
+        An expired or wrong token (401, or a 403 not a limit) still fails."""
+        while True:
+            try:
+                return self._read(path)
+            except urllib.error.HTTPError as error:
+                pause = rate_limit_pause(error)
+                if pause is None:
+                    raise
+            self.rate_limited = True
+            print(f"  GitHub's rate limit: again in {pause} s", flush=True)
+            time.sleep(pause)
+
+    def _read(self, path: str) -> Any:
         for attempt, pause in enumerate(RETRY_S, 1):
             try:
                 return self.call("GET", path)
@@ -532,19 +602,28 @@ def link(run_id: int) -> str:
 def wait(
     github: GitHub, runs: dict[str, int], sleep: Callable[[float], None] = time.sleep
 ) -> None:
-    """Until every run has finished, saying when each job does."""
+    """Until every run has finished, saying when each job does: one call a
+    pending run a look, its jobs read when it completes and every
+    `JOBS_EVERY` looks for progress (1997)."""
     seen: set[tuple[str, str]] = set()
     began = time.monotonic()
     pending = dict(runs)
     missing_since: dict[str, float] = {}
+    looks: dict[str, int] = {}
     while pending:
         now = time.monotonic()
         for name, run_id in list(pending.items()):
+            looks[name] = looks.get(name, 0) + 1
             try:
-                jobs_answer = github.read(
-                    f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
-                )
                 run_answer = github.read(f"/repos/{PUBLIC}/actions/runs/{run_id}")
+                status = (
+                    run_answer.get("status") if isinstance(run_answer, dict) else None
+                )
+                jobs_answer: Any = {"jobs": []}  # not read this look
+                if status == "completed" or looks[name] % JOBS_EVERY == 0:
+                    jobs_answer = github.read(
+                        f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
+                    )
             except urllib.error.HTTPError as error:
                 if error.code != 404:
                     raise
@@ -557,7 +636,6 @@ def wait(
                     ) from error
                 continue
             jobs = jobs_answer.get("jobs") if isinstance(jobs_answer, dict) else None
-            status = run_answer.get("status") if isinstance(run_answer, dict) else None
             if not isinstance(jobs, list) or not isinstance(status, str):
                 print(f"  {name} run {run_id} isn't ready yet", flush=True)
                 continue
@@ -575,8 +653,10 @@ def wait(
                 del pending[name]
         if pending:
             if now - began > WAIT_S:
+                limited = getattr(github, "rate_limited", False)
                 raise CheckError(
                     f"waited {WAIT_S // 60} min for the public copy: {', '.join(pending)} not done"
+                    + (" (GitHub's rate limit held the reads back)" if limited else "")
                 )
             sleep(POLL_S)
 
@@ -621,6 +701,89 @@ def missing_reports(plan: Plan, reports: list[Path]) -> list[str]:
             else [str(shard)]
         )
     return [name for name in expected if name not in have]
+
+
+def diagnose_missing_reports(
+    github: GitHub, runs: dict[str, int], missing: Sequence[str]
+) -> None:
+    """Describe public jobs that produced no JUnit without echoing their logs.
+
+    Job logs may contain arbitrary workflow input, so only fixed metadata and an
+    allowlisted process exit marker are emitted. The run link remains useful when
+    GitHub refuses the optional diagnostic calls.
+    """
+    for item in missing:
+        kind, _, shard = item.partition(" ")
+        run_id = runs.get(kind)
+        if run_id is None:
+            continue
+        run_link = link(run_id)
+        print(f"NO REPORT {item}: {run_link}")
+        try:
+            answer = github.read(
+                f"/repos/{PUBLIC}/actions/runs/{run_id}/jobs?per_page=50"
+            )
+            jobs = answer.get("jobs", []) if isinstance(answer, dict) else []
+            shard_number = shard.split("-", 1)[0]
+            job = next(
+                (
+                    candidate
+                    for candidate in jobs
+                    if isinstance(candidate, dict)
+                    and re.search(
+                        rf"(?:^|\s){re.escape(shard_number)}$",
+                        str(candidate.get("name", "")),
+                    )
+                ),
+                next(
+                    (
+                        candidate
+                        for candidate in jobs
+                        if isinstance(candidate, dict)
+                        and candidate.get("conclusion") == "failure"
+                    ),
+                    None,
+                ),
+            )
+            if not job:
+                continue
+            job_name = str(job.get("name") or "public job")[:120]
+            job_link = str(job.get("html_url") or run_link)
+            failed_step = next(
+                (
+                    str(step.get("name"))[:120]
+                    for step in job.get("steps", [])
+                    if isinstance(step, dict) and step.get("conclusion") == "failure"
+                ),
+                "unknown step",
+            )
+            print(f"  {job_name}: failed step {failed_step} ({job_link})")
+            job_id = job.get("id")
+            if not isinstance(job_id, int):
+                continue
+            raw = github.call("GET", f"/repos/{PUBLIC}/actions/jobs/{job_id}/logs")
+            location = raw.get("location") if isinstance(raw, dict) else None
+            if isinstance(location, str) and location:
+                raw = urllib.request.urlopen(location, timeout=60).read()
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", "replace")
+            if not isinstance(raw, str):
+                continue
+            exits = re.findall(
+                r"(?i)(?:process completed with )?exit code\s+([0-9]{1,3})", raw
+            )
+            for code in exits[-5:]:
+                print(f"  diagnostic: process exit code {code}")
+        except (
+            urllib.error.URLError,
+            urllib.error.HTTPError,
+            TimeoutError,
+            ValueError,
+            TypeError,
+            AttributeError,
+        ):
+            # Missing JUnit is already a failure; diagnostics must never mask it.
+            continue
 
 
 # --- the results ------------------------------------------------------------------
@@ -784,6 +947,32 @@ def author(github: GitHub) -> tuple[str, str]:
     return login, f"{number}+{login}@users.noreply.github.com"
 
 
+def timing_mode() -> Literal["judged", "functional-only", "excluded"]:
+    """Choose the timing policy from the Actions event and its payload.
+
+    The train, main and manual runs have a timing lane. Other release PRs
+    run the timing cases with budgets off because GitHub's shared machines
+    miss budgets (polyglotic-hq 1722 F2.3). Other PRs exclude timing cases.
+    """
+    if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        return "judged"
+    pull = load(Path(os.environ.get("GITHUB_EVENT_PATH") or ROOT / "-")).get(
+        "pull_request"
+    )
+    if not isinstance(pull, dict):
+        return "excluded"
+    labels = pull.get("labels")
+    if isinstance(labels, list) and any(
+        isinstance(label, dict) and label.get("name") == TRAIN for label in labels
+    ):
+        return "judged"
+    base = pull.get("base")
+    ref = base.get("ref") if isinstance(base, dict) else None
+    if isinstance(ref, str) and ref.startswith("release/"):
+        return "functional-only"
+    return "excluded"
+
+
 def save_state(state: dict[str, Any]) -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     (STATE / "state.json").write_text(json.dumps(state), encoding="utf-8")
@@ -830,15 +1019,22 @@ def check(
         r"[^A-Za-z0-9._-]+", "-", os.environ.get("PUBLIC_COPY_LABEL", "local")
     )[:40]
     stamp = f"{os.environ.get('GITHUB_RUN_ID', int(time.time()))}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
-    branches = {
-        kind: f"remote-test/ci-{label}-{head[:8]}-{stamp}-{kind}"
-        for kind in ("tests", "timing", "static")
-    }
+    timing = timing_mode()
     state: dict[str, Any] = {"branches": [], "runs": {}}
     times_path, nodes_path = STATE / "times-linux.json", STATE / "nodes-linux.json"
     plans = {
-        **test_plans(root, load(times_path), load(nodes_path)),
+        **test_plans(
+            root,
+            load(times_path),
+            load(nodes_path),
+            functional_only=timing == "functional-only",
+        ),
         "static": static_plan(),
+    }
+    if timing == "excluded":
+        del plans["timing"]  # its tests stay out of the ordinary plan
+    branches = {
+        kind: f"remote-test/ci-{label}-{head[:8]}-{stamp}-{kind}" for kind in plans
     }
     try:
         with tempfile.TemporaryDirectory(prefix="public-copy-") as scratch:
@@ -868,23 +1064,39 @@ def check(
             state["runs"][kind] = start(github, branch, plans[kind])
             save_state(state)
             print(f"  {kind}: {link(state['runs'][kind])}", flush=True)
-        print(f"::notice title=Checks (Linux) on the public copy::tests {link(state['runs']['tests'])} "
-              f"timing {link(state['runs']['timing'])} static {link(state['runs']['static'])}")  # fmt: skip
+        print("::notice title=Checks (Linux) on the public copy::"
+              + " ".join(f"{kind} {link(run_id)}" for kind, run_id in state["runs"].items()))  # fmt: skip
         wait(github, state["runs"])
         results, missing = Results(), []
         for kind, run_id in state["runs"].items():
             reports = fetch_reports(github, run_id, STATE / str(run_id))
             missing += [f"{kind} {m}" for m in missing_reports(plans[kind], reports)]
             read_reports(reports, results)
+        diagnose_missing_reports(github, state["runs"], missing)
         remember(results, times_path, nodes_path)
         code = report(results, missing)
+        timing_summary = "The timing budgets: not run on this pull request - the timing lane runs on trains and main"
+        if timing == "judged":
+            timing_summary = (
+                f"The timing budgets (one worker): {link(state['runs']['timing'])}"
+            )
+        elif timing == "functional-only":
+            timing_summary = "The timing budgets: functional only, budgets not judged - judged on trains and main"
         write_summary([
             f"**Checks (Linux) on the public copy:** {'passed' if code == 0 else 'failed'} - {summary(results, missing)}",
             "",
             f"- The tests: {link(state['runs']['tests'])}",
-            f"- The timing budgets (one worker): {link(state['runs']['timing'])}",
+            f"- {timing_summary}",
             f"- The static checks: {link(state['runs']['static'])}",
             *[f"- FAILED `{nid}` - {message}" for nid, message, _ in results.failed[:30]],
+            # the files that cost this run the most, from its own reports only
+            *next(([
+                "", "Slowest test files this run:",
+                *[f"- `{name}` {seconds:.1f} s" for name, seconds in slowest],
+            ] for slowest in [sorted(
+                ((name, s) for name, s in results.file_times.items() if name != "each"),
+                key=lambda item: item[1], reverse=True,
+            )[:10]] if slowest), []),
         ])  # fmt: skip
         return code
     finally:

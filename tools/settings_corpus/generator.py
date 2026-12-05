@@ -26,19 +26,14 @@ from polyglotic_desktop.core.listening.display import (
 )
 from polyglotic_desktop.core.listening.hidden import PAUSE_CHOICES
 from polyglotic_desktop.core.listening.hotkeys import Hotkey
-from polyglotic_desktop.core.listening.playout import (
-    TRANSLATION_AFTER_RANGE,
-    Ahead,
-    ReadingPath,
-)
-from polyglotic_desktop.core.listening.preset_reading import VIDEO_LINE_CHOICES
+from polyglotic_desktop.core.listening.line_keys import LineKey
 from polyglotic_desktop.core.listening.settling import SETTLE_RANGE
-from polyglotic_desktop.core.listening.timing import MAX_WAIT_RANGE, CaptionMode
+from polyglotic_desktop.core.listening.timing import MAX_WAIT_RANGE
 from polyglotic_desktop.core.listening.type_theirs import TypeWhat
+from polyglotic_desktop.core.listening.window_actions import WindowAction
 from polyglotic_desktop.ui.settings import (
     APP_TEXT_SIZES,
     ARRIVALS,
-    BUILT_INS,
     FIRST_RUN_STEPS,
     FOLLOW_DEFAULT,
     LIVE_INTERVALS,
@@ -46,17 +41,22 @@ from polyglotic_desktop.ui.settings import (
     MARKS_IN,
     OLD_TEXT_SIZES,
     POSITIONS,
-    SUBTITLE_SIZES,
-    SUBTITLE_WIDTHS,
+    RETIRED,
     TEXT_SCALES,
     TRANSCRIPT_LENGTHS,
     WIDTH_SHARES,
 )
 from polyglotic_desktop.ui.theme import THEMES, WINDOW_THEMES
-from polyglotic_desktop.ui.use_presets import ORDER as BUILTIN_PRESETS
+
+BUILTIN_PRESETS = ("everyday", "conversation", "video", "learning")
+"""The built-in presets' keys files from 0.1.10 to 0.1.x name (the presets
+went in 0.2.0: polyglotic-hq DECISIONS #325)."""
+OLD_CAPTION_MODES = ("live", "preview", "words", "steady", "calm", "scrolling")
+"""Every caption timing a file before 0.2.0 may name (0.2.0 keeps Instant)."""
+OLD_BUILT_INS = 7
+"""The last `built_ins` a release wrote (0.1.x)."""
 
 GENERATOR_LIMITATIONS: tuple[str, ...] = (
-    "In-memory edit history and Undo state (`use_presets.Before`, `restored`) never touch disk.",
     "Pre-0.1.8 ambiguity between 'never touched' and 'changed then changed back to the old default' when `changed` is absent.",
     "Runtime/OS-dependent resolution: system locale for `interface_language=None` and `mandarin_script=None`, live `tunables.toml` / `refused_choices()` overrides, attached audio device IDs, and platform hotkey defaults (Windows vs macOS vs Linux).",
     "Filesystem and concurrency failures: transient unreadable files, `os.replace` permission errors, corrupt JSON set-aside, and interleaved multi-owner puts/removes.",
@@ -97,6 +97,8 @@ _LEGACY_HOTKEY_VALUES = (
     "f10",
     "",
 )
+_NEW_KEY_VALUES = ("p", "o", "ctrl+f", "f2", "alt+left", "bracket_left", "f9", "")
+"""Keys for 0.2.0's `window_keys` and `line_keys`, "" for none."""
 # Hashable invalid JSON scalars: 12 enum/theme `_CHECKS` lambdas in 0.1.12 use
 # `v in {set}` without `isinstance(v, str)`, raising TypeError on lists/dicts.
 _INVALID_SAMPLES: tuple[object, ...] = (
@@ -178,7 +180,6 @@ def _rand_valid_field(rng: random.Random, name: str) -> Any:
         "type_theirs",
         "legacy_respeaking",
         "show_translation",
-        "subtitles",
     ):
         return rng.choice([True, False])
     if name == "preset_languages":
@@ -264,17 +265,15 @@ def _rand_valid_field(rng: random.Random, name: str) -> Any:
     if name == "caption_lab_version":
         return rng.choice([1, 2])
     if name == "caption_mode_chosen":
-        return rng.choice(
-            [None, *(m.value for m in CaptionMode), "delayed_translation"]
-        )
+        return rng.choice([None, *OLD_CAPTION_MODES, "delayed_translation"])
     if name == "long_lines":
         return rng.choice([*(m.value for m in LongLines), "carry", "ellipsis"])
     if name == "caption_path":
-        return rng.choice([p.value for p in ReadingPath])
+        return rng.choice(["follow", "acquisition", "both"])
     if name == "translation_after":
-        return _rand_float(rng, *TRANSLATION_AFTER_RANGE)
+        return _rand_float(rng, 0.5, 6.0)
     if name == "steady_words_ahead":
-        return rng.choice([a.value for a in Ahead])
+        return rng.choice(["none", "waiting", "all"])
     if name == "live_update_interval":
         return _rand_float(rng, *LIVE_INTERVALS)
     if name == "max_wait_for_text":
@@ -323,8 +322,6 @@ def _rand_valid_field(rng: random.Random, name: str) -> Any:
         return rng.choice(APP_TEXT_SIZES)
     if name == "transcript_length":
         return rng.choice(TRANSCRIPT_LENGTHS)
-    if name == "video_timing_explained":
-        return rng.choice([{}, {"words": "live"}, {"steady": "live"}])
     if name == "main_window_size":
         return rng.choice([None, [rng.randint(800, 1920), rng.randint(600, 1080)]])
     if name == "whats_new_seen":
@@ -367,6 +364,8 @@ def _rand_valid_field(rng: random.Random, name: str) -> Any:
     if name == "dictation_language":
         return rng.choice([None, *_DICTATION_LANGS])
     if name == "hotkeys":
+        # only `Hotkey`'s names, which 0.1.x knows: Side panel (P) and Open
+        # (O) are window actions, kept in `window_keys` (1801 DEEP-3)
         chosen = rng.sample([h.value for h in Hotkey], rng.randint(0, 4))
         result: dict[str, str] = {}
         for h in chosen:
@@ -378,18 +377,20 @@ def _rand_valid_field(rng: random.Random, name: str) -> Any:
     if name == "hotkey_scopes":
         chosen = rng.sample([h.value for h in Hotkey], rng.randint(0, 3))
         return {h: rng.choice(["app", "everywhere"]) for h in chosen}
+    if name == "window_keys":
+        chosen = rng.sample([a.value for a in WindowAction], rng.randint(0, 4))
+        return {a: rng.choice(_NEW_KEY_VALUES) for a in chosen}
+    if name == "line_keys":
+        chosen = rng.sample([k.value for k in LineKey], rng.randint(0, 4))
+        return {k: rng.choice(_NEW_KEY_VALUES) for k in chosen}
+    if name == "line_keys_on":
+        return rng.choice([True, False])
     if name == "type_what":
         return rng.choice([TypeWhat.ORIGINAL.value, TypeWhat.TRANSLATION.value])
     if name == "respeak_key":
         return rng.choice(["", *_LEGACY_HOLD_KEYS])
     if name == "last_respeak_key":
         return rng.choice(_LEGACY_HOLD_KEYS)
-    if name == "subtitle_size":
-        return _rand_float(rng, *SUBTITLE_SIZES)
-    if name == "subtitle_width":
-        return _rand_float(rng, *SUBTITLE_WIDTHS)
-    if name == "video_lines_shown":
-        return rng.choice(VIDEO_LINE_CHOICES)
     if name == "my_speech":
         return rng.choice([None, True, False])
     if name == "preset":
@@ -405,7 +406,8 @@ def _rand_valid_field(rng: random.Random, name: str) -> Any:
                         "opacity": _rand_float(rng, 0.0, 1.0),
                         "word_links": rng.choice(["off", "arrows"]),
                     },
-                    "own1": {"subtitle_width": _rand_float(rng, *SUBTITLE_WIDTHS)},
+                    # the retired Video preset's setting (2401): dropped on reading
+                    "own1": {"subtitle_width": _rand_float(rng, 0.3, 1.0)},
                 },
             ]
         )
@@ -414,7 +416,7 @@ def _rand_valid_field(rng: random.Random, name: str) -> Any:
     if name == "preset_parents":
         return rng.choice([{}, {"own1": rng.choice(BUILTIN_PRESETS)}])
     if name == "built_ins":
-        return rng.randint(1, BUILT_INS)
+        return rng.randint(1, OLD_BUILT_INS)
     if name == "changed":
         return rng.sample(
             list(FOLLOW_DEFAULT), rng.randint(0, len(FOLLOW_DEFAULT) // 2)
@@ -446,6 +448,12 @@ def generate_one(
         if include_invalid and rng.random() < 0.08:
             doc[name] = rng.choice(_INVALID_SAMPLES)
         else:
+            doc[name] = _rand_valid_field(rng, name)
+
+    # Files from 0.1.x carry the fields 0.2.0 retired (`RETIRED`): they're
+    # kept on disk untouched, never read (polyglotic-hq 1663's DELETION-MAP §1).
+    for name in sorted(RETIRED - {"caption_timing"}):
+        if rng.random() < 0.3:
             doc[name] = _rand_valid_field(rng, name)
 
     # Every release that writes `preset` (0.1.10+) also writes `changed` (0.1.8+);

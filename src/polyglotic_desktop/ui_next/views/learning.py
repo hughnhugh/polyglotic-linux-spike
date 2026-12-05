@@ -10,7 +10,6 @@ can be made the main one (`switched_to`: Words' first section, Home's),
 from the next start.
 """
 
-import unicodedata
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -26,14 +25,9 @@ from polyglotic_desktop.core.learning.languages import (
     tier_of,
 )
 from polyglotic_desktop.core.learning.levels import (
-    DEFAULT_WINDOW,
-    UNLIMITED,
-    WINDOW_SIZES,
     KnownLine,
     LanguageChoices,
     LinkChoice,
-    WindowSize,
-    window_size,
 )
 from polyglotic_desktop.core.lexicon.pack_download import PackProgress, Problem
 from polyglotic_desktop.ui_next.views import known_words
@@ -238,15 +232,6 @@ class LanguageCard:
         return self.pack_known is PackKnown.NONE_YET
 
     @property
-    def window(self) -> WindowSize | None:
-        """The learning window's size, where the card offers it: the
-        language in use, its level in words. None: not offered."""
-        if not (self.can_change_level and self.in_words):
-            return None
-        size = self.choices.window_size
-        return DEFAULT_WINDOW if size is None else size
-
-    @property
     def ranked(self) -> bool:
         """A dictionary ranks its words: "past what you know" has a place
         to start from - a full one's, or a basic one's pack on this PC
@@ -282,39 +267,6 @@ class LanguageCard:
     def can_switch(self) -> bool:
         """A full dictionary that isn't the main one: it can be made main."""
         return self.tier is Tier.FULL and not self.main
-
-
-class Custom(StrEnum):
-    """The learning window's "Custom" choice on a card: a number the
-    learner types (decision 0144)."""
-
-    CUSTOM = "custom"
-
-
-WINDOW_CHOICES: tuple[WindowSize | Custom, ...] = (
-    *WINDOW_SIZES,
-    UNLIMITED,
-    Custom.CUSTOM,
-)
-"""The learning window's choices on a language's card, in order."""
-
-
-def window_choice(size: WindowSize) -> WindowSize | Custom:
-    """Which of `WINDOW_CHOICES` a window's size shows as: its own, or
-    "Custom" for a number of the learner's own."""
-    return size if size is UNLIMITED or size in WINDOW_SIZES else Custom.CUSTOM
-
-
-def typed_window(text: str) -> int | None:
-    """The number of words typed for a custom window, within its bounds:
-    digits, with any separators between them ("3,000", "3 000", "3.000"),
-    full-width ones too ("２，０００": a Chinese or Japanese keyboard in
-    full-width mode - 361). None: no number in it."""
-    text = unicodedata.normalize("NFKC", text)  # full-width digits and commas
-    digits = "".join(c for c in text if not c.isspace() and c not in ",.'’")
-    if not digits.isdigit() or not digits.isascii():
-        return None
-    return window_size(int(digits))
 
 
 def cards(

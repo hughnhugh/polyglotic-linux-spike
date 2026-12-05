@@ -550,7 +550,7 @@ def test_an_open_pack_language_has_a_level_to_change_like_a_full_one() -> None:
     assert japanese.tier is Tier.BASIC and japanese.pack_here
     assert japanese.running and japanese.can_change_level
     assert japanese.level is not None and japanese.level.words == 2000
-    assert japanese.in_words and japanese.window is not None
+    assert japanese.in_words and not hasattr(japanese, "window")  # no editor (U5)
     assert japanese.links_from_line and japanese.quick is not None
     assert not japanese.can_switch  # the main language is a full one's
     # Russian's pack isn't here: nothing kept yet, as before

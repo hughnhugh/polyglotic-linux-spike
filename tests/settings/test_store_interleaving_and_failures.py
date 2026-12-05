@@ -7,21 +7,21 @@ corrupt file set-aside, and reopening the recovered file in 0.1.12 (`c51062c4a`)
 """
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
 import pytest
 from tools.settings_corpus.reopen import (
     LAST_RELEASE_REF,
+    PROVISION_COMMAND,
     ReleaseSourceUnavailable,
-    extract_release_src,
+    load_release_src,
+    release_writer_required,
     reopen_batch,
 )
 
 from polyglotic_desktop.adapters import json_settings
 from polyglotic_desktop.adapters.json_settings import JsonSettingsStore
-from polyglotic_desktop.ui import use_presets
 from polyglotic_desktop.ui.settings import Settings
 
 
@@ -40,11 +40,22 @@ def _side_owner_remove(store: JsonSettingsStore, key: str) -> None:
 
 def _extract_or_skip(dest: Path) -> Path:
     try:
-        return extract_release_src(LAST_RELEASE_REF, dest)
+        return load_release_src(LAST_RELEASE_REF, dest)
     except ReleaseSourceUnavailable as exc:
-        if os.environ.get("GITHUB_REPOSITORY", "").endswith("/polyglotic-desktop"):
-            pytest.fail(str(exc))
+        if release_writer_required():
+            pytest.fail(f"{exc} (provision with `{PROVISION_COMMAND}`)")
         pytest.skip(str(exc))
+
+
+OWN_PRESET: dict[str, object] = {
+    "preset": "own1",
+    "own_presets": ["own1"],
+    "preset_values": {"own1": {"opacity": 0.5, "word_links": "arrows"}},
+    "preset_names": {"own1": "Temp Preset"},
+    "preset_parents": {"own1": "everyday"},
+    "built_ins": 7,
+}
+"""A 0.1.x learner's own preset as that version filed it."""
 
 
 def test_interleaved_puts_and_removes_across_owners_and_reopen_in_last_release(
@@ -56,8 +67,14 @@ def test_interleaved_puts_and_removes_across_owners_and_reopen_in_last_release(
     path = tmp_path / "settings.json"
     store = JsonSettingsStore(path)
     try:
-        # Initial seed with an unknown future key already on disk.
-        store.save({"future_owner_v2": {"revision": 1, "flags": ["a", "b"]}})
+        # Initial seed with an unknown future key already on disk, and a
+        # 0.1.x learner's own preset, which 0.2.0 keeps raw (DECISIONS #325).
+        store.save(
+            {
+                "future_owner_v2": {"revision": 1, "flags": ["a", "b"]},
+                **OWN_PRESET,
+            }
+        )
         store.flush()
 
         settings = Settings(store)
@@ -91,8 +108,7 @@ def test_interleaved_puts_and_removes_across_owners_and_reopen_in_last_release(
         _side_owner_put(store, "ephemeral_side_key", {"temp": True})
 
         # Interleaved puts and removes across owners.
-        settings.change(use_presets.added(settings.value, "Temp Preset"))
-        assert settings.value.preset == "own1"
+        settings.update(opacity=0.8)
         _side_owner_remove(store, "ephemeral_side_key")
 
         # Remove one window and one transcript entry.
@@ -111,9 +127,8 @@ def test_interleaved_puts_and_removes_across_owners_and_reopen_in_last_release(
         del transcripts_now["Demo Browser"]
         _side_owner_put(store, "transcripts", transcripts_now)
 
-        # Remove a hotkey and delete the temporary preset via Settings.
+        # Remove a hotkey via Settings.
         settings.update(hotkeys={"lock": "ctrl+alt+l"})
-        settings.change(use_presets.removed(settings.value, "own1"))
         _side_owner_put(store, "words_open", {"zh": True})
     finally:
         store.close()
@@ -121,12 +136,11 @@ def test_interleaved_puts_and_removes_across_owners_and_reopen_in_last_release(
     reloaded = JsonSettingsStore(path).load()
     assert "ephemeral_side_key" not in reloaded
     assert reloaded["theme"] == "glaze"
-    # Deleting `own1` switches back to `everyday` (restoring everyday's default opacity).
-    assert reloaded["opacity"] == 0.88
+    assert reloaded["opacity"] == 0.8
     assert reloaded["apps"] == ["Sample Player", "Demo Browser"]
     assert reloaded["hotkeys"] == {"lock": "ctrl+alt+l"}
-    assert reloaded["preset"] == "everyday"
-    assert reloaded["own_presets"] == []
+    for key, value in OWN_PRESET.items():  # never read, never dropped
+        assert reloaded[key] == value, key
     assert reloaded["save_folder"] == "/tmp/polyglotic-interleaved"
     assert reloaded["words_open"] == {"zh": True}
     assert reloaded["future_owner_v2"] == {"revision": 1, "flags": ["a", "b"]}

@@ -2,13 +2,15 @@
 numbered across the whole caption, and its clauses kept through updates.
 Made-up captions."""
 
+from dataclasses import replace
+
 from polyglotic_desktop.core.listening.caption_model import (
     CaptionModel,
     Words,
     caption_model,
     units,
 )
-from polyglotic_desktop.core.listening.captions import Language
+from polyglotic_desktop.core.listening.captions import Clause, Language
 from polyglotic_desktop.core.listening.display import LinkDetail, RowKind
 from polyglotic_desktop.core.listening.history import CaptionHistory
 from polyglotic_desktop.ui.recorded_captions import (
@@ -114,3 +116,40 @@ def test_a_second_language_line_kept_under_the_target_is_in_the_second() -> None
     assert model.clauses[0].language == zh
     assert [model.text(link.translation[0]) for link in model.links] == ["喜欢"]
     assert caption_model(history.captions[0], EN).clauses[0].language == EN
+
+
+def test_an_equal_clause_keeps_its_model_and_a_changed_one_does_not() -> None:
+    """1941 (1720's finding 9): each live update is decoded anew - new,
+    equal clauses - and an equal clause keeps its model; a clause whose
+    translation, word links, settling or language changed gets a new one."""
+    clauses = (RESTART, COMPUTER, WEEKEND)
+
+    def decoded(*made: Clause) -> list[Clause]:
+        return [replace(each) for each in made]  # as the protocol makes them
+
+    history = CaptionHistory()
+    history.apply(live("a", *decoded(*clauses)))
+    (first,) = history.captions
+    before = caption_model(first, EN)
+    history.apply(live("a", *decoded(*clauses)))
+    (again,) = history.captions
+    assert again.clauses[0] is not first.clauses[0]  # decoded anew, equal
+    assert again.clauses[0] == first.clauses[0]
+
+    kept = caption_model(again, EN, previous=before)
+    assert [n for n in range(3) if kept.clauses[n] is before.clauses[n]] == [0, 1, 2]
+
+    for changed in (
+        replace(COMPUTER, translations={EN: "My laptop froze again,"}),
+        replace(COMPUTER, links={EN: ()}),  # the same words, its links gone
+    ):
+        history.apply(live("a", *decoded(RESTART), changed, *decoded(WEEKEND)))
+        model = caption_model(history.captions[0], EN, previous=before)
+        assert [n for n in range(3) if model.clauses[n] is before.clauses[n]] == [0, 2]
+
+    history.apply(finished("a", *decoded(*clauses)))  # the last clause settles
+    model = caption_model(history.captions[0], EN, previous=before)
+    assert [n for n in range(3) if model.clauses[n] is before.clauses[n]] == [0, 1]
+
+    model = caption_model(again, Language("fr"), previous=before)  # another target
+    assert all(model.clauses[n] is not before.clauses[n] for n in range(3))

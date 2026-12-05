@@ -1,5 +1,5 @@
 # Regenerate with python -m tools.import_set --update --reason "..."
-# Reason: Saved sentence row and guarded viewport behavior were split into typed UI components (project 1515)
+# Reason: 2301: the presets and every timing but Instant went (DECISIONS #325). 2402: the load, the known map and knowledge/known_chance go; core.learning.knowing joins. 2403: main imports core.shared.language_rules, the language table. 2401: the Video mode is gone, and with it ui_next.video. 2404: retire Australian spelling (1871) and the spoken-language nudge (1663 U4), with 2064's alpha end notice
 PySide6
 __feature__
 polyglotic_desktop
@@ -47,13 +47,10 @@ polyglotic_desktop.core.learning.deck_words
 polyglotic_desktop.core.learning.exposures
 polyglotic_desktop.core.learning.first_known
 polyglotic_desktop.core.learning.highlights
-polyglotic_desktop.core.learning.knowledge
-polyglotic_desktop.core.learning.known_chance
-polyglotic_desktop.core.learning.known_map
+polyglotic_desktop.core.learning.knowing
 polyglotic_desktop.core.learning.languages
 polyglotic_desktop.core.learning.levels
 polyglotic_desktop.core.learning.listening_time
-polyglotic_desktop.core.learning.load
 polyglotic_desktop.core.learning.lookups
 polyglotic_desktop.core.learning.saved_words
 polyglotic_desktop.core.learning.sentences
@@ -88,7 +85,6 @@ polyglotic_desktop.core.lexicon.turkish
 polyglotic_desktop.core.lexicon.vietnamese
 polyglotic_desktop.core.lexicon.zhuyin
 polyglotic_desktop.core.listening
-polyglotic_desktop.core.listening.australian
 polyglotic_desktop.core.listening.caption_model
 polyglotic_desktop.core.listening.captions
 polyglotic_desktop.core.listening.check
@@ -104,10 +100,9 @@ polyglotic_desktop.core.listening.held_back
 polyglotic_desktop.core.listening.hidden
 polyglotic_desktop.core.listening.history
 polyglotic_desktop.core.listening.hotkeys
+polyglotic_desktop.core.listening.line_keys
 polyglotic_desktop.core.listening.maintenance
-polyglotic_desktop.core.listening.offers
 polyglotic_desktop.core.listening.pace
-polyglotic_desktop.core.listening.playout
 polyglotic_desktop.core.listening.preset_reading
 polyglotic_desktop.core.listening.problem_report
 polyglotic_desktop.core.listening.read_aloud
@@ -127,6 +122,7 @@ polyglotic_desktop.core.listening.type_theirs
 polyglotic_desktop.core.listening.unreachable
 polyglotic_desktop.core.listening.unstable
 polyglotic_desktop.core.listening.warm_up
+polyglotic_desktop.core.listening.window_actions
 polyglotic_desktop.core.releases
 polyglotic_desktop.core.releases.flags
 polyglotic_desktop.core.releases.identity
@@ -135,6 +131,7 @@ polyglotic_desktop.core.releases.updates
 polyglotic_desktop.core.report_text
 polyglotic_desktop.core.shared
 polyglotic_desktop.core.shared.client
+polyglotic_desktop.core.shared.language_rules
 polyglotic_desktop.core.shared.open_beta
 polyglotic_desktop.core.shared.papers
 polyglotic_desktop.core.shared.tunables
@@ -195,11 +192,11 @@ polyglotic_desktop.ui.problem_report
 polyglotic_desktop.ui.settings
 polyglotic_desktop.ui.sign_in
 polyglotic_desktop.ui.theme
-polyglotic_desktop.ui.use_presets
 polyglotic_desktop.ui.widgets
 polyglotic_desktop.ui_next
 polyglotic_desktop.ui_next.above_all
 polyglotic_desktop.ui_next.account_page
+polyglotic_desktop.ui_next.alpha_notice
 polyglotic_desktop.ui_next.audio_clips
 polyglotic_desktop.ui_next.caption_copy
 polyglotic_desktop.ui_next.caption_delay
@@ -230,26 +227,20 @@ polyglotic_desktop.ui_next.help_page
 polyglotic_desktop.ui_next.home
 polyglotic_desktop.ui_next.hotkeys_card
 polyglotic_desktop.ui_next.joined_window
-polyglotic_desktop.ui_next.known_map_card
 polyglotic_desktop.ui_next.lab_panel
 polyglotic_desktop.ui_next.languages
 polyglotic_desktop.ui_next.learning_page
 polyglotic_desktop.ui_next.line_actions
 polyglotic_desktop.ui_next.list_keys
-polyglotic_desktop.ui_next.load_card
 polyglotic_desktop.ui_next.lookup_card
 polyglotic_desktop.ui_next.main_window
 polyglotic_desktop.ui_next.maintenance
 polyglotic_desktop.ui_next.no_tray
 polyglotic_desktop.ui_next.os_words
 polyglotic_desktop.ui_next.pack_row
-polyglotic_desktop.ui_next.panel
-polyglotic_desktop.ui_next.panel.side_panel
 polyglotic_desktop.ui_next.panels
 polyglotic_desktop.ui_next.plan
 polyglotic_desktop.ui_next.pointer_watch
-polyglotic_desktop.ui_next.preset_popover
-polyglotic_desktop.ui_next.presets_card
 polyglotic_desktop.ui_next.preview_pin
 polyglotic_desktop.ui_next.reading_lines
 polyglotic_desktop.ui_next.resize_handle
@@ -264,11 +255,9 @@ polyglotic_desktop.ui_next.settings_page
 polyglotic_desktop.ui_next.settings_popover
 polyglotic_desktop.ui_next.sound_card
 polyglotic_desktop.ui_next.spoken_list
-polyglotic_desktop.ui_next.spoken_nudge
 polyglotic_desktop.ui_next.strip_tips
 polyglotic_desktop.ui_next.style
 polyglotic_desktop.ui_next.system_move
-polyglotic_desktop.ui_next.timing_popover
 polyglotic_desktop.ui_next.toast
 polyglotic_desktop.ui_next.top_dismissed
 polyglotic_desktop.ui_next.transcript_window
@@ -276,7 +265,6 @@ polyglotic_desktop.ui_next.transcripts
 polyglotic_desktop.ui_next.unlock_spot
 polyglotic_desktop.ui_next.upgrade
 polyglotic_desktop.ui_next.usage
-polyglotic_desktop.ui_next.video
 polyglotic_desktop.ui_next.views
 polyglotic_desktop.ui_next.views.app_choices
 polyglotic_desktop.ui_next.views.arrivals
@@ -288,23 +276,19 @@ polyglotic_desktop.ui_next.views.dwell
 polyglotic_desktop.ui_next.views.flow
 polyglotic_desktop.ui_next.views.home
 polyglotic_desktop.ui_next.views.known_colours
-polyglotic_desktop.ui_next.views.known_map
 polyglotic_desktop.ui_next.views.known_words
 polyglotic_desktop.ui_next.views.lab
 polyglotic_desktop.ui_next.views.learning
 polyglotic_desktop.ui_next.views.links
 polyglotic_desktop.ui_next.views.list_selection
-polyglotic_desktop.ui_next.views.load
 polyglotic_desktop.ui_next.views.lookup
 polyglotic_desktop.ui_next.views.migration
 polyglotic_desktop.ui_next.views.pacing
 polyglotic_desktop.ui_next.views.panels
-polyglotic_desktop.ui_next.views.picking
 polyglotic_desktop.ui_next.views.placement
 polyglotic_desktop.ui_next.views.placing
 polyglotic_desktop.ui_next.views.plan
 polyglotic_desktop.ui_next.views.pour
-polyglotic_desktop.ui_next.views.preset_menu
 polyglotic_desktop.ui_next.views.presets
 polyglotic_desktop.ui_next.views.reading_rules
 polyglotic_desktop.ui_next.views.respeaking
@@ -317,7 +301,6 @@ polyglotic_desktop.ui_next.views.speech
 polyglotic_desktop.ui_next.views.tone
 polyglotic_desktop.ui_next.views.transcript
 polyglotic_desktop.ui_next.views.words
-polyglotic_desktop.ui_next.views.zones
 polyglotic_desktop.ui_next.wheel
 polyglotic_desktop.ui_next.word_bands
 polyglotic_desktop.ui_next.word_classes

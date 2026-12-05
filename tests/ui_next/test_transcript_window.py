@@ -6,6 +6,7 @@ its popover, and following the caption windows."""
 import csv
 import io
 from collections.abc import Iterator
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -13,8 +14,12 @@ import pytest
 from PySide6.QtCore import QEvent, QPointF, QRect, Qt
 from PySide6.QtGui import QGuiApplication, QKeyEvent, QMouseEvent, QPalette
 from PySide6.QtWidgets import QApplication, QLabel, QToolButton, QWidget
+from tests.lexicon.sample import chinese_sample
+from tests.ui.fakes import tools_for
 from tests.ui_next.made_up import EN, OTHER_APP, ZH, finished_updates
 
+from polyglotic_desktop.core.learning.sentences import SentencePart
+from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.listening.captions import (
     CaptionKind,
     CaptionUpdate,
@@ -22,28 +27,31 @@ from polyglotic_desktop.core.listening.captions import (
 )
 from polyglotic_desktop.core.listening.recheck import RecheckOutcome, RecheckResult
 from polyglotic_desktop.core.listening.sources import SourceLabel
-from polyglotic_desktop.core.listening.timing import CaptionId, CaptionMode
+from polyglotic_desktop.core.listening.timing import CaptionId
+from polyglotic_desktop.core.shared import Level
 from polyglotic_desktop.ports.speaker import Voice
+from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.languages import show_mandarin_in_traditional
 from polyglotic_desktop.ui_next.line_actions import LineSpeaker
-from polyglotic_desktop.ui_next.panels import LanguagesPanel, TimingPanel
+from polyglotic_desktop.ui_next.panels import LanguagesPanel, LookPanel
+from polyglotic_desktop.ui_next.saved_sentences import SavedSentences
 from polyglotic_desktop.ui_next.transcript_window import (
     FOLD_BELOW,
     LINES_LAID_OUT,
     TranscriptWindow,
 )
-from polyglotic_desktop.ui_next.transcripts import Transcripts
+from polyglotic_desktop.ui_next.transcripts import (
+    Transcripts,
+)
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, Notice
 from polyglotic_desktop.ui_next.views.captions import TRANSCRIPT_LINES
 from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
 from polyglotic_desktop.ui_next.views.placement import Rect
 from polyglotic_desktop.ui_next.views.transcript import (
@@ -98,6 +106,32 @@ def test_its_title_and_foot(window: TranscriptWindow) -> None:
     assert window.windowTitle() == "Discord - Transcript"
     assert window.foot.text() == "10 lines · following"
     assert window.list.shown > 0
+
+
+def test_transcript_lines_are_drawn_by_the_caption_canvas(
+    window: TranscriptWindow,
+) -> None:
+    """Both transcript tabs retain the shared caption-layout runs."""
+    assert type(window.list).__name__ == "CaptionLineCanvas"
+    line = window.transcript.lines[2]
+    laid = window.list._laid(line)
+    assert [row.row for row in laid.rows] == list(line.rows)
+
+
+def test_clicking_a_saved_line_jumps_to_it_in_the_transcript(
+    window: TranscriptWindow,
+) -> None:
+    first, saved = window.transcript.lines[:2]
+    window.list._saved_occurrences = {saved.key: (object(), object())}  # type: ignore[dict-item]
+    window._sync_tabs()
+
+    window.saved_tab.click()
+    assert window.list.lines == (saved,)
+    window.list.line_clicked.emit(saved.key)
+
+    assert window.transcript_tab.isChecked()
+    assert window.list.lines[0] == first
+    assert window.list.focused_line == saved.key
 
 
 def test_foot_says_when_session_is_not_kept(qapp: QApplication) -> None:
@@ -312,17 +346,15 @@ def test_the_strip_asks_for_its_caption_window_s_choices(
 ) -> None:
     asked: list[object] = []
     window.language_wanted.connect(asked.append)
-    window.timing_wanted.connect(asked.append)
     window.language_actions["ja"].trigger()
     window.language_actions[""].trigger()
-    window.timing_actions[CaptionMode.INSTANT].trigger()
-    assert asked == ["ja", "", "live"]
+    assert asked == ["ja", ""]
 
 
 def test_it_shows_its_caption_window_s_choices(window: TranscriptWindow) -> None:
-    window.follow(DISCORD, "", True, CaptionMode.CALM, YOU)
+    window.follow(DISCORD, "", True, YOU)
     assert window.buttons["language"].text() == "Original only ▾"
-    assert window.buttons["timing"].text() == "Calm ▾"
+    assert "timing" not in window.buttons  # Instant only (DECISIONS #325)
     assert window.tag.mic
 
 
@@ -593,6 +625,13 @@ class Store:
 
 
 @pytest.fixture
+def learning_tools() -> LearningTools:
+    tools = tools_for(ChineseDictionary(chinese_sample()), "hsk-2025")
+    tools.vocabulary.set_level(Level("hsk-2025", 6))
+    return tools
+
+
+@pytest.fixture
 def both(qapp: QApplication) -> Iterator[tuple[CaptionWindows, Transcripts, Store]]:
     store = Store()
     areas = [Rect(0, 0, 1920, 1040)]
@@ -617,7 +656,7 @@ def test_a_transcript_per_app_collects_with_its_window_closed(
     assert [a.text() for a in transcripts.menu.actions()] == ["Discord", "Zoom"]
 
 
-def test_it_opens_beside_its_caption_window(
+def test_it_opens_centred_when_its_joined_caption_has_no_side_room(
     both: tuple[CaptionWindows, Transcripts, Store], qapp: QApplication
 ) -> None:
     windows, transcripts, _ = both
@@ -627,12 +666,103 @@ def test_it_opens_beside_its_caption_window(
     assert shown.isVisible()
     # joined, as two windows start (554): beside the window it's a column of
     assert windows.joined_window is not None
-    caption = windows.joined_window.geometry()
     assert shown.geometry().size().toTuple() == (720, 520)
-    assert not shown.geometry().intersects(caption)
+    assert shown.parentWidget() is None
+    assert abs(shown.frameGeometry().center().x() - 960) <= 1
 
 
-def test_on_a_small_screen_a_second_transcript_doesnt_hide_the_first(
+def test_show_in_transcript_resolves_the_caption_after_join_and_own_speech(
+    both: tuple[CaptionWindows, Transcripts, Store], qapp: QApplication
+) -> None:
+    windows, transcripts, _ = both
+    windows.transcript_wanted.connect(transcripts.show)
+    # Only the transcript hears this own-speech caption. Its next line key
+    # therefore differs from the caption window's key.
+    transcripts.transcripts["Discord.exe"].set_show_mic(True)
+    transcripts.apply(finished_updates(1, MIC)[0])
+    first, second = finished_updates(2)
+    for update in (first, second):
+        windows.apply(update)
+        transcripts.apply(update)
+    joined = replace(
+        second,
+        caption_id=CaptionId("joined-caption"),
+        clauses=first.clauses + second.clauses,
+        replaces=(first.caption_id, second.caption_id),
+    )
+    windows.apply(joined)
+    transcripts.apply(joined)
+    caption = windows.windows["Discord.exe"]
+    line = caption.view.lines[-1]
+    assert line.key != transcripts.transcripts["Discord.exe"].lines[-1].key
+    caption._set_hovered_line(line.key)
+    # Plant the pre-fix dispatch: History's ordinal exists in the transcript,
+    # but points at the interleaved own-speech line rather than this caption.
+    transcripts.show("Discord.exe")
+    shown = transcripts.shown["Discord.exe"]
+    target_key = shown.transcript.lines[-1].key
+    assert shown.show_line(line.key)
+    assert shown.list.focused_line != target_key
+    caption.line_transcript_button.click()
+    qapp.processEvents()
+    assert shown.list.focused_line == target_key
+    assert shown.transcript.lines[-1].caption_id == joined.caption_id
+
+
+def test_show_in_transcript_resolves_an_ordinary_caption_and_ignores_an_absent_identity(
+    both: tuple[CaptionWindows, Transcripts, Store], qapp: QApplication
+) -> None:
+    windows, transcripts, _ = both
+    windows.transcript_wanted.connect(transcripts.show)
+    transcripts.transcripts["Discord.exe"].set_show_mic(True)
+    transcripts.apply(finished_updates(1, MIC)[0])
+    update = finished_updates(1)[0]
+    windows.apply(update)
+    transcripts.apply(update)
+    caption = windows.windows["Discord.exe"]
+    line = caption.view.lines[-1]
+    caption._set_hovered_line(line.key)
+    caption.line_transcript_button.click()
+    qapp.processEvents()
+    shown = transcripts.shown["Discord.exe"]
+    assert shown.list.focused_line == shown.transcript.lines[-1].key
+    focused = shown.list.focused_line
+    assert not shown.show_caption(CaptionId("never-in-this-transcript"))
+    assert shown.list.focused_line == focused
+
+
+def test_saved_sentence_row_still_opens_its_line_in_transcript(
+    window: TranscriptWindow, learning_tools: LearningTools
+) -> None:
+    keys = tuple(line.key for line in window.transcript.lines[:3])
+    session_id = "synthetic-session"
+    learning_tools.vocabulary.save_sentence(
+        (SentencePart("A public practice sentence.", "", (), "Discord"),),
+        "A public practice sentence.",
+        "",
+        "saved",
+        "en",
+        session_id,
+        keys[1],
+    )
+    saved = SavedSentences(lambda: learning_tools.vocabulary)
+    try:
+
+        def show_saved_line(wanted_session: str, key: int) -> bool:
+            assert wanted_session == session_id
+            return window.show_saved_line(key, keys)
+
+        # release/0.2.0's 1887: Show in transcript goes through the opener
+        # `main` hands Words (no signal), still by the saved line's key
+        saved.use_transcript_opener(show_saved_line)
+        saved.refresh()
+        saved._row_list[0].show_in_transcript.click()
+        assert window.list.focused_line == keys[1]
+    finally:
+        saved.close()
+
+
+def test_on_a_small_screen_each_transcript_is_centred(
     qapp: QApplication,
 ) -> None:
     """polyglotic-hq 184: at 1280 x 720 (a laptop at 150 %) there's no room
@@ -649,14 +779,14 @@ def test_on_a_small_screen_a_second_transcript_doesnt_hide_the_first(
         transcripts.show("Zoom.exe")
         first = transcripts.shown["Discord.exe"].geometry()
         second = transcripts.shown["Zoom.exe"].geometry()
-        assert second.topLeft() != first.topLeft()
+        assert second.center() == first.center()
         assert QRect(0, 0, 1280, 672).contains(second)
     finally:
         transcripts.close()
         windows.close()
 
 
-def test_joined_it_opens_beside_the_joined_window(
+def test_joined_it_opens_centred_when_the_joined_window_has_no_side_room(
     both: tuple[CaptionWindows, Transcripts, Store], qapp: QApplication
 ) -> None:
     windows, transcripts, _ = both
@@ -666,7 +796,8 @@ def test_joined_it_opens_beside_the_joined_window(
     qapp.processEvents()
     transcripts.show("Zoom.exe")
     shown = transcripts.shown["Zoom.exe"]
-    assert not shown.geometry().intersects(joined.geometry())
+    assert shown.parentWidget() is None
+    assert abs(shown.frameGeometry().center().x() - 960) <= 1
 
 
 class Views:
@@ -674,7 +805,6 @@ class Views:
 
     def __init__(self) -> None:
         self.languages = LanguagesView(SessionLanguages())
-        self.timing = TimingView(Timing(CaptionMode.WHOLE, 2.0))
         self.look = LookView(CaptionLook())
 
 
@@ -718,8 +848,8 @@ def test_the_rail_s_panels_are_the_session_s(
     views = Views()
     transcripts.panels = views
     one, other = rail_of(transcripts, "Discord.exe"), rail_of(transcripts, "Zoom.exe")
-    timing = transcripts.shown["Zoom.exe"].rail.panels[1]
-    assert isinstance(timing, TimingPanel)
+    look = transcripts.shown["Zoom.exe"].rail.panels[1]
+    assert isinstance(look, LookPanel)
     views.languages.set_spoken("zh")  # one change: every rail shows it
     assert one.spoken.value() == other.spoken.value() == "zh"
     assert one.this_window is not other.this_window  # each its own window's

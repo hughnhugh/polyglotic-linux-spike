@@ -99,6 +99,7 @@ from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ports.dictionary import DictionaryProblem
 from polyglotic_desktop.ports.learning import SetAsideLearningData
 from polyglotic_desktop.ui_next import maintenance, style, wheel
+from polyglotic_desktop.ui_next.alpha_notice import AlphaNotice
 from polyglotic_desktop.ui_next.caption_window import notice_text, reduced_motion
 from polyglotic_desktop.ui_next.controls import (
     Card,
@@ -1782,6 +1783,7 @@ class HomePage(Page):
         self.state.upgrade.clicked.connect(self.upgrade_wanted)
         self.state.review_consent.clicked.connect(self.review_consent_wanted)
         self.content.addWidget(self.state)
+        self._add_alpha_notice()
 
         self.last_session = Card(_tr("Last session"))
         self.last_session.setObjectName("home.last_session")
@@ -1945,6 +1947,14 @@ class HomePage(Page):
         self._looking = QTimer(self, interval=REFRESH_MS)
         self._looking.timeout.connect(picker.refresh)
         self.show_state(self._state)
+
+    def _add_alpha_notice(self) -> None:
+        """The alpha's end, under the state (polyglotic-hq 1353, 2064): its
+        Sign in and Upgrade are Home's own."""
+        self.alpha_notice = AlphaNotice()
+        self.alpha_notice.sign_in_wanted.connect(self.sign_in_wanted)
+        self.alpha_notice.upgrade_wanted.connect(self.upgrade_wanted)
+        self.content.addWidget(self.alpha_notice)
 
     def _show_hotkeys(self) -> None:
         """Lock all's and Hide all's tips, the paused line and a hidden

@@ -3,7 +3,6 @@ the interaction specs 10.1-10.4): its parts and states, and the windows
 kept one per app."""
 
 import ctypes
-import itertools
 import json
 import logging
 import sys
@@ -54,7 +53,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from tests import fake_server
-from tests.budget_judge import sampled, within
 from tests.fake_server import FakeServer, wait_until
 from tests.learning.fakes import Clock as LearningClock
 from tests.lexicon.sample import chinese_sample
@@ -62,6 +60,7 @@ from tests.test_connection import App
 from tests.test_session import SETTINGS
 from tests.test_session import finished as finished_speech
 from tests.ui.fakes import tools_for
+from tests.ui_next.hand_clock import wheel
 from tests.ui_next.made_up import (
     EN,
     SEPARATE,
@@ -106,7 +105,7 @@ from polyglotic_desktop.core.listening.timing import (
     TranscriptionRequest,
 )
 from polyglotic_desktop.core.shared import EntryFacts, EntryId, Level
-from polyglotic_desktop.perf import budgets, trace
+from polyglotic_desktop.perf import trace
 from polyglotic_desktop.ports.capture import CaptureIssue, SourceCategory
 from polyglotic_desktop.ports.clips import CaptionRefs
 from polyglotic_desktop.ports.speaker import Voice
@@ -131,9 +130,8 @@ from polyglotic_desktop.ui_next.caption_window import (
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.glyphs import Glyph
 from polyglotic_desktop.ui_next.languages import not_offered_note
-from polyglotic_desktop.ui_next.line_actions import LineActionKey, LineSpeaker
+from polyglotic_desktop.ui_next.line_actions import LineSpeaker
 from polyglotic_desktop.ui_next.os_words import pc_mac_or_linux, pc_or_mac
-from polyglotic_desktop.ui_next.panel.side_panel import SavedLineRow
 from polyglotic_desktop.ui_next.saved_sentences import SentenceRow
 from polyglotic_desktop.ui_next.settings_popover import ROWS, beside
 from polyglotic_desktop.ui_next.system_move import WM_EXITSIZEMOVE, NativeMessage
@@ -197,21 +195,15 @@ THIRD_APP = SourceId("app-3")
 FOURTH_APP = SourceId("app-4")
 
 
-@pytest.mark.parametrize(
-    "mode",
-    (CaptionMode.WHOLE, CaptionMode.INSTANT, CaptionMode.STEADY, CaptionMode.CALM),
-)
 def test_long_translations_are_new_rows_not_wrapped_text_items(
-    qapp: QApplication, mode: CaptionMode
+    qapp: QApplication,
 ) -> None:
     """Preview 8's real caption-window path at about 450 px: both sides use
-    the composer in every offered mode, rather than letting Qt wrap a long
-    translation inside one painted text item."""
+    the composer, rather than letting Qt wrap a long translation inside one
+    painted text item."""
     windows = CaptionWindows(None, MIC, areas)
-    windows.set_cards(False)
     try:
         windows.set_captioned([("app", APP)])
-        windows.set_timing(mode)
         shown = windows.windows["app"]
         shown.resize(450, 360)
         shown.view.apply(
@@ -237,8 +229,6 @@ def test_long_translations_are_new_rows_not_wrapped_text_items(
         qapp.processEvents()
 
         laid = [item for _, item, _ in shown.canvas.placed]
-        if shown.zone is not None:
-            laid.extend(item for _, item, _ in shown.zone.placed)
         translation_rows = [
             row
             for item in laid
@@ -370,13 +360,30 @@ GROUPED_ORIGINALS = ("Like I will", "meet you", "after class.")
 GROUPED_TRANSLATIONS = ("我会", "见你", "下课后。")
 
 
-def _grouped_card(
+def _grouped_updates() -> list[CaptionUpdate]:
+    """`GROUPED_ORIGINALS`, each a finished server caption into Chinese."""
+    return [
+        CaptionUpdate(
+            CaptionId(f"grouped-{number}"),
+            APP,
+            CaptionKind.FINISHED,
+            clauses=(Clause(original, {ZH: translation}),),
+            language=EN,
+        )
+        for number, (original, translation) in enumerate(
+            zip(GROUPED_ORIGINALS, GROUPED_TRANSLATIONS, strict=True)
+        )
+    ]
+
+
+def _three_captions(
     qapp: QApplication,
     *,
     learner: object | None = None,
     history: CaptionArchiveSubscription | None = None,
 ) -> CaptionWindow:
-    """Three synthetic server captions dealt onto one real caption card."""
+    """Three synthetic server captions, each its own line in a real caption
+    window (they shared one card until the cards went in 0.2.0)."""
     shown = CaptionWindow(
         "Discord.exe",
         APP,
@@ -391,82 +398,17 @@ def _grouped_card(
     qapp.processEvents()
     if history is not None:
         shown.line_for = history.line_for
-    shown._new_deck()
-    updates = [
-        CaptionUpdate(
-            CaptionId(f"grouped-{number}"),
-            APP,
-            CaptionKind.FINISHED,
-            clauses=(Clause(original, {ZH: translation}),),
-            language=EN,
-        )
-        for number, (original, translation) in enumerate(
-            zip(GROUPED_ORIGINALS, GROUPED_TRANSLATIONS, strict=True)
-        )
-    ]
+    updates = _grouped_updates()
     for update in updates:
         if history is not None:
             history(update)
-        shown.hear(update)
         shown._into_view(update)
         shown.apply_changed(new_caption=True)
-    assert shown.deck is not None
-    for update in shown.deck.finish():
-        shown.view.apply(update)
-    shown.apply_changed(new_caption=True)
     qapp.processEvents()
-    cards = [
-        line for line in shown._finished_lines() if line.caption_id.startswith("card:")
-    ]
-    assert len(cards) == 1
-    assert shown.deck is not None
-    assert shown.deck.caption_ids(cards[0].caption_id) == tuple(
+    assert [line.caption_id for line in shown._finished_lines()] == [
         update.caption_id for update in updates
-    )
-    return shown
-
-
-def test_copy_takes_every_caption_in_the_card(qapp: QApplication) -> None:
-    shown = _grouped_card(qapp)
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    shown.line_copy_button.click()
-
-    assert QApplication.clipboard().text() == "\n".join(GROUPED_ORIGINALS)
-    menu = shown.line_menu(line)
-    assert [action.text() for action in menu.actions()] == [
-        "Copy",
-        "Copy with translation",
-        "Copy with time and language",
     ]
-    menu.actions()[1].trigger()
-    assert QApplication.clipboard().text() == (
-        "Like I will meet you after class.\n我会见你下课后。"
-    )
-    menu.actions()[2].trigger()
-    headed = QApplication.clipboard().text()
-    assert headed.count("[") == 1
-    assert "Like I will meet you after class." in headed
-    assert headed.count("我会见你下课后。") == 1
-    shown.close()
-
-
-def test_grouped_card_ctrl_c_copies_three_original_rows_without_translation(
-    qapp: QApplication,
-) -> None:
-    shown = _grouped_card(qapp)
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    QTest.keyClick(shown, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
-
-    copied = QApplication.clipboard().text()
-    assert copied == "Like I will\nmeet you\nafter class."
-    assert "我会" not in copied
-    assert "[" not in copied
-    assert "Discord" not in copied
-    shown.close()
+    return shown
 
 
 def test_window_created_before_history_wiring_saves_and_copies_both_lines(
@@ -495,7 +437,6 @@ def test_window_created_before_history_wiring_saves_and_copies_both_lines(
     # resolver replaces CaptionWindows' start-up placeholder.
     windows.line_for = history.line_for
 
-    shown._new_deck()
     updates = tuple(
         CaptionUpdate(
             CaptionId(f"late-history-{number}"),
@@ -510,105 +451,26 @@ def test_window_created_before_history_wiring_saves_and_copies_both_lines(
     )
     for update in updates:
         history(update)
-        shown.hear(update)
         shown._into_view(update)
         shown.apply_changed(new_caption=True)
-    assert shown.deck is not None
-    for update in shown.deck.finish():
-        shown.view.apply(update)
-    shown.apply_changed(new_caption=True)
     qapp.processEvents()
-    (line,) = [
-        line for line in shown._finished_lines() if line.caption_id.startswith("card:")
-    ]
+    line = shown._finished_lines()[0]
     shown._set_hovered_line(line.key)
 
     shown.line_save_button.click()
     shown.line_copy_button.click()
 
     (saved,) = tools.vocabulary.sentences
-    assert saved.original == "Like I will meet you"
-    assert saved.translation == "我会见你"
-    assert tuple(ref[1] for ref in clips.refs[saved.id]) == (
-        "late-history-0",
-        "late-history-1",
-    )
+    assert saved.original == "Like I will"
+    assert saved.translation == "我会"
+    assert tuple(ref[1] for ref in clips.refs[saved.id]) == ("late-history-0",)
     assert saved.session_id is not None
     assert saved.line_number == 1
-    assert QApplication.clipboard().text() == "Like I will\nmeet you"
+    assert QApplication.clipboard().text() == "Like I will"
     assert history.recorder.flush()
     history.close()
     windows.close()
     hide_toast()
-
-
-def test_save_keeps_the_whole_card_as_one_sentence(
-    qapp: QApplication, tmp_path: Path
-) -> None:
-    tools, clips = _stored_tools(tmp_path / "learning.sqlite")
-    shown = _grouped_card(qapp, learner=tools)
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    shown.line_save_button.click()
-
-    (saved,) = tools.vocabulary.sentences
-    assert saved.original == "Like I will meet you after class."
-    assert saved.translation == "我会见你下课后。"
-    assert tuple(ref[1] for ref in clips.refs[saved.id]) == (
-        "grouped-0",
-        "grouped-1",
-        "grouped-2",
-    )
-    words = WordsPage(tools, None)
-    tools.changed.connect(words.learning_changed)
-    words.resize(900, 700)
-    words.show()
-    qapp.processEvents()
-    words.first.sentences.refresh()
-    displayed = [
-        row
-        for position in range(words.first.sentences.list.count())
-        if (item := words.first.sentences.list.itemAt(position)) is not None
-        and (row := item.widget()) is not None
-        and isinstance(row, SentenceRow)
-    ]
-    assert len(displayed) == 1
-    assert displayed[0].original.text() == "Like I will meet you after class."
-    translation = displayed[0].translation
-    assert translation is not None
-    assert translation.text() == "我会见你下课后。"
-
-    # Clicking a filled bookmark toggles that occurrence, never adds a duplicate.
-    shown.line_save_button.click()
-    assert tools.vocabulary.sentences == []
-    shown.line_save_button.click()
-    assert len(tools.vocabulary.sentences) == 1
-    words.first.sentences.refresh()
-    row_count = sum(
-        (item := words.first.sentences.list.itemAt(position)) is not None
-        and isinstance(item.widget(), SentenceRow)
-        for position in range(words.first.sentences.list.count())
-    )
-    assert row_count == 1
-    words.close()
-    shown.close()
-    hide_toast()
-
-
-def test_say_it_reads_the_whole_card(qapp: QApplication) -> None:
-    speaker = _LineSpeakerFake()
-    shown = _grouped_card(qapp)
-    shown.line_speaker = LineSpeaker(
-        speaker, lambda language: Voice("made-up", "Made-up voice", str(language))
-    )
-    line = shown._finished_lines()[-1]
-    shown._set_hovered_line(line.key)
-
-    shown.line_listen_button.click()
-
-    assert speaker.said == [("\n".join(GROUPED_ORIGINALS), EN)]
-    shown.close()
 
 
 def test_a_sentence_saved_before_keeps_its_text_and_shows_saved(
@@ -627,7 +489,7 @@ def test_a_sentence_saved_before_keeps_its_text_and_shows_saved(
         enabled=True,
     )
     assert history is not None
-    first_window = _grouped_card(qapp, learner=tools, history=history)
+    first_window = _three_captions(qapp, learner=tools, history=history)
     first_ref = first_window.line_for(CaptionId("grouped-0"))
     assert first_ref is not None
     legacy = tools.vocabulary.save_sentence(
@@ -647,9 +509,9 @@ def test_a_sentence_saved_before_keeps_its_text_and_shows_saved(
     cast(SqliteLearningStore, tools.vocabulary._store).close()
 
     reopened, clips = _stored_tools(path, clips)
-    shown = _grouped_card(qapp, learner=reopened)
+    shown = _three_captions(qapp, learner=reopened)
     shown.line_for = history.line_for
-    line = shown._finished_lines()[-1]
+    line = shown._finished_lines()[0]
     shown._set_hovered_line(line.key)
 
     assert shown._line_save_glyph() is Glyph.SAVE_FILLED
@@ -668,7 +530,7 @@ def test_a_sentence_saved_before_keeps_its_text_and_shows_saved(
 def test_words_sentence_edit_and_delete_updates_restored_group_bookmark(
     qapp: QApplication, tmp_path: Path
 ) -> None:
-    """Words keeps History's identity while editing, then clears the live card."""
+    """Words keeps History's identity while editing, then clears the live line."""
     learning_path = tmp_path / "words-learning.sqlite"
     tools, clips = _stored_tools(learning_path)
     rules = Retention(KeepFor.FOREVER)
@@ -683,8 +545,8 @@ def test_words_sentence_edit_and_delete_updates_restored_group_bookmark(
     history.describe = lambda _source: SourceFacts(
         AppFacts(AppCategory.OTHER, ("Discord",))
     )
-    shown = _grouped_card(qapp, learner=tools, history=history)
-    line = shown._finished_lines()[-1]
+    shown = _three_captions(qapp, learner=tools, history=history)
+    line = shown._finished_lines()[0]
     shown._set_hovered_line(line.key)
     shown.line_save_button.click()
     assert history.recorder.flush()
@@ -692,14 +554,10 @@ def test_words_sentence_edit_and_delete_updates_restored_group_bookmark(
     original_location = (saved.session_id, saved.line_number)
     assert original_location[0] is not None
     assert original_location[1] == 1
-    assert tuple(ref[1] for ref in clips.refs[saved.id]) == (
-        "grouped-0",
-        "grouped-1",
-        "grouped-2",
-    )
+    assert tuple(ref[1] for ref in clips.refs[saved.id]) == ("grouped-0",)
 
     # A reopened reader sees the persisted learner row, while the already-created
-    # caption window resolves its card through the late-wired History method.
+    # caption window resolves its line through the late-wired History method.
     reopened, _ = _stored_tools(learning_path, clips)
     (reopened_saved,) = reopened.vocabulary.sentences
     assert (reopened_saved.session_id, reopened_saved.line_number) == original_location
@@ -727,8 +585,8 @@ def test_words_sentence_edit_and_delete_updates_restored_group_bookmark(
             assert isinstance(dialog, QDialog)
             fields = dialog.findChildren(QLineEdit)
             assert len(fields) == 2
-            fields[0].setText("Edited whole card")
-            fields[1].setText("编辑后的整张卡")
+            fields[0].setText("Edited line")
+            fields[1].setText("编辑后的句子")
             buttons = dialog.findChild(QDialogButtonBox)
             assert buttons is not None
             buttons.button(QDialogButtonBox.StandardButton.Save).click()
@@ -742,10 +600,7 @@ def test_words_sentence_edit_and_delete_updates_restored_group_bookmark(
     if errors:
         raise errors[0]
     (edited,) = tools.vocabulary.sentences
-    assert (edited.original, edited.translation) == (
-        "Edited whole card",
-        "编辑后的整张卡",
-    )
+    assert (edited.original, edited.translation) == ("Edited line", "编辑后的句子")
     assert (edited.session_id, edited.line_number) == original_location
 
     # A second reopen proves the edit did not replace the durable reference.
@@ -773,7 +628,7 @@ def test_words_sentence_edit_and_delete_updates_restored_group_bookmark(
     hide_toast()
 
 
-def test_unsaved_card_bookmark_does_not_rescan_a_large_vocabulary_on_hover(
+def test_unsaved_line_bookmark_does_not_rescan_a_large_vocabulary_on_hover(
     qapp: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A negative durable lookup is cached until a sentence change invalidates it."""
@@ -787,7 +642,7 @@ def test_unsaved_card_bookmark_does_not_rescan_a_large_vocabulary_on_hover(
         enabled=True,
     )
     assert history is not None
-    shown = _grouped_card(qapp, learner=tools, history=history)
+    shown = _three_captions(qapp, learner=tools, history=history)
     line = shown._finished_lines()[-1]
     looked_up = 0
     lookup = tools.vocabulary.sentence_saved_at
@@ -803,7 +658,7 @@ def test_unsaved_card_bookmark_does_not_rescan_a_large_vocabulary_on_hover(
         assert shown._line_save_glyph() is Glyph.SAVE
         shown._set_hovered_line(None)
 
-    assert looked_up == 3  # one indexed miss per caption, not 3 full-store scans
+    assert looked_up == 1  # one indexed miss, kept: not 3 full-store scans
     assert tools.vocabulary._saved_sentences is None
     shown.close()
     history.close()
@@ -815,10 +670,28 @@ def test_selection_copy_still_copies_only_the_selection(
     from tests.ui_next.test_select_captions import SAID, drag, point
 
     tools, _clips = _stored_tools(tmp_path / "selection.sqlite")
-    shown = _grouped_card(qapp, learner=tools)
-    line = shown._finished_lines()[-1]
+    # the three captions drawn at one moment, each its own line (0.2.0)
+    shown = CaptionWindow(
+        "Discord.exe",
+        APP,
+        replace(WindowChoices(), translate_into="zh"),
+        SourceLabel("Discord", "#4dd0e1"),
+        mic=MIC,
+        areas=areas,
+        learner=tools,  # type: ignore[arg-type]
+    )
+    at_one_moment(shown)
+    for update in _grouped_updates():
+        shown.view.apply(update)
+    shown.apply_changed(new_caption=True)
+    shown.resize(1200, 400)
+    shown.show()
+    qapp.processEvents()
+    line = shown._finished_lines()[0]
     shown.canvas.repaint()
     qapp.processEvents()
+    placed_keys = [placed[0].key for placed in shown.canvas.placed]
+    assert line.key in placed_keys, (line.key, placed_keys)
     placed_line, _laid, _where = next(
         placed for placed in shown.canvas.placed if placed[0].key == line.key
     )
@@ -836,265 +709,6 @@ def test_selection_copy_still_copies_only_the_selection(
     assert "我会" not in copied
     shown.close()
     hide_toast()
-
-
-def test_saved_panel_listen_uses_the_line_text_and_language(
-    qapp: QApplication,
-) -> None:
-    """The panel dispatches Listen through the same injected Speaker port."""
-    speaker = _LineSpeakerFake()
-    shown = window_of(qapp, captions=1)
-    shown.line_speaker = LineSpeaker(speaker, lambda _language: speaker.voices()[0])
-    line = shown.view.lines[-1]
-    utterance = _finished_fixture_utterance(line)
-    shown._saved_occurrences[line.key] = cast(
-        tuple[Vocabulary, str], ("made-up-vocabulary", "made-up-id")
-    )
-    shown._build_side_panel()
-    assert shown.side_panel is not None
-    shown._refresh_side_panel()
-    row = cast(
-        SavedLineRow,
-        shown.side_panel.saved.itemWidget(shown.side_panel.saved.item(0)),
-    )
-    assert row is not None
-    row.buttons[LineActionKey.LISTEN].click()
-    assert speaker.said == [utterance]
-    shown.close()
-
-
-@pytest.mark.usefixtures("side_panel_offered")
-def test_side_panel_is_built_only_when_opened(qapp: QApplication) -> None:
-    """A hidden panel does no work before the first window's first paint."""
-    shown = window_of(qapp, captions=1)
-
-    qapp.processEvents()
-
-    assert shown.side_panel is None
-    shown.toggle_side_panel()
-    assert shown.side_panel is not None and shown.side_panel.isVisible()
-    shown.close()
-
-
-@pytest.mark.parametrize("side", ["left", "right", "below"])
-def test_the_bar_never_covers_the_side_panel(qapp: QApplication, side: str) -> None:
-    shown = window_of(qapp, captions=1)
-    caption = QRect(0, 0, shown.width(), shown.height())
-    shown._build_side_panel()
-    assert shown.side_panel is not None
-    panel = shown.side_panel
-    shown._panel_caption_geometry = caption
-    shown._panel_side = side
-    if side == "below":
-        shown.resize(caption.width(), caption.height() * 2)
-    else:
-        shown.resize(caption.width() + panel.width(), caption.height())
-    shown._attach_side_panel()
-    panel.show()
-    shown._show_band(True)
-    qapp.processEvents()
-
-    assert shown.canvas.geometry().contains(shown.band.geometry())
-    assert not shown.band.geometry().intersects(panel.geometry())
-    close_centre = panel.close_button.mapTo(shown, panel.close_button.rect().center())
-    assert shown.childAt(close_centre) is panel.close_button
-    shown.close()
-
-
-@pytest.mark.usefixtures("side_panel_offered")
-def test_closing_panel_keeps_caption_move_and_resize(qapp: QApplication) -> None:
-    shown = window_of(qapp, captions=1)
-    before = QRect(shown.frameGeometry())
-    shown.toggle_side_panel()
-    assert shown.side_panel is not None
-    shown.resize(shown.width() + 40, shown.height() + 30)
-    shown.move(shown.x() + 12, shown.y() + 8)
-    qapp.processEvents()
-    expected = before.adjusted(12, 8, 12 + 40, 8 + 30)
-
-    shown._close_side_panel()
-
-    assert shown.frameGeometry() == expected
-    assert shown.canvas.geometry() == shown.rect()
-    shown.close()
-
-
-@pytest.mark.parametrize("panel_open", [False, True], ids=["closed", "open"])
-def test_live_update_at_300_lines_stays_within_the_panel_budget(
-    qapp: QApplication, panel_open: bool
-) -> None:
-    shown = window_of(qapp, captions=300)
-    if panel_open:
-        shown.toggle_side_panel()
-    updates = itertools.cycle(
-        [
-            replace(live_update("panel-live"), clauses=update.clauses)
-            for update in finished_updates(12, start=400)
-        ]
-    )
-
-    def arrive() -> None:
-        assert shown.receive(next(updates))
-        shown.canvas.repaint()
-
-    budget = budgets.NEW_CAPTION_WITH_TRANSCRIPT if panel_open else budgets.NEW_CAPTION
-    within(budget, lambda: sampled(qapp, [arrive] * 12))
-    shown.close()
-
-
-@pytest.mark.parametrize("text_size", [1.0, 2.0])
-@pytest.mark.usefixtures("side_panel_offered")
-def test_video_drawer_never_changes_the_subtitle_rectangle(
-    qapp: QApplication, text_size: float
-) -> None:
-    shown = window_of(qapp, captions=2, text_size=text_size)
-    shown.set_video(True)
-    before = QRect(shown.geometry())
-    canvas_before = QRect(shown.canvas.geometry())
-    canvas_screen_before = shown.canvas.mapToGlobal(canvas_before.topLeft())
-    shown.toggle_side_panel()
-    qapp.processEvents()
-    assert shown.geometry().width() > before.width()
-    assert shown.canvas.size() == canvas_before.size()
-    assert (
-        shown.canvas.mapToGlobal(shown.canvas.rect().topLeft()) == canvas_screen_before
-    )
-    shown.toggle_side_panel()
-    qapp.processEvents()
-    assert shown.geometry() == before
-    assert shown.canvas.geometry() == canvas_before
-    shown.close()
-
-
-@pytest.mark.usefixtures("side_panel_offered")
-def test_video_drawer_never_changes_the_saved_subtitle_width(
-    windows: CaptionWindows, qapp: QApplication
-) -> None:
-    windows.set_captioned([("video", APP)])
-    shown = windows.windows["video"]
-    shown.set_video(True)
-    width = round(shown.width() / shown.area_now().width, 2)
-    windows.subtitles = (0.05, width)
-    windows._own[shown.key] = shown.choices
-
-    shown.toggle_side_panel()
-    shown.move(shown.x() + 12, shown.y() + 8)
-    qapp.processEvents()
-    windows._kept_own(shown)
-
-    assert windows.subtitles is not None
-    assert windows.subtitles[1] == width
-
-
-@pytest.mark.usefixtures("side_panel_offered")
-def test_short_caption_resize_minimum_keeps_room_for_a_side_panel(
-    qapp: QApplication,
-) -> None:
-    shown = window_of(qapp, captions=1)
-    shown.resize(shown.width(), shown._minimum().height)
-    shown.toggle_side_panel()
-    qapp.processEvents()
-
-    extra_panel_height = shown.height() - shown.canvas.height()
-    assert extra_panel_height > 0
-    assert shown._resize_minimum().height == (
-        shown._minimum().height + extra_panel_height
-    )
-    shown.close()
-
-
-@pytest.mark.usefixtures("side_panel_offered")
-def test_live_zone_follows_the_caption_canvas_after_panel_resize(
-    qapp: QApplication,
-) -> None:
-    shown = window_of(qapp, captions=1)
-    shown.toggle_side_panel()
-    assert shown.side_panel is not None
-    shown._panel_side = "left"
-    shown.set_cards(False)
-    shown.set_timing(CaptionMode.STEADY)
-    assert shown.receive(live_update("panel-live"))
-    shown.resize(shown.width() + 40, shown.height() + 30)
-    qapp.processEvents()
-
-    assert shown.canvas.geometry().contains(shown.zone.geometry())
-    assert shown.zone.x() == shown.canvas.x()
-    assert shown.zone.width() == shown.canvas.width()
-    shown.close()
-
-
-@pytest.mark.usefixtures("side_panel_offered")
-def test_save_and_copy_follow_a_caption_beside_a_left_panel(
-    qapp: QApplication,
-) -> None:
-    shown = window_of(qapp, captions=2)
-    shown.toggle_side_panel()
-    assert shown.side_panel is not None
-    shown._panel_side = "left"
-    shown._attach_side_panel()
-    shown.canvas.repaint()
-    line, _, rect = min(shown.canvas.placed, key=lambda placed: placed[2].right())
-    shown._set_hovered_line(line.key)
-    qapp.processEvents()
-
-    assert shown.line_actions.isVisible()
-    assert shown.canvas.geometry().contains(shown.line_actions.geometry())
-    assert shown.line_actions.geometry().right() > shown.canvas.x() + rect.right()
-    shown.close()
-
-
-def test_video_line_bar_uses_the_three_shared_actions_and_listens(
-    qapp: QApplication,
-) -> None:
-    from polyglotic_desktop.ui_next.line_actions import actions
-
-    speaker = _LineSpeakerFake()
-    shown = window_of(qapp, captions=1)
-    shown.line_speaker = LineSpeaker(speaker, lambda _language: speaker.voices()[0])
-    shown.set_video(True)
-    line = shown.view.lines[-1]
-    utterance = _finished_fixture_utterance(line)
-    shown._set_hovered_line(line.key)
-    expected = {action.key: action.name for action in actions(saved=False)}
-    buttons = {
-        LineActionKey.LISTEN: shown.line_listen_button,
-        LineActionKey.COPY: shown.line_copy_button,
-        LineActionKey.SAVE: shown.line_save_button,
-    }
-    assert {key: button.accessibleName() for key, button in buttons.items()} == {
-        key: expected[key] for key in buttons
-    }
-    assert shown.line_transcript_button.isHidden()
-    shown.line_listen_button.click()
-    assert speaker.said == [utterance]
-    shown.close()
-
-
-@pytest.mark.usefixtures("side_panel_offered")
-def test_video_drawer_mouse_open_is_passive_but_key_open_focuses_find(
-    qapp: QApplication,
-) -> None:
-    shown = window_of(qapp, captions=1)
-    shown.set_video(True)
-    front = QWidget()
-    front.setWindowState(Qt.WindowState.WindowFullScreen)
-    front.show()
-    front.activateWindow()
-    qapp.processEvents()
-    assert shown.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-    shown.toggle_side_panel()  # the Saved button's mouse path
-    qapp.processEvents()
-    assert qapp.activeWindow() is front
-    assert not shown.isActiveWindow()
-    shown.toggle_side_panel()
-    shown.activateWindow()
-    shown.setFocus()
-    QTest.keyClick(shown, Qt.Key.Key_P)
-    qapp.processEvents()
-    assert shown.side_panel is not None
-    assert shown.side_panel.find_field.hasFocus()
-    shown.close()
-    front.close()
 
 
 def test_unsave_toast_undo_restores_the_same_caption_occurrence_and_id(
@@ -1168,7 +782,7 @@ def test_detail_trace_records_real_single_window_actions_without_words(
             shown.view.apply(update)
             shown.apply_changed(new_caption=True)
             shown.go_live()
-            shown.scroll_cards(1)
+            wheel(shown, 1)
             shown.go_live()
             shown.resize(900, 280)
             qapp.sendEvent(
@@ -1508,9 +1122,7 @@ def test_empty_window_hint_outlines_instead_of_opaque_box(qapp: QApplication) ->
         shown.close()
 
 
-@pytest.mark.parametrize(
-    "mode", [CaptionMode.WHOLE, CaptionMode.INSTANT, CaptionMode.SCROLLING]
-)
+@pytest.mark.parametrize("mode", [CaptionMode.INSTANT])
 @pytest.mark.parametrize("learner_row", [False, True])
 def test_pace_keeps_real_caption_glyph_rows_whole_in_every_mode(
     qapp: QApplication, mode: CaptionMode, learner_row: bool
@@ -1577,9 +1189,7 @@ def test_pace_keeps_real_caption_glyph_rows_whole_in_every_mode(
     shown.close()
 
 
-@pytest.mark.parametrize(
-    "mode", [CaptionMode.WHOLE, CaptionMode.INSTANT, CaptionMode.SCROLLING]
-)
+@pytest.mark.parametrize("mode", [CaptionMode.INSTANT])
 def test_pace_clears_real_glyph_ink_at_normal_size(
     qapp: QApplication, mode: CaptionMode
 ) -> None:
@@ -2176,8 +1786,9 @@ def test_a_mouse_left_on_the_words_keeps_the_view_and_the_captions_come(
 def test_no_pill_after_the_mouse_leaves_and_the_view_returns_to_live(
     window: CaptionWindow,
 ) -> None:
-    """1448: a card gliding home must not start a fresh hold when its words
-    pass under the pointer which just released the old hold."""
+    """1448: a caption gliding home must not start a fresh hold when its
+    words pass under the pointer which just released the old hold. Instant
+    first shows the first missed caption (its catch-up, `_resume_hover`)."""
     QApplication.sendEvent(window, _enter())
     _move(window, _on_words(window))
     for update in finished_updates(3, start=40):
@@ -2186,6 +1797,7 @@ def test_no_pill_after_the_mouse_leaves_and_the_view_returns_to_live(
 
     _move(window, _off_words(window))
     window._hold_timer.timeout.emit()
+    _caught_up(window)
     assert window.view.scroll.following and window.pill.isHidden()
     _move(window, _on_words(window))  # the home glide puts words under it
     window.glide.stop()
@@ -2207,6 +1819,7 @@ def test_no_pill_when_scanning_across_words_then_leaving(
         assert window.receive(update)
         _move(window, _off_words(window))
     window._hold_timer.timeout.emit()
+    _caught_up(window)
     _move(window, _on_words(window))  # words crossing the resting pointer
     window.glide.stop()
     window._refresh()
@@ -2324,48 +1937,6 @@ def test_back_to_live_beats_pointer_jitter_until_the_mouse_reenters_words(
     assert window.pill.text().endswith("1 new")
 
 
-def test_steady_cards_scrollbar_releases_mouse_hold_and_beats_jitter(
-    window: CaptionWindow,
-) -> None:
-    """1399: in Steady cards mode, a mouse hold keeps scroll.following true
-    while newer cards wait; the overlay scrollbar still sits behind live so
-    dragging it to the bottom releases the hold and enforces re-entry."""
-    now = [100.0]
-    window.clock = lambda: now[0]
-    window.set_cards(True)
-    window.set_timing(CaptionMode.STEADY)
-    QApplication.sendEvent(window, _enter())
-    words = _on_words(window)
-    _move(window, words)
-    for update in finished_updates(2, start=70):
-        now[0] += 10.0
-        assert window.receive(update)
-        window.check_card_room()
-    assert window.view_held() is not None and window.pill.text().endswith("2 new")
-
-    window._reveal_scroll_bar()
-    assert window.scroll_bar.value() < window.scroll_bar.maximum()
-    window.scroll_bar.setValue(window.scroll_bar.maximum())
-    assert window.view_held() is None and window.pill.isHidden()
-
-    _move(window, words + QPointF(2, 1))
-    for update in finished_updates(2, start=80):
-        now[0] += 10.0
-        assert window.receive(update)
-        now[0] += 2.0
-        window.check_card_room()
-        assert window.view_held() is None and window.pill.isHidden()
-        assert _shown(window)[-1][0] == window.view.lines[-1].key
-
-    _move(window, _off_words(window))
-    _move(window, _on_words(window))
-    (new,) = finished_updates(1, start=90)
-    now[0] += 10.0
-    assert window.receive(new)
-    window.check_card_room()
-    assert window.view_held() is not None and window.pill.text().endswith("1 new")
-
-
 def test_a_locked_window_never_holds_its_captions(window: CaptionWindow) -> None:
     window.set_locked(True)
     QApplication.sendEvent(window, _enter())
@@ -2376,18 +1947,18 @@ def test_a_locked_window_never_holds_its_captions(window: CaptionWindow) -> None
 
 
 @pytest.mark.parametrize("text_scale", [1.0, 2.0], ids=["100-percent", "200-percent"])
-def test_the_strip_keeps_open_saved_and_has_no_main_window_button(
+def test_the_strip_keeps_open_transcript_and_has_no_main_window_button(
     window: CaptionWindow, qapp: QApplication, text_scale: float
 ) -> None:
     """The user, 2026-11-07: a minimal strip, no fold; when it's narrow the
-    label shortens first. Saved sentences follows Word links (polyglotic-hq
-    1010), is never folded, and Open Polyglotic is gone; close stays last."""
+    label shortens first. Transcript follows Word links, is never folded, and
+    Open Polyglotic is gone; close stays last."""
     font = window.font()
     font.setPointSizeF(font.pointSizeF() * text_scale)
     window.setFont(font)
-    window.controls["saved_sentences"].setText("12 saved sentences")
+    window.controls["transcript"].setText("Open transcript")
     assert list(window.buttons) == ["links", *DESTINATIONS, *STRIP[1:]]
-    assert DESTINATIONS == ("saved_sentences",)
+    assert DESTINATIONS == ("transcript",)
     assert "main_window" not in window.buttons
     assert "main_window" not in window.controls
     assert list(window.buttons)[-1] == "stop"
@@ -2500,9 +2071,7 @@ def test_the_language_list_says_why_mongolian_and_kazakh_are_not_there(
 
 
 def test_changes_in_the_popover_apply_at_once(window: CaptionWindow) -> None:
-    timings: list[str] = []
     stopped: list[bool] = []
-    window.timing_wanted.connect(timings.append)
     window.stop_wanted.connect(lambda: stopped.append(True))
     window.hovered = True
     window._show_band(True)
@@ -2517,8 +2086,6 @@ def test_changes_in_the_popover_apply_at_once(window: CaptionWindow) -> None:
     assert popover.language.text().startswith("Original only")
     window.controls["show_mic"].trigger()
     assert window.choices.show_mic
-    window.controls["live"].trigger()
-    assert timings == ["live"]
     window.controls["stop"].trigger()
     assert stopped and popover.isVisible()  # it stays open until closed
 
@@ -2799,7 +2366,7 @@ def test_modified_wheel_stops_both_rows_at_one_rows_limit(
 def test_ctrl_wheel_over_the_scrollbar_zooms_the_caption_window(
     window: CaptionWindow,
 ) -> None:
-    window.set_timing(CaptionMode.STEADY)
+    window._reveal_scroll_bar()
     assert window.scroll_bar.isVisible() and window.scroll_bar.maximum() > 0
     _wheel(window.scroll_bar, 120, Qt.KeyboardModifier.ControlModifier)
     assert window.view.text_size == window.choices.translation_size == 1.1
@@ -2953,6 +2520,9 @@ def test_kept_session_notice_answers_once_without_focus_or_caption_motion(
 def test_project_1190_surfaces_pass_the_lab_contrast_check_in_all_six_themes(
     qapp: QApplication, window: CaptionWindow
 ) -> None:
+    # As on origin/1328-cloud d82dc9027: the base's test without its
+    # SidePanel block. The end-session card (kept and not kept) and the
+    # kept-session notice keep their contrast check in all six themes.
     from dataclasses import asdict
 
     from tools.ui_lab import checks
@@ -2960,11 +2530,6 @@ def test_project_1190_surfaces_pass_the_lab_contrast_check_in_all_six_themes(
     from polyglotic_desktop.ui import theme as window_themes
     from polyglotic_desktop.ui_next import style
     from polyglotic_desktop.ui_next.end_session import EndSessionCard
-    from polyglotic_desktop.ui_next.panel import (
-        SavedPanelLine,
-        SidePanel,
-        TranscriptPanelLine,
-    )
 
     def contrast_findings(name: str, shown: QWidget) -> list[str]:
         qapp.processEvents()
@@ -2989,23 +2554,6 @@ def test_project_1190_surfaces_pass_the_lab_contrast_check_in_all_six_themes(
                 style.use(chosen)
                 key = f"{family_name}-{mode}"
                 failures: list[str] = []
-
-                panel_host = QWidget()
-                panel_host.resize(380, 420)
-                panel = SidePanel(panel_host)
-                panel.resize(panel_host.size())
-                panel.set_sources((("Browser", "#4dd0e1"), ("You", "#7c9cff")))
-                panel.set_saved([SavedPanelLine(1, "A saved sentence", "Browser")])
-                panel.set_transcript(
-                    [TranscriptPanelLine(1, "A transcript sentence", "You")]
-                )
-                panel.find_field.setPlaceholderText("Find in transcript")
-                panel_host.show()
-                for tab_name, tab in (("saved", 0), ("transcript", 1)):
-                    panel.tabs.setCurrentIndex(tab)
-                    failures += contrast_findings(f"{key}.panel.{tab_name}", panel)
-                panel_host.close()
-                panel_host.deleteLater()
 
                 for kept in (True, False):
                     card_host = QWidget()
@@ -3643,11 +3191,7 @@ def test_a_busy_time_is_said_briefly_over_live_updates_only(
 ) -> None:
     windows.set_captioned([("a", APP)])
     window = windows.windows["a"]
-    windows.set_busy(True)  # Steady: no live updates to slow
-    window._tick()
-    assert not window.notice.isVisible()
-    windows.set_busy(False)
-    windows.set_timing(CaptionMode.INSTANT)
+    windows.set_timing(CaptionMode.INSTANT)  # the only timing (DECISIONS #325)
     windows.set_busy(True)
     assert window.notice.text() == "Busy time - live updates slowed; captions continue"
     window.notices.brief("", 0.0, 0.0)  # its few seconds over
@@ -3663,6 +3207,13 @@ def test_live_captions_change_the_window_too(windows: CaptionWindows) -> None:
 
 
 # -- helpers --------------------------------------------------------------------------------
+
+
+def _caught_up(window: CaptionWindow) -> None:
+    """Instant's catch-up after a hold (`_resume_hover`) over at once."""
+    if window._resume_timer.isActive():
+        window._resume_timer.stop()
+        window._resume_timer.timeout.emit()
 
 
 def _enter() -> QEnterEvent:
@@ -3771,10 +3322,10 @@ def test_the_strips_buttons_have_names_a_screen_reader_can_say(
         "report": "Report a problem",
         "settings": "Settings",
         "stop": "Stop captioning Discord",
-        "saved_sentences": "Saved sentences",
+        "transcript": "Open transcript",
     }
-    chip = QAccessible.queryAccessibleInterface(window.preset_chip)
-    assert chip.text(QAccessible.Text.Name) == "Preset: Everyday"  # in words (593)
+    chip = QAccessible.queryAccessibleInterface(window.chip)
+    assert chip.text(QAccessible.Text.Name) == "Languages: Detect → English"  # (593)
 
 
 def test_notes_are_never_under_12_px(window: CaptionWindow) -> None:
@@ -4023,58 +3574,6 @@ def test_show_caption_info_hides_and_restores_header_and_reclaims_height(
         shown.close()
 
 
-def test_show_caption_info_hides_video_header_and_reclaims_height(
-    qapp: QApplication,
-) -> None:
-    shown = window_of(qapp, captions=0, show_pace=True)
-    try:
-        at_one_moment(shown)
-        shown.always_shown = True
-        shown.set_video(True)
-        shown.resize(960, 260)
-        shown.view.apply(replace(finished_updates(1, APP)[0], pace_wpm=165))
-        shown.apply_changed(new_caption=True)
-        shown.canvas.grab()
-        qapp.processEvents()
-
-        assert shown.canvas.placed
-        line_on, laid_on, rect_on = shown.canvas.placed[-1]
-        flow_on = shown.canvas.video.flow
-        assert flow_on is not None and flow_on.label_height > 0.0
-        assert laid_on.label is not None and "165 wpm" in line_on.label
-        height_on = shown.subtitle_height(
-            shown.choices.text_size, shown.choices.translation_size
-        )
-        label_height = flow_on.label_height
-
-        shown.set_show_caption_info(False)
-        shown.canvas.grab()
-        qapp.processEvents()
-
-        assert shown.canvas.placed
-        line_off, laid_off, rect_off = shown.canvas.placed[-1]
-        flow_off = shown.canvas.video.flow
-        assert flow_off is not None and flow_off.label_height == 0.0
-        assert line_off.label == "" and laid_off.label is None
-        height_off = shown.subtitle_height(
-            shown.choices.text_size, shown.choices.translation_size
-        )
-        assert height_off < height_on
-        assert rect_on.height() - rect_off.height() == pytest.approx(
-            label_height, abs=1.0
-        )
-
-        shown.set_show_caption_info(True)
-        shown.canvas.grab()
-        qapp.processEvents()
-        flow_back = shown.canvas.video.flow
-        assert flow_back is not None and flow_back.label_height == pytest.approx(
-            label_height, abs=0.5
-        )
-    finally:
-        shown.close()
-
-
 def test_pc_plays_header_omits_source_keeps_you_and_second_source(
     qapp: QApplication,
 ) -> None:
@@ -4119,51 +3618,6 @@ def test_pc_plays_header_omits_source_keeps_you_and_second_source(
         qapp.processEvents()
         assert [line.label for line in shown.view.lines] == ["", "", "", ""]
         assert all(laid.label is None for _, laid, _ in shown.canvas.placed)
-    finally:
-        shown.close()
-
-
-def test_video_mode_omits_pc_plays_source_and_keeps_you(
-    qapp: QApplication,
-) -> None:
-    pc_plays = "Everything the PC plays"
-    shown = CaptionWindow(
-        "everything",
-        WHOLE_SYSTEM,
-        replace(WindowChoices(), show_mic=True, show_pace=True),
-        SourceLabel(pc_plays, "#f5a97f"),
-        mic=MIC,
-        areas=areas,
-    )
-    try:
-        at_one_moment(shown)
-        shown.always_shown = True
-        shown.set_labels({WHOLE_SYSTEM: SourceLabel(pc_plays, "#f5a97f")}, "You")
-        shown.set_video(True)
-        shown.resize(960, 260)
-        updates = finished_updates(3, WHOLE_SYSTEM)
-        shown.view.apply(replace(updates[0], pace_wpm=165))
-        shown.view.apply(replace(updates[1], source_id=MIC, pace_wpm=167))
-        shown.view.apply(replace(updates[2], pace_wpm=170))
-        shown.apply_changed(new_caption=True)
-        shown.canvas.grab()
-        qapp.processEvents()
-
-        assert pc_plays not in shown.view.lines[0].label
-        assert "165 wpm" in shown.view.lines[0].label
-        assert shown.view.lines[1].label.startswith("You · ")
-        assert "167 wpm" in shown.view.lines[1].label
-        assert pc_plays not in shown.view.lines[2].label
-        assert "170 wpm" in shown.view.lines[2].label
-        placed_line, placed_laid, _ = shown.canvas.placed[-1]
-        assert placed_laid.label is not None and pc_plays not in placed_line.label
-
-        shown.set_show_caption_info(False)
-        shown.canvas.grab()
-        qapp.processEvents()
-        flow_off = shown.canvas.video.flow
-        assert flow_off is not None and flow_off.label_height == 0.0
-        assert all(line.label == "" for line in shown.view.lines)
     finally:
         shown.close()
 

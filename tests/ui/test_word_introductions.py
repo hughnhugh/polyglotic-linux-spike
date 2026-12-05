@@ -36,12 +36,9 @@ def test_word_introductions_are_off_by_default() -> None:
     assert caption_look(fresh).introductions is WordIntroductions.OFF
 
 
-@pytest.mark.parametrize("video", [False, True], ids=["ordinary-caption", "video-line"])
-def test_a_fresh_profile_renders_no_word_introductions(
-    qapp: QApplication, video: bool
-) -> None:
-    """The ordinary and Video painters share CaptionMarks; exercise the finished
-    line they render rather than only checking the settings-to-look mapping."""
+def test_a_fresh_profile_renders_no_word_introductions(qapp: QApplication) -> None:
+    """Exercise the finished line the painter renders rather than only
+    checking the settings-to-look mapping."""
     view = CaptionLines((APP,), Language("en"), keep=10)
     view.apply(finished("fresh", clause("有的人", "Some people")))
     learner = tools_for(ChineseDictionary(phrases_sample()), "hsk-2025")
@@ -50,12 +47,11 @@ def test_a_fresh_profile_renders_no_word_introductions(
         "fresh",
         APP,
         WindowChoices(),
-        SourceLabel("Video Player" if video else "Web Browser", "#4dd0e1"),
+        SourceLabel("Web Browser", "#4dd0e1"),
         areas=lambda: [Rect(0, 0, 1920, 1040)],
         learner=learner,
     )
     try:
-        window.set_video(video)
 
         def introductions(settings: AppSettings) -> list[tuple[object, ...]]:
             window.set_look(caption_look(settings))

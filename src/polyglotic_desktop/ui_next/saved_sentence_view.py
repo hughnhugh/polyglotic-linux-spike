@@ -59,8 +59,11 @@ class SavedSentenceView:
         """Make delayed work for the previous selection harmless."""
         self._generation += 1
 
-    def reveal_after_layout(self, area: QScrollArea, row: QWidget) -> None:
-        """Reveal ``row`` once wrapping/layout has settled, if still current."""
+    def reveal_after_layout(
+        self, area: QScrollArea, row: QWidget, *, centre: bool = False
+    ) -> None:
+        """Reveal ``row`` once wrapping/layout has settled, if still current;
+        `centre`: in the middle of the view if it fits (1744)."""
         self._generation += 1
         generation = self._generation
         area_ref, row_ref = ref(area), ref(row)
@@ -74,6 +77,12 @@ class SavedSentenceView:
                 or not isValid(current_area)
                 or not isValid(current_row)
             ):
+                return
+            inner = current_area.widget()
+            room = current_area.viewport().height()
+            if centre and inner is not None and current_row.height() < room:
+                middle = current_row.mapTo(inner, current_row.rect().center()).y()
+                current_area.verticalScrollBar().setValue(middle - room // 2)
                 return
             current_area.ensureWidgetVisible(current_row, 16, 16)
 

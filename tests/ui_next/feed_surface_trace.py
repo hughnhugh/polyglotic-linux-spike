@@ -82,7 +82,6 @@ def trace(updates: list[CaptionUpdate], mutation: str = "") -> list[dict[str, An
     wire_caption_windows(windows, desktop, lambda: None)
     wire_transcripts(transcripts, desktop)
     windows.set_captioned(list(SOURCES))
-    windows.windows["Video Player"].set_video(True)
 
     vocabulary = tools.vocabulary
     counted = vocabulary.caption_finished
@@ -168,7 +167,6 @@ def trace(updates: list[CaptionUpdate], mutation: str = "") -> list[dict[str, An
                 }
                 if joined is not None
                 else {},
-                "video": _lines(windows.windows["Video Player"].view.lines),
             }
         )
 

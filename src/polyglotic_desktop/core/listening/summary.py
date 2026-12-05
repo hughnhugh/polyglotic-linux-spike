@@ -11,13 +11,11 @@ reconnects - and `ended` gives polyglotic-server's tracking plan event
   join);
 - `source_category`: the category most of that speech came from - None
   when nothing was captioned (the tracking plan's `none`);
-- `known_app`: of the sources that are apps on the known-apps list, the
-  one most of that speech came from, as the tracking plan names it
-  (`discord`) - None when none of them is (an app not on the list is
-  never named; polyglotic-hq DECISIONS.md #30);
-- `caption_mode`: the learner's caption mode as the session started -
-  `steady`, `preview` (Quick preview) or `live` (polyglotic-hq project
-  064; `preview` is in the tracking plan from polyglotic-server #116);
+  no app is ever named, not even a well-known one (polyglotic-hq
+  DECISIONS.md #304, replacing #30);
+- `caption_mode`: the caption mode as the session started - `live`
+  (Instant) since 0.2.0 kept only it (polyglotic-hq DECISIONS #325); the
+  tracking plan still knows `steady` and `preview` from older apps;
 - `delay_p50_ms`, `delay_p95_ms` - **caption delay as seen**: from the end
   of speech, detected on the PC, to its finished caption arriving (the
   0.8s pause, the network and the server included; drawing it adds a few
@@ -139,8 +137,6 @@ class ListeningSessionEnded:
     unreadable_dropped: int = 0
     lookups: int = 0
     saves: int = 0
-    known_app: str | None = None
-    """A known app's id in the tracking plan; None: none was captioned."""
     transcripts_opened: int = 0
     lines_flagged: int = 0
     original_only: bool = False
@@ -158,15 +154,6 @@ class ListeningSessionEnded:
     apps_2_seconds: float | None = None
     apps_3_seconds: float | None = None
     my_speech_seconds: float | None = None
-    preset_saves: int | None = None
-    """Preset steps (587), each how many there were and how many changed
-    settings they carried in all - None, and so not sent, in a session with
-    none: a server from before 587 drops a summary with them."""
-    preset_saves_as: int | None = None
-    preset_discards: int | None = None
-    preset_changes_saved: int | None = None
-    preset_changes_saved_as: int | None = None
-    preset_changes_discarded: int | None = None
     lyrics_seconds: float | None = None
     """How long a music player was heard in songs mode (595); None, and
     `lyrics_switches` too, for a session that neither had it on nor
@@ -202,18 +189,6 @@ class SessionAction(StrEnum):
     """The Lyrics switch turned on or off (595)."""
 
 
-class PresetStep(StrEnum):
-    """A step on the chosen preset the summary counts, with how many of its
-    settings it carried (polyglotic-hq 587): never which, nor a name."""
-
-    SAVED = "saved"
-    """Save to the preset in use."""
-    SAVED_AS = "saved_as"
-    """Save as new preset…"""
-    DISCARDED = "discarded"
-    """Discard changes."""
-
-
 APP_COUNTS = 4
 """`apps_0_seconds` to `apps_3_seconds`: the plan's app counts (3 at most)."""
 
@@ -224,7 +199,6 @@ class _Sent:
     speech_end: float
     category: SourceCategory
     sent_at: float
-    known_app: str | None = None
     voiced_seconds: float | None = None
     source_id: str = ""
 
@@ -235,7 +209,6 @@ class _Finished:
     category: SourceCategory
     words: int
     translated_words: int
-    known_app: str | None
     pace_seconds: float
     pace_words: int
     pace_wpm: int | None
@@ -273,15 +246,13 @@ class SessionSummary:
     ) -> None:
         """`live_interval`: the live-update interval followed (None: none).
         `target`: the first target language, whose translation's rewrites
-        are counted. `mode`: the caption mode; if not given, Live updates,
-        or Steady when there are none. `capture`: what is captured as the
+        are counted. `mode`: the caption mode; if not given, Instant.
+        `capture`: what is captured as the
         session starts, at `started` (None: not known yet - `captured`
         tells it)."""
         self._count_words = count_words
         self._live_interval = live_interval
-        if mode is None:
-            mode = CaptionMode.WHOLE if live_interval is None else CaptionMode.INSTANT
-        self._mode = mode
+        self._mode = mode or CaptionMode.INSTANT
         self._target = target
         self._sent: dict[CaptionId, _Sent] = {}
         self._finished: dict[CaptionId, _Finished] = {}
@@ -295,8 +266,6 @@ class SessionSummary:
         self._lookups = 0
         self._saves = 0
         self._did: Counter[SessionAction] = Counter()
-        self._preset_steps: Counter[PresetStep] = Counter()
-        self._preset_changes: Counter[PresetStep] = Counter()
         self._capture = capture
         self._since = started
         self._mode_time: dict[CaptureMode, float] = {}
@@ -336,11 +305,6 @@ class SessionSummary:
         """The learner did something the summary counts."""
         self._did[action] += 1
 
-    def preset_step(self, step: PresetStep, changes: int) -> None:
-        """A step on the chosen preset that carried `changes` settings (587)."""
-        self._preset_steps[step] += 1
-        self._preset_changes[step] += max(0, changes)
-
     def songs(self, on: bool, at: float) -> None:
         """Whether a music player is heard in songs mode, from `at` (595)."""
         if on and self._songs_since is None:
@@ -377,17 +341,6 @@ class SessionSummary:
             original_only=did[SessionAction.ORIGINAL_ONLY] > 0,
             joined_window=did[SessionAction.JOINED_WINDOW] > 0,
         )
-        steps, changes = self._preset_steps, self._preset_changes
-        if steps:
-            summary = replace(
-                summary,
-                preset_saves=steps[PresetStep.SAVED],
-                preset_saves_as=steps[PresetStep.SAVED_AS],
-                preset_discards=steps[PresetStep.DISCARDED],
-                preset_changes_saved=changes[PresetStep.SAVED],
-                preset_changes_saved_as=changes[PresetStep.SAVED_AS],
-                preset_changes_discarded=changes[PresetStep.DISCARDED],
-            )
         if self._songs_since is not None:
             self.songs(False, at)
         switched = did[SessionAction.LYRICS_SWITCHED]
@@ -433,7 +386,6 @@ class SessionSummary:
             request.speech_end,
             source.category,
             at,
-            source.known_app,
             request.voiced_seconds,
             str(source.id),
         )
@@ -543,7 +495,6 @@ class SessionSummary:
             sent.category,
             original.total(),
             translation.total(),
-            sent.known_app,
             spoken_seconds,
             word_count,
             wpm,
@@ -656,12 +607,6 @@ class SessionSummary:
             seconds[caption.category] = (
                 seconds.get(caption.category, 0.0) + caption.seconds
             )
-        known: dict[str, float] = {}
-        for caption in self._finished.values():
-            if caption.known_app is not None:
-                known[caption.known_app] = (
-                    known.get(caption.known_app, 0.0) + caption.seconds
-                )
         words_ = sum(c.words for c in self._finished.values())
         translated = sum(c.translated_words for c in self._finished.values())
         summary = ListeningSessionEnded(
@@ -678,7 +623,6 @@ class SessionSummary:
             live_interval_seconds=self._live_interval,
             lookups=self._lookups,
             saves=self._saves,
-            known_app=max(known, key=lambda a: known[a]) if known else None,
         )
         return self._with_learner(summary, at)
 

@@ -415,6 +415,7 @@ def act(page: WordsPage, table_name: str, column: Column, entry_id: EntryId) -> 
     settle()
 
 
+@pytest.mark.row(104)
 def test_a_saved_word_note_is_edited_in_words_kept_and_escape_cancels(
     qapp: QApplication, tmp_path: Path
 ) -> None:
@@ -565,6 +566,7 @@ def test_the_level_and_change(page: WordsPage) -> None:
     assert asked == [True]
 
 
+@pytest.mark.row(37)
 def test_words_you_keep_hearing_go_into_the_deck_in_one_click(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -581,6 +583,7 @@ def test_words_you_keep_hearing_go_into_the_deck_in_one_click(
     )
 
 
+@pytest.mark.row(37)
 def test_words_you_keep_hearing_lists_a_few_then_more_in_steps(
     qapp: QApplication,
 ) -> None:

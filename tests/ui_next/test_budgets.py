@@ -24,6 +24,7 @@ from tests import budget_judge
 from tests.budget_judge import Sampled, sampled, within
 from tests.ui.fakes import chinese_tools
 from tests.ui_next.made_up import EN, arriving, finished_updates
+from tools.pytest_budgets_not_judged import BUDGETS_NOT_JUDGED
 
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.perf import budgets
@@ -201,6 +202,7 @@ def test_a_three_ms_pace_readout_paint_still_fails(
     qapp: QApplication,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.delenv(BUDGETS_NOT_JUDGED, raising=False)
     real = w1.pace.repaint
 
     def slower() -> None:
@@ -414,6 +416,7 @@ def test_a_slower_pin_still_fails_its_budget(
     here, the readings in turn: a busy CI runner gave this test a third try
     it didn't expect, and failed it, twice on 2026-11-09 (polyglotic-hq
     260, 267)."""
+    monkeypatch.delenv(BUDGETS_NOT_JUDGED, raising=False)
     readings = iter(load)
     monkeypatch.setattr(
         busy_pc, "busy_share", lambda seconds=0.0: next(readings, load[-1])

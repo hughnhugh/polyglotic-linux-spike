@@ -82,7 +82,7 @@ def test_late_translation_keeps_one_break_per_visual_line(
         )
     )
     window.set_second_languages({EN: ZH})
-    window.set_presets(replace(window.preset_menu, long_lines=long_lines))
+    window.set_line_choices(replace(window.line_choices, long_lines=long_lines))
     window.show()
     words = ["play", "games", "and", "take", "a", "walk", "outside"]
     # Two short clauses fit side by side, with the second translation still pending.
@@ -381,12 +381,24 @@ def test_a_failed_caption_paint_clears_the_frame_and_logs_once_per_minute(
         at: QPointF,
         ink: Ink,
         marks: Marks | None = None,
+        *,
+        pair_opacity: dict[int, float] | None = None,
+        link_fades: dict[tuple[int, int], float] | None = None,
     ) -> None:
         if line.caption_id == bad.caption_id:
             painter.setClipping(False)
             painter.fillRect(680, 160, 28, 28, fault_colour)
             raise RuntimeError("private caption text")
-        paint(painter, line, laid, at, ink, marks)
+        paint(
+            painter,
+            line,
+            laid,
+            at,
+            ink,
+            marks,
+            pair_opacity=pair_opacity,
+            link_fades=link_fades,
+        )
         drawn.append(str(line.caption_id))
 
     monkeypatch.setattr(window.canvas.engine, "paint", broken)

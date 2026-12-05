@@ -53,8 +53,6 @@ from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
     LookView,
     SessionLanguages,
-    Timing,
-    TimingView,
 )
 
 AT = datetime(2026, 11, 22, 12, tzinfo=UTC)
@@ -81,6 +79,7 @@ def never_code(typed: str) -> None:
 # -- Step 1 widget: languages, keyboard, screen reader, translation note ----------
 
 
+@pytest.mark.row(81)
 def test_each_first_run_screen_names_its_step(qapp: QApplication) -> None:
     language = LanguagePicker(interface_language.picker(), "en")
     data = ConsentDialog()
@@ -218,6 +217,7 @@ def test_closing_step_1_quits_without_saving(
     assert built.closed == [False]
 
 
+@pytest.mark.row(81)
 def test_choosing_another_language_saves_progress_and_resumes_at_step_2(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -537,7 +537,6 @@ def test_settings_language_picker_offers_restart_now_and_later(
         tell_us,
         [("de", "Deutsch"), ("en", "English"), ("ja", "日本語")],
         look=LookView(CaptionLook()),
-        timing=TimingView(Timing()),
         speech=LanguagesView(SessionLanguages()),
     )
     try:
