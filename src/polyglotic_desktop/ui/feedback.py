@@ -48,8 +48,8 @@ from polyglotic_desktop.core.report_text import (
     clean_report_text,
     limited_clean_text,
 )
+from polyglotic_desktop.dialog_widgets import MIN_SCROLL, WINDOW_FRAME
 from polyglotic_desktop.ports.feedback import ReportKind
-from polyglotic_desktop.ui.consent import MIN_SCROLL, WINDOW_FRAME
 from polyglotic_desktop.ui.os_words import pc_or_mac
 
 KINDS: tuple[ReportKind, ...] = ("problem", "question", "work_with_us")

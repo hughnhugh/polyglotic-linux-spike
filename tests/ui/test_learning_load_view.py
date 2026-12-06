@@ -11,11 +11,10 @@ from dataclasses import replace
 import pytest
 from PySide6.QtWidgets import QApplication
 from tests.lexicon.sample import chinese_sample
-from tests.ui.fakes import Built, MemorySettingsStore, tools_for
+from tests.ui.fakes import tools_for
 from tests.ui.test_caption_marks import colours, dashed, dotted, saved_in
+from tests.ui_next.colour_palettes import PRESETS
 
-from polyglotic_desktop.core.learning.highlights import WordIntroductions
-from polyglotic_desktop.core.learning.load import Counting, LoadRules
 from polyglotic_desktop.core.learning.vocabulary import Changed
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.listening.captions import Language
@@ -23,17 +22,13 @@ from polyglotic_desktop.core.listening.display import DisplayOptions, WordLinks
 from polyglotic_desktop.core.shared import EntryId, WordStatus
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui.recorded_captions import APP, clause, finished, live
-from polyglotic_desktop.ui.settings import load_rules_changes, load_rules_from
+from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next.caption_layout import LINK_MARK
 from polyglotic_desktop.ui_next.caption_marks import CaptionMarks, Panel
 from polyglotic_desktop.ui_next.views.captions import CaptionLines, Line
+from polyglotic_desktop.ui_next.views.contrast import contrast, luminance
 from polyglotic_desktop.ui_next.views.known_colours import Palette, known_colour
 from polyglotic_desktop.ui_next.views.lab import CaptionLab
-from polyglotic_desktop.ui_next.views.presets import (
-    PRESETS,
-    contrast,
-    luminance,
-)
 
 EN = Language("en")
 RANKS = {"人": 5, "这个": 20, "电脑": 1200, "游戏": 1300, "研究": 1400, "足球": 1500}
@@ -43,14 +38,13 @@ SPANS = {"这个": (0, 2), "人": (2, 3), "研究": (3, 5), "电脑": (5, 7)}
 SPANS |= {"游戏": (7, 9), "足球": (9, 11)}
 
 
-def learner(size: int = 3) -> LearningTools:
-    """A learner of 1,000 words with a load of the next `size`: 电脑, 游戏
-    and 研究; 足球 is past it, 这个 and 人 known."""
+def learner() -> LearningTools:
+    """A learner of 1,000 words: 电脑, 游戏 and 研究 just past them, 足球
+    further, 这个 and 人 known."""
     tools = tools_for(
         ChineseDictionary(chinese_sample(frequency_ranks=RANKS)), "hsk-2025"
     )
     tools.vocabulary.set_known_words(1000)
-    tools.vocabulary.set_load_rules(LoadRules(size=size))
     return tools
 
 
@@ -85,8 +79,8 @@ def on(key: str = "classic", palette: Palette = Palette.RED_GREEN) -> Panel:
 
 
 def chance_of(tools: LearningTools, word: str) -> float:
-    found = tools.vocabulary.chances.of(tools.words_in(word)[0].entry)
-    assert found is not None
+    found = tools.vocabulary.knowledge.known(tools.words_in(word)[0].entry)
+    assert found.chance is not None
     return found.chance
 
 
@@ -103,7 +97,7 @@ def test_every_word_is_in_the_colour_of_how_well_it_is_known(
     tools = learner()
     marks = CaptionMarks(tools)
     panel = on()
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, panel)
+    marks.set_look(WordLinks.OFF, panel)
     found = {(s, e): colour for s, e, colour, _ in colours(marks(shown(), 0))}
     assert set(found) == set(SPANS.values())  # every word, known ones too
     for word, span in SPANS.items():
@@ -126,7 +120,7 @@ def test_a_word_heard_today_keeps_its_colour_until_tomorrow(
     tools = learner()
     rarest = entry(tools, "足球")
     marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, on())
+    marks.set_look(WordLinks.OFF, on())
     before = chance_of(tools, "足球")
     hear(tools, "足球")
     assert tools.vocabulary.exposures(rarest).days_heard == 1
@@ -140,7 +134,7 @@ def test_a_word_heard_today_keeps_its_colour_until_tomorrow(
 def test_a_word_set_known_turns_green_at_once(qapp: QApplication) -> None:
     tools = learner()
     marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, on())
+    marks.set_look(WordLinks.OFF, on())
     line = shown()
     marks(line, 0)
     tools.vocabulary.set_status(entry(tools, "足球"), WordStatus.KNOWN)
@@ -164,12 +158,12 @@ def test_the_mode_replaces_dots_dashes_and_saved_words_and_keeps_word_links(
     line = view.lines[0]
     marks = CaptionMarks(tools)
     off = replace(on(), load=False)
-    marks.set_look(WordLinks.COLOURS, WordIntroductions.EVERY, off)
+    marks.set_look(WordLinks.COLOURS, off)
     before = [m for row in range(len(line.rows)) for m in marks(line, row)]
     assert dotted(marks(line, 0)) and dashed(marks(line, 0))  # as it always was
     assert any(f.hasProperty(LINK_MARK) for _, _, f in before)  # links underlined
 
-    marks.set_look(WordLinks.COLOURS, WordIntroductions.EVERY, on())
+    marks.set_look(WordLinks.COLOURS, on())
     assert not dotted(marks(line, 0)) and not dashed(marks(line, 0))
     coloured = colours(marks(line, 0))
     assert {(s, e) for s, e, *_ in coloured} == set(SPANS.values())
@@ -195,15 +189,20 @@ def test_in_the_mode_a_linked_word_keeps_its_known_colour(qapp: QApplication) ->
     assert look.said_in_link_colours and look.translation_in_link_colours
     off = look_ink(Ink(), look)
     assert off.said_in_link_colours and off.translation_in_link_colours
-    on = look_ink(Ink(), replace(look, lab=CaptionLab(load=True)))
-    assert not on.said_in_link_colours and not on.translation_in_link_colours
+    # the Lab's switch for the mode went in 0.2.0 (2405): an old file's
+    # "load" leaves the look's choice as it is
+    from polyglotic_desktop.main import caption_look
+
+    old = caption_look(AppSettings.from_stored({"caption_lab": {"load": True}}))
+    kept = look_ink(Ink(), old)
+    assert kept.said_in_link_colours and kept.translation_in_link_colours
 
 
 def test_ignored_words_keep_the_rows_colour(qapp: QApplication) -> None:
     tools = learner()
     tools.vocabulary.set_status(entry(tools, "游戏"), WordStatus.IGNORED)
     marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, on())
+    marks.set_look(WordLinks.OFF, on())
     spans = {(s, e) for s, e, *_ in colours(marks(shown(), 0))}
     assert SPANS["游戏"] not in spans
     assert len(spans) == len(SPANS) - 1
@@ -214,7 +213,7 @@ def test_a_live_caption_shows_no_colours(qapp: QApplication) -> None:
     view = CaptionLines((APP,), EN, keep=10)
     view.apply(live("b", clause(LINE)))
     marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, on())
+    marks.set_look(WordLinks.OFF, on())
     assert marks(view.lines[-1], 0) == []
 
 
@@ -240,196 +239,18 @@ def test_the_colours_read_on_every_preset_in_order_of_lightness(
     view = CaptionLines((APP,), zh, keep=10)
     view.apply(finished("a", clause("Computer games.", LINE, into=zh), language=EN))
     marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, panel)
+    marks.set_look(WordLinks.OFF, panel)
     coloured = {(s, e) for s, e, *_ in colours(marks(view.lines[0], 1))}
     assert coloured == set(SPANS.values())
 
 
-def test_the_learning_loads_stages_no_longer_redraw_its_lines(
-    qapp: QApplication,
-) -> None:
-    tools = learner()
-    marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.A_FEW, on())
-    marks(shown(), 0)
-    assert not marks.learning_changed(Changed.LOAD.value)
-    assert marks.load_changed(None) == set()  # the colours don't follow stages
+# -- the Lab's switch went (2405) ------------------------------------------------
 
 
-# -- the Lab's switch, the settings and the app ----------------------------------
-
-
-def test_the_lab_keeps_the_mode_and_reads_it_leniently() -> None:
-    assert CaptionLab().load is False  # off until the learner turns it on
-    assert CaptionLab().load_colours is Palette.RED_GREEN  # the user's
-    lab = CaptionLab(load=True, load_colours=Palette.ORANGE_BLUE)
-    assert lab.to_stored() == {"load": True, "load_colours": "orange_blue"}
-    assert CaptionLab.from_stored(lab.to_stored()) == lab
-    assert CaptionLab.from_stored({"load": "yes", "load_colours": 3}) == CaptionLab()
-    # 324's dimming, kept by an older app, is read as nothing
-    older = {"load": True, "load_rare": "dimmed"}
-    assert CaptionLab.from_stored(older) == CaptionLab(load=True)
-
-
-def test_a_languages_rules_are_kept_and_read_leniently() -> None:
-    store = MemorySettingsStore()
-    built = Built(store)
-    try:
-        settings = built.desktop.settings
-        assert settings.value.load_rules_for("zh") is None  # the mode is off
-        settings.update(caption_lab={"load": True})
-        assert settings.value.load_rules_for("zh") == LoadRules()
-        rules = LoadRules(size=250, step=2, counting=Counting.DAY, stage_limit=40)
-        settings.update(**load_rules_changes(settings.value, "zh", rules))
-        assert settings.value.learning_load == {
-            "zh": {"size": 250, "step": 2, "counting": "day", "limit": 40}
-        }
-        assert settings.value.load_rules_for("zh") == rules
-        assert settings.value.load_rules_for("en") == LoadRules()  # its own
-        settings.update(**load_rules_changes(settings.value, "zh", LoadRules()))
-        assert settings.value.learning_load == {}  # the defaults: nothing kept
-    finally:
-        built.close()
-    odd = {"size": "big", "step": 0, "counting": "weekly", "limit": -1}
-    assert load_rules_from(odd) == LoadRules()
-    assert load_rules_from({"size": True}) == LoadRules()
-    assert load_rules_from(None) == LoadRules()
-
-
-def test_the_labs_switch_turns_the_load_on_for_the_learner(qapp: QApplication) -> None:
-    built = Built(tools=True)
-    try:
-        tools = built.desktop.tools
-        assert tools is not None
-        assert tools.vocabulary.load.rules is None
-        built.panels.look.set_lab(replace(built.panels.look.value.lab, load=True))
-        built.panels.save_look()  # as it settles
-        assert tools.vocabulary.load.rules == LoadRules()
-        window = next(iter(built.windows.windows.values()), None)
-        if window is not None:
-            assert window.marks.panel.load
-        built.panels.look.set_lab(replace(built.panels.look.value.lab, load=False))
-        built.panels.save_look()
-        assert tools.vocabulary.load.rules is None
-    finally:
-        built.close()
-
-
-def test_words_added_by_hand_raise_the_size_the_settings_keep(
-    qapp: QApplication,
-) -> None:
-    built = Built(tools=True)
-    try:
-        tools = built.desktop.tools
-        assert tools is not None
-        settings = built.desktop.settings
-        settings.update(caption_lab={"load": True})
-        tools.add_next_to_load(25)
-        assert settings.value.load_rules_for("zh") == LoadRules(size=525)
-        assert tools.vocabulary.load.rules == LoadRules(size=525)
-    finally:
-        built.close()
-
-
-def test_the_lab_card_has_the_switch_and_the_colours(qapp: QApplication) -> None:
-    from polyglotic_desktop.ui_next.lab_panel import LabPanel
-
-    built = Built()
-    panel = LabPanel(built.panels.look)
-    try:
-        assert not panel.load.switch.isChecked()
-        panel.load.switch.click()
-        assert built.panels.look.value.lab.load
-        panel.load_colours.choose(Palette.ORANGE_BLUE)
-        assert built.panels.look.value.lab.load_colours is Palette.ORANGE_BLUE
-        built.panels.look.reset_lab()
-        assert not panel.load.switch.isChecked()
-        assert panel.load_colours.value() is Palette.RED_GREEN
-    finally:
-        panel.deleteLater()
-        built.close()
-
-
-def test_choosing_the_colours_turns_learning_load_on(qapp: QApplication) -> None:
-    """365: a choice is never greyed out; it brings the switch with it."""
-    from polyglotic_desktop.ui_next.lab_panel import LabPanel
-
-    built = Built()
-    look = built.panels.look
-    panel = LabPanel(look)
-    try:
-        panel.load_colours.choose(Palette.ORANGE_BLUE)
-        assert look.value.lab.load
-        assert look.value.lab.load_colours is Palette.ORANGE_BLUE
-        assert panel.load.switch.isChecked()
-        # off again: the colours are kept for when it's back
-        panel.load.switch.click()
-        assert not look.value.lab.load
-        assert panel.load_colours.value() is Palette.ORANGE_BLUE
-    finally:
-        panel.deleteLater()
-        built.close()
-
-
-@pytest.mark.timing
-def test_a_new_caption_in_the_mode_within_its_budget(qapp: QApplication) -> None:
-    """The mode on with every word of the made-up conversation in the load
-    (the most there is to colour), the window holding 150 captions: a new
-    caption - its meetings counted, its words coloured - still within
-    NEW_CAPTION (8 ms), timed as the other budget tests are."""
-    from tests.budget_judge import sampled, within
-    from tests.ui_next.made_up import arriving, finished_updates
-
-    from polyglotic_desktop.core.listening.sources import SourceLabel
-    from polyglotic_desktop.perf import budgets
-    from polyglotic_desktop.ui_next.caption_window import CaptionWindow
-    from polyglotic_desktop.ui_next.views.caption_window import (
-        CaptionLook,
-        WindowChoices,
-    )
-    from polyglotic_desktop.ui_next.views.placement import Rect
-
-    sample = chinese_sample()
-    ranks = {r.headword: 1000 + n for n, r in enumerate(sample.by_id.values())}
-    tools = tools_for(
-        ChineseDictionary(chinese_sample(frequency_ranks=ranks)), "hsk-2025"
-    )
-    tools.vocabulary.set_load_rules(LoadRules(size=500))
-    assert len(tools.vocabulary.load.members()) > 20
-    window = CaptionWindow(
-        "lab",
-        APP,
-        WindowChoices(),
-        SourceLabel("Discord", "#4dd0e1"),
-        areas=lambda: [Rect(0, 0, 1920, 1040)],
-        learner=tools,
-    )
-    window.set_look(replace(CaptionLook(), lab=CaptionLab(load=True)))
-    for update in finished_updates(150):
-        window.view.apply(update)
-    window.apply_changed(new_caption=True)
-    window.show()
-    qapp.processEvents()
-    window.canvas.repaint()
-    per_pass = 10
-    updates = arriving(per_pass, start=150)  # every try the judge may take
-    staged = 0
-
-    def arrive() -> None:
-        nonlocal staged
-        update = next(updates)
-        said = " ".join(c.original for c in update.clauses)
-        tools.vocabulary.caption_finished(
-            update.caption_id, tools.words_in(said), by_you=False
-        )
-        window.view.apply(update)
-        window.apply_changed(new_caption=True)
-        window.canvas.repaint()
-        line = window.view.lines[-1]
-        staged += sum(len(window.marks(line, row)) for row in range(len(line.rows)))
-
-    try:
-        within(budgets.NEW_CAPTION, lambda: sampled(qapp, [arrive] * per_pass))
-        assert staged  # the captions timed did hold coloured words
-    finally:
-        window.close()
+def test_the_labs_mode_went_and_an_old_files_keys_stay() -> None:
+    """The Lab's switch and colours for the mode went in 0.2.0 (2405): an
+    old file's keys are kept on disk and change nothing."""
+    old = {"load": True, "load_colours": "orange_blue", "load_rare": "dimmed"}
+    assert CaptionLab.from_stored(old) == CaptionLab()
+    assert CaptionLab().stored_into(old) == old
+    assert AppSettings.from_stored({"caption_lab": old}).caption_lab == old

@@ -1,10 +1,10 @@
-"""Qt for the new interface's tests: one offscreen application and a
-neutral cursor at the start of each test."""
+"""Qt for the new interface's tests: one offscreen application, a neutral
+cursor at the start of each test, and each test's own windows closed after it."""
 
 import gc
 import os
 import weakref
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 import pytest
 
@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import shiboken6
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from polyglotic_desktop.ui.interface_language import install
 
@@ -26,6 +26,45 @@ def qapp() -> Iterator[QApplication]:
         app.setProperty("interface_language", "en")  # English's counts, numbers
         install(app, "en")
     yield app
+
+
+@pytest.fixture(autouse=True)
+def close_the_tests_windows(
+    retained_module_windows: list[Callable[[], Iterable[QWidget]]],
+) -> Iterator[None]:
+    """Destroy windows made by one test without touching broader fixtures."""
+    app = QApplication.instance()
+    # The widgets themselves, held until the sweep (polyglotic-hq 1850 L4):
+    # `allWidgets()` makes a fresh wrapper for a widget Qt made (a combo
+    # box's popup frame), so a weak reference to it died at once and the
+    # sweep took that widget for the test's own.
+    before = set(app.allWidgets()) if isinstance(app, QApplication) else set()
+    yield
+    app = QApplication.instance()
+    if not isinstance(app, QApplication):
+        return
+    retained = {
+        widget
+        for windows in retained_module_windows
+        for widget in windows()
+        if shiboken6.isValid(widget)
+    }
+    for widget in app.topLevelWidgets():
+        if (
+            shiboken6.isValid(widget)
+            and widget not in retained
+            and widget not in before
+        ):
+            widget.close()
+            widget.deleteLater()
+    before.clear()  # nothing the test didn't make outlives it here
+    _finish_deferred_deletes(app)
+
+
+@pytest.fixture(scope="module")
+def retained_module_windows() -> list[Callable[[], Iterable[QWidget]]]:
+    """Providers for windows created lazily but owned by module fixtures."""
+    return []
 
 
 @pytest.fixture

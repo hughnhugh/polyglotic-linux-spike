@@ -65,8 +65,6 @@ class Hotkey(StrEnum):
     """Back to live: every caption window and transcript to its newest line."""
     COPY = "copy"
     """Copy the newest caption."""
-    PRESET = "preset"
-    """The next preset (polyglotic-hq 556)."""
     BIGGER = "bigger"
     """Every caption window's text a step bigger."""
     SMALLER = "smaller"
@@ -86,6 +84,10 @@ class HotkeyScope(StrEnum):
 
 ORDER = tuple(Hotkey)
 """The hotkeys in the order Settings lists them."""
+RETIRED = frozenset({"preset"})
+"""Hotkeys' names that went (Next preset, with the presets: polyglotic-hq
+DECISIONS #325). A file that binds one still reads, and keeps it on disk
+for an older version; nothing here binds it."""
 DICTATE = "dictate"
 """Dictation's key's name beside the hotkeys' (`holder`, `clashes`): a
 hotkey can't share it."""
@@ -106,7 +108,6 @@ _MNEMONIC_LETTERS = {
     Hotkey.HIDE: "h",
     Hotkey.LIVE: "j",
     Hotkey.COPY: "c",
-    Hotkey.PRESET: "r",
     Hotkey.BIGGER: "u",
     Hotkey.SMALLER: "d",
     Hotkey.BAR: "b",

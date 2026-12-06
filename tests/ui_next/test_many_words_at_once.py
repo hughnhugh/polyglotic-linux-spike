@@ -217,7 +217,6 @@ def test_saved_words_move_and_go_together_after_asking(
             LookupContext(word),
         )  # fmt: skip
     settle()
-    words._show_all_saved()
     table = words.saved
     assert sorted(shown(table)) == sorted(saved)
     table.selectAll()

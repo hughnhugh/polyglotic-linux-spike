@@ -29,6 +29,8 @@ Tables:
   for display alongside the optional typed classes.
 - `sense_dialects`: optional dialect codes by entry number and gloss ordinal
   (e.g. Arabic dialects "arz", "ajp"). Older apps ignore it.
+- `examples`: optional Tatoeba sentences, indexed by entry ID. Older packs
+  have none and older apps ignore the additive table.
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ import sys
 import threading
 from array import array
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from polyglotic_desktop.adapters.read_connections import ReadConnections, reads
@@ -128,6 +131,18 @@ _OWN_FIRST = (
 caption counts the word for (`records(headword)[0]`)."""
 
 
+@dataclass(frozen=True)
+class Example:
+    text: str
+    translation: str
+    sentence_id: int
+    author: str
+    licence: str
+    translation_sentence_id: int
+    translation_author: str
+    translation_licence: str
+
+
 def _pack(numbers: list[int]) -> bytes:
     packed = array("I", numbers)  # 4 bytes on every platform we build for
     if sys.byteorder == "big":
@@ -171,6 +186,10 @@ class SqliteDictionary:
         with self._connections.reading():
             self._read_info(path, traditional_glosses)
 
+    def metadata(self, key: str) -> str | None:
+        """An optional declarative value from the already-read ``info`` table."""
+        return self.info.get(key)
+
     def _read_info(self, path: Path, traditional_glosses: bool) -> None:
         try:
             self.info = dict(self._db.execute("SELECT key, value FROM info"))
@@ -213,6 +232,7 @@ class SqliteDictionary:
                 pass
             else:
                 self._sense_dialects = found_dialect is not None
+        self._examples = "examples" in tables
         self._sense_classes = False
         self._sense_prefixes = False
         if (
@@ -335,6 +355,21 @@ class SqliteDictionary:
             "SELECT reading FROM form_readings WHERE form = ?", (word,)
         ).fetchone()
         return str(row[0]) if row else ""
+
+    @reads
+    def examples(self, entry_id: str) -> Sequence[Example]:
+        """The entry's credited examples, or none for an older pack."""
+        if not self._examples:
+            return []
+        return [
+            Example(*row)
+            for row in self._db.execute(
+                "SELECT text, translation, sentence_id, author, licence, "
+                "translation_sentence_id, translation_author, translation_licence "
+                "FROM examples WHERE entry_id = ? ORDER BY position",
+                (entry_id,),
+            )
+        ]
 
     @reads
     def record(self, entry_id: str) -> EntryRecord | None:

@@ -388,15 +388,17 @@ def test_a_joined_window_s_columns_slide_too(qapp: QApplication, clock: Clock) -
 # -- kept with the settings --------------------------------------------------------------
 
 
-def test_the_choice_is_kept_with_the_settings() -> None:
+def test_the_choice_is_kept_with_the_settings_and_the_window_slides() -> None:
+    """An F row fixed at step and slide (REMOVALS.md; decision 0306): a
+    saved Step stays on disk, never written over, and the window reads the
+    default."""
     assert AppSettings().caption_arrival == "step_and_slide"
     assert set(ARRIVALS) == {arrival.value for arrival in Arrival}
     back = AppSettings.from_stored(AppSettings(caption_arrival="step").to_stored())
+    assert back.caption_arrival == "step"
     look = caption_look(back)
-    assert look.arrival is Arrival.STEP
-    assert look_settings(replace(look, arrival=Arrival.STEP_AND_SLIDE))[
-        "caption_arrival"
-    ] == ("step_and_slide")
+    assert look.arrival is Arrival.STEP_AND_SLIDE
+    assert "caption_arrival" not in look_settings(look)
     assert AppSettings.from_stored({"caption_arrival": "fade"}).caption_arrival == (
         "step_and_slide"
     )

@@ -45,7 +45,6 @@ from polyglotic_desktop.ports.capture import SourceCategory
 from polyglotic_desktop.ports.consent import ConsentChoice
 from polyglotic_desktop.ports.feedback import Report
 from polyglotic_desktop.ports.problem_reports import ProblemReport
-from polyglotic_desktop.ui.consent import ConsentDialog
 from polyglotic_desktop.ui.problem_report import (
     MEASURE_CH,
     LookDialog,
@@ -56,6 +55,7 @@ from polyglotic_desktop.ui.problem_report import (
 )
 from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next import style
+from polyglotic_desktop.ui_next.consent import ConsentDialog
 
 PICTURES = Path(os.environ.get("POLYGLOTIC_275_PICTURES", SCREENSHOTS))
 LOG = "2026-11-11 03:09:12 INFO connection: session opened\n"

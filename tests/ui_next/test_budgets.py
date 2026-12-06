@@ -24,6 +24,7 @@ from tests import budget_judge
 from tests.budget_judge import Sampled, sampled, within
 from tests.ui.fakes import chinese_tools
 from tests.ui_next.made_up import EN, arriving, finished_updates
+from tools.pytest_budgets_not_judged import BUDGETS_NOT_JUDGED
 
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.perf import budgets
@@ -176,42 +177,6 @@ def test_w1_a_resize_step(w1: CaptionWindow, qapp: QApplication) -> None:
     steps = [partial(w1.resize_by, top, 0, -4 * n) for n in range(20)]
     steps += [partial(w1.resize_by, side, -9 * n, 0) for n in range(20)]
     within(budgets.FRAME, lambda: sampled(qapp, steps))
-
-
-def pace_readout_paints(w1: CaptionWindow, qapp: QApplication) -> Sampled:
-    """One run: the average milliseconds for 100 pace-readout repaints."""
-    started = time.perf_counter()
-    for _ in range(100):
-        w1.pace.repaint()
-        qapp.processEvents()
-    average_ms = (time.perf_counter() - started) * 1_000 / 100
-    return Sampled((average_ms,))
-
-
-@pytest.mark.timing
-def test_w1_the_pace_readout_paints_within_one_ms(
-    w1: CaptionWindow, qapp: QApplication
-) -> None:
-    within(budgets.PACE_READOUT, lambda: pace_readout_paints(w1, qapp))
-
-
-@pytest.mark.timing
-def test_a_three_ms_pace_readout_paint_still_fails(
-    w1: CaptionWindow,
-    qapp: QApplication,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    real = w1.pace.repaint
-
-    def slower() -> None:
-        real()
-        time.sleep(0.003)
-
-    monkeypatch.setattr(w1.pace, "repaint", slower)
-    monkeypatch.setattr(busy_pc, "busy_share", lambda seconds=0.0: 0.1)
-    monkeypatch.setattr(budget_judge, "JUDGED", [])  # not in the run's summary
-    with pytest.raises(AssertionError, match="pace_readout over .* both tries"):
-        within(budgets.PACE_READOUT, lambda: pace_readout_paints(w1, qapp))
 
 
 @pytest.mark.timing
@@ -414,6 +379,7 @@ def test_a_slower_pin_still_fails_its_budget(
     here, the readings in turn: a busy CI runner gave this test a third try
     it didn't expect, and failed it, twice on 2026-11-09 (polyglotic-hq
     260, 267)."""
+    monkeypatch.delenv(BUDGETS_NOT_JUDGED, raising=False)
     readings = iter(load)
     monkeypatch.setattr(
         busy_pc, "busy_share", lambda seconds=0.0: next(readings, load[-1])

@@ -1,16 +1,15 @@
-"""Your own speech's look, in the Lab (polyglotic-hq 305; the user,
+"""Your own speech's look, on Settings' own-speech row - the Lab's, until
+0.2.0 retired the rest of it (2405) - (polyglotic-hq 305; the user,
 2026-11-13: "Your own speech should be formatted differently. (perhaps
 right aligned? I'm not sure another lab setting / default some other
 identifier)"): on the right, a tint behind it, a bar at its side, and its
-"You" label as now, in a badge or not shown - each off by default, so an
-untouched Lab draws today's window. Offscreen, made-up captions; painted
+"You" label as now, in a badge or not shown - on the right by default,
+the rest as before. Offscreen, made-up captions; painted
 into images, never the screen."""
 
-from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
-import shiboken6
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QApplication
@@ -28,7 +27,6 @@ from polyglotic_desktop.ui_next.caption_layout import (
     LaidLine,
 )
 from polyglotic_desktop.ui_next.caption_window import caption_style
-from polyglotic_desktop.ui_next.lab_panel import LabPanel
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
 from polyglotic_desktop.ui_next.views.captions import CaptionLines, Labels, Line
 from polyglotic_desktop.ui_next.views.flow import FlowOptions
@@ -84,11 +82,11 @@ def test_your_speech_is_on_the_right_by_default_and_the_rest_as_before(
 ) -> None:
     """B, the default (the user, 2026-11-14, DECISIONS #133: "pick a
     reasonable default"): your speech on the right, like a chat; the tint,
-    the bar and the label as before. A learner who never touched the Lab
+    the bar and the label as before. A learner who never changed it
     stores nothing and gets it; one who turns it off keeps that."""
     lab = CaptionLab()
     assert (lab.own_right, lab.own_tint, lab.own_bar) == (True, False, False)
-    assert lab.own_label is OwnLabel.AS_NOW and lab.to_stored() == {}
+    assert lab.own_label is OwnLabel.AS_NOW and lab.stored_into({}) == {}
     grouped = CaptionStyle(flow=FlowOptions())
     # a look's Japanese default is Both (polyglotic-hq 1010); the layout's own
     # default stays Kana
@@ -96,8 +94,8 @@ def test_your_speech_is_on_the_right_by_default_and_the_rest_as_before(
         grouped, own_right=True, japanese_reading=JapaneseReading.BOTH
     )
     off = replace(lab, own_right=False)
-    assert off.to_stored() == {"own_right": False}
-    assert CaptionLab.from_stored(off.to_stored()) == off  # a choice is kept
+    assert off.stored_into({}) == {"own_right": False}
+    assert CaptionLab.from_stored(off.stored_into({})) == off  # a choice is kept
     theirs, yours = lines
     on_the_right, _ = painted(yours, caption_style(CaptionLook(lab=lab)))
     assert on_the_right == painted(yours, replace(grouped, own_right=True))[0]
@@ -119,7 +117,7 @@ def test_a_window_captioning_the_mic_alone_keeps_it_on_the_left() -> None:
 
 def test_it_is_kept_and_read_back_leniently() -> None:
     lab = CaptionLab(own_right=True, own_bar=True, own_label=OwnLabel.BADGE)
-    assert CaptionLab.from_stored(lab.to_stored()) == lab
+    assert CaptionLab.from_stored(lab.stored_into({})) == lab
     odd = {"own_right": "yes", "own_tint": 1, "own_label": "sideways"}
     assert CaptionLab.from_stored(odd) == CaptionLab()
     style = caption_style(CaptionLook(lab=lab))
@@ -185,38 +183,39 @@ def test_the_label_in_a_badge_or_not_at_all(lines: tuple[Line, Line]) -> None:
     assert hidden.laid(theirs, WIDTH, 1.0).label is not None  # theirs keep theirs
 
 
-@pytest.fixture
-def panel(qapp: QApplication) -> Iterator[tuple[LabPanel, list[CaptionLook]]]:
+def test_the_settings_row_turns_each_on_or_off(qapp: QApplication) -> None:
+    """Settings' own-speech row: each switch and the label's choice change
+    the look at once, and only your speech's keys reach the file."""
+    from tests.ui_next.test_settings_captions_page import page_with
+
     changes: list[CaptionLook] = []
     view = LookView(CaptionLook(), changes.append)
-    shown = LabPanel(view)
-    yield shown, changes
-    shown.close()
-    shiboken6.delete(shown)
-
-
-def test_the_lab_card_turns_each_on_or_off_and_reset_puts_them_back(
-    panel: tuple[LabPanel, list[CaptionLook]],
-) -> None:
-    shown, _ = panel
-    assert shown.own["own_right"].switch.isChecked()  # B: on by default
-    for name in ("own_right", "own_tint", "own_bar"):
-        before = getattr(shown.view.value.lab, name)
-        shown.own[name].switch.click()
-        assert getattr(shown.view.value.lab, name) is not before
-    shown.own_label.choose(OwnLabel.BADGE)
-    assert shown.view.value.lab == replace(
-        CaptionLab(),
-        own_right=False,  # A: as before
-        own_tint=True,
-        own_bar=True,
-        own_label=OwnLabel.BADGE,
-    )
-    shown.reset.click()
-    assert shown.view.value.lab == CaptionLab()
-    checked = {name: row.switch.isChecked() for name, row in shown.own.items()}
-    assert checked == {"own_right": True, "own_tint": False, "own_bar": False}
-    assert shown.own_label.value() is OwnLabel.AS_NOW
+    page = page_with(look=view)
+    try:
+        assert page.own["own_right"].switch.isChecked()  # B: on by default
+        for name in ("own_right", "own_tint", "own_bar"):
+            before = getattr(view.value.lab, name)
+            page.own[name].switch.click()
+            assert getattr(view.value.lab, name) is not before
+        page.own_label.choose(OwnLabel.BADGE)
+        assert view.value.lab == replace(
+            CaptionLab(),
+            own_right=False,  # A: as before
+            own_tint=True,
+            own_bar=True,
+            own_label=OwnLabel.BADGE,
+        )
+        assert changes and changes[-1].lab == view.value.lab
+        old = {"new_for": 6.0, "run_on": True}  # retired keys: kept as they are
+        assert view.value.lab.stored_into(old) == {
+            **old,
+            "own_right": False,
+            "own_tint": True,
+            "own_bar": True,
+            "own_label": "badge",
+        }
+    finally:
+        page.close()
 
 
 def test_caption_windows_take_the_default_but_not_one_of_the_mic_alone(

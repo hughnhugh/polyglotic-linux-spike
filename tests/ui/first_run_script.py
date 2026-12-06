@@ -13,9 +13,9 @@ from polyglotic_desktop.adapters.background_learning import BackgroundLearningSt
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.lexicon.english import EnglishDictionary
 from polyglotic_desktop.core.shared import Level
-from polyglotic_desktop.ui.first_run import BACK
 from polyglotic_desktop.ui.learning import LearningTools
 from polyglotic_desktop.ui.widgets import TextDialog
+from polyglotic_desktop.ui_next.first_run import BACK
 
 Press = Callable[[Any], int]
 Line = tuple[str, Press]

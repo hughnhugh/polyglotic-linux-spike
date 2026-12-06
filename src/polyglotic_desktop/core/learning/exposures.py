@@ -20,7 +20,7 @@ goes from 0 to 1, cleared if a withdrawal takes it back to 0, and unknown
 And the separate days it was heard on from what the PC played
 (`days_heard`) and the last of them (`last_heard`) - the learner's own
 days, the PC's, as our curriculum's (polyglotic-hq 489: how well a word
-is known rises with the days it was heard on, `known_chance`). A day
+is known rises with the days it was heard on, `knowing`). A day
 counts when its first caption with the word finishes; a withdrawal that
 takes the count back to 0 clears both, and any other leaves them (the
 day may have had other captions with the word). Before version 11 of the
@@ -38,6 +38,7 @@ from datetime import date
 from typing import NamedTuple
 
 from polyglotic_desktop.core.shared import EntryId, WordInLine
+from polyglotic_desktop.core.shared.language_rules import primary
 
 RECENT_CAPTIONS = 100
 """Captions remembered for joins and withdrawals - joins come within 2s,
@@ -136,7 +137,7 @@ def in_learned_language(caption_language: str | None, learning: str) -> bool:
     de, el, que; polyglotic-hq 174). An unknown language counts for nothing."""
     if not caption_language:
         return False
-    return caption_language.lower().split("-")[0] == learning
+    return primary(caption_language) == learning
 
 
 def apply(

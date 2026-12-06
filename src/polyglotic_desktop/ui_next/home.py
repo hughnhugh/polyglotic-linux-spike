@@ -16,9 +16,8 @@ Top to bottom, in one column:
    is ready", what's new in two lines, Restart now and Later
    (`show_update`; polyglotic-hq 299) - on a metered connection, "Version
    X is available", its size and Download anyway instead (345): never a
-   window over what the learner is doing; after an update, what's new in
-   this version, in a few lines, with All the changes (Help's) and Close -
-   once per version (`show_whats_new`; polyglotic-hq 345).
+   window over what the learner is doing. What's new after an update is in
+   Help (Home's card went with the flattened Settings, decision 0306).
 2. **Caption** - the app picker (`PickerCard`): a row per captioned app
    (at most 3) with its colour and name (click either to change it), what
    it's doing, its window's language (or Original only), the my-speech
@@ -99,6 +98,7 @@ from polyglotic_desktop.perf import spans
 from polyglotic_desktop.ports.dictionary import DictionaryProblem
 from polyglotic_desktop.ports.learning import SetAsideLearningData
 from polyglotic_desktop.ui_next import maintenance, style, wheel
+from polyglotic_desktop.ui_next.alpha_notice import AlphaNotice
 from polyglotic_desktop.ui_next.caption_window import notice_text, reduced_motion
 from polyglotic_desktop.ui_next.controls import (
     Card,
@@ -173,8 +173,6 @@ MAX_LABEL = 40
 NAME_LEAST = 96
 """An app's name on its row is never narrower (at 100 % text size): its
 buttons go under it first (polyglotic-hq 354)."""
-WHATS_NEW_ON_HOME = 3
-"""What's new after an update: its notes' first lines on Home (345)."""
 
 
 def _tr(text: str) -> str:
@@ -1758,10 +1756,6 @@ class HomePage(Page):
     open_app_folder_wanted = Signal()
     """The not-writable card's Open folder: `main` opens the folder holding
     this copy so the learner can move it to ~/Applications (640)."""
-    whats_new_wanted = Signal()
-    """What's new's All the changes: `main` opens Help's What's new (345)."""
-    whats_new_closed = Signal()
-    """What's new's Close: this version's notes are seen, not shown again."""
 
     def __init__(
         self,
@@ -1782,6 +1776,7 @@ class HomePage(Page):
         self.state.upgrade.clicked.connect(self.upgrade_wanted)
         self.state.review_consent.clicked.connect(self.review_consent_wanted)
         self.content.addWidget(self.state)
+        self._add_alpha_notice()
 
         self.last_session = Card(_tr("Last session"))
         self.last_session.setObjectName("home.last_session")
@@ -1869,33 +1864,6 @@ class HomePage(Page):
         self.not_writable_card.hide()
         self.content.addWidget(self.not_writable_card)
 
-        # what's new, after an update (polyglotic-hq 345): this version's
-        # notes in a few lines, once - until Close; Help keeps them all
-        self.whats_new_card = Card()
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        self.whats_new_title = label("", "RowTitle", wrap=True)
-        row.addWidget(self.whats_new_title, 1)
-        everything = _button(_tr("View all changes"))
-        everything.setObjectName("home.whats_new.all")
-        everything.clicked.connect(self.whats_new_wanted)
-        closing = _button(_tr("Close"), "ghost")
-        closing.setObjectName("home.whats_new.close")
-        closing.clicked.connect(self.whats_new_card.hide)
-        closing.clicked.connect(self.whats_new_closed)
-        row.addWidget(everything)
-        row.addWidget(closing)
-        self.whats_new_card.add(row)
-        self.whats_new_lines: list[QLabel] = []
-        for _ in range(WHATS_NEW_ON_HOME):
-            line = label("", "Dim", wrap=True)
-            self.whats_new_card.add(line)
-            self.whats_new_lines.append(line)
-        self.whats_new_more = label("", "Faint", wrap=True)
-        self.whats_new_card.add(self.whats_new_more)
-        self.whats_new_card.hide()
-        self.content.addWidget(self.whats_new_card)
-
         self.moved = Card()
         self.moved.setObjectName("Card")
         moved = QHBoxLayout()
@@ -1945,6 +1913,14 @@ class HomePage(Page):
         self._looking = QTimer(self, interval=REFRESH_MS)
         self._looking.timeout.connect(picker.refresh)
         self.show_state(self._state)
+
+    def _add_alpha_notice(self) -> None:
+        """The alpha's end, under the state (polyglotic-hq 1353, 2064): its
+        Sign in and Upgrade are Home's own."""
+        self.alpha_notice = AlphaNotice()
+        self.alpha_notice.sign_in_wanted.connect(self.sign_in_wanted)
+        self.alpha_notice.upgrade_wanted.connect(self.upgrade_wanted)
+        self.content.addWidget(self.alpha_notice)
 
     def _show_hotkeys(self) -> None:
         """Lock all's and Hide all's tips, the paused line and a hidden
@@ -2036,41 +2012,6 @@ class HomePage(Page):
         the card then offers Restart now, or Download anyway again."""
         self.download_anyway.setEnabled(False)
         self.update_then.setText(_tr("Downloading. This can take a few minutes."))
-
-    def show_whats_new(
-        self,
-        version: str | None,
-        lines: Sequence[str] = (),
-        earlier: Sequence[str] = (),
-        in_english: bool = False,
-    ) -> None:
-        """What's new after an update (polyglotic-hq 345): `version`'s notes
-        in a few `lines`, the `earlier` versions also new since the last
-        update named under them (their notes are in Help), and - the
-        interface not in English - that the notes are (`in_english`). None:
-        no card."""
-        self.whats_new_card.setVisible(version is not None)
-        if version is None:
-            return
-        self.whats_new_title.setText(
-            _tr("What's new in Polyglotic {version}").format(version=version)
-        )
-        shown = [*lines][: len(self.whats_new_lines)]
-        for at, line in enumerate(self.whats_new_lines):
-            text = shown[at] if at < len(shown) else ""
-            line.setText(f"• {text}" if text else "")
-            line.setVisible(bool(text))
-        more = []
-        if earlier:
-            more.append(
-                _tr("Also new since your last update: {versions}.").format(
-                    versions=", ".join(earlier)
-                )
-            )
-        if in_english:
-            more.append(_tr("The release notes are in English."))
-        self.whats_new_more.setText(" ".join(more))
-        self.whats_new_more.setVisible(bool(more))
 
     def show_state(self, state: HomeState) -> None:
         self._state = state

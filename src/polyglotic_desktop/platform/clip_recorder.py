@@ -17,10 +17,13 @@ from polyglotic_desktop.core.listening.clip_limits import (
     BLOCK_SECONDS,
     HISTORY_MIB,
     MARGIN,
+    MIN_FREE_GIB,
     RECENT_SECONDS,
+    SESSION_GAP_FILL_SECONDS,
 )
 from polyglotic_desktop.core.listening.timing import VAD_SAMPLE_RATE as RATE
 from polyglotic_desktop.platform.clip_store import ClipStore, flac
+from polyglotic_desktop.platform.session_audio import SessionAudio, SessionAudioWriter
 from polyglotic_desktop.ports.clips import CaptionRefs, ClipMode, Recording
 
 
@@ -79,6 +82,35 @@ class _Holding:
         self.captions: dict[str, _Caption] = {}
         self.pending: set[str] = set()
         self.written: int | None = None
+        self.session_writer: SessionAudioWriter | None = None
+        self.session_audio: SessionAudio | None = None
+        # Capture time, in samples, of the open stretch's first sample.
+        self.session_at = self.since
+
+    def _write_session(self, at: int, samples: np.ndarray) -> None:
+        """Keep the stretch on the capture clock: fill, split or trim at `at`."""
+        writer = self.session_writer
+        assert writer is not None and self.session_audio is not None
+        gap = at - (self.session_at + writer.frames)
+        if gap > round(SESSION_GAP_FILL_SECONDS.value * RATE):
+            writer.close()
+            start_ms = writer.metadata["start_ms"] + round(
+                (at - self.session_at) * 1000 / RATE
+            )
+            # The writer's folder follows History's id adoption on this worker.
+            writer = self.session_audio.open(
+                writer.path.parent.name,
+                writer.metadata["source"],
+                writer.metadata["label"],
+                start_ms,
+            )
+            self.session_writer, self.session_at = writer, at
+        elif gap > 0:
+            writer.write(np.zeros(gap, dtype=np.float32))
+        elif gap < 0:
+            samples = samples[-gap:]
+        if len(samples):
+            writer.write(samples)
 
     def frame(
         self,
@@ -95,6 +127,9 @@ class _Holding:
         # FLAC PCM16 is the working format too. All conversion runs off capture.
         pcm = np.rint(np.clip(samples, -1, 32767 / 32768) * 32768).astype(np.int16)
         if self.info.mode == ClipMode.SESSION:
+            if self.session_writer is not None:
+                self._write_session(at, samples)
+                return
             if self.written is None:
                 self.written = at
             block = BLOCK_SECONDS.value * RATE
@@ -161,6 +196,8 @@ class ClipRecorder:
         failed: Callable[[], None] = lambda: None,
         *,
         clock: Callable[[], float] = time.perf_counter,
+        session_audio: SessionAudio | None = None,
+        session_origin: float = 0,
     ) -> None:
         self.clock = clock
         self._waiting: dict[str, Sequence[tuple[_Holding, str]]] = {}
@@ -171,7 +208,11 @@ class ClipRecorder:
         self._active: dict[str, _Holding] = {}
         self._marked_removed: set[str] = set()
         self._session = uuid.uuid4().hex
+        self._session_ids: dict[str, str] = {}
         self._queued = 0
+        self.session_audio = session_audio
+        self._session_origin = session_origin
+        self._last_disk_check = float("-inf")
 
     def _submit(self, work: Callable[[], None]) -> None:
         def run() -> None:
@@ -189,13 +230,67 @@ class ClipRecorder:
         held = self._active.get(source)
         return held.info.mode if held else None
 
-    def start(self, source: str, label: str, mode: ClipMode) -> None:
+    def start(
+        self,
+        source: str,
+        label: str,
+        mode: ClipMode,
+        *,
+        session_id: str | None = None,
+        session_origin: float | None = None,
+    ) -> None:
         with self._lock:
             self.stop(source)
-            info = Recording(
-                uuid.uuid4().hex, self._session, time.time(), mode, label, 0
-            )
-            self._active[source] = _Holding(info, self.clock())
+            if session_id is not None:
+                session = session_id
+            elif mode == ClipMode.SESSION:
+                session = self._session_ids.setdefault(source, uuid.uuid4().hex)
+            else:
+                session = self._session
+            info = Recording(uuid.uuid4().hex, session, time.time(), mode, label, 0)
+            held = _Holding(info, self.clock())
+            if mode == ClipMode.SESSION and self.session_audio is not None:
+                audio = self.session_audio
+                # TODO(1319): make this origin part of History's session clock join.
+                origin = (
+                    self._session_origin if session_origin is None else session_origin
+                )
+                start_ms = max(0, round((self.clock() - origin) * 1000))
+                held.session_audio = audio
+                self._submit(
+                    lambda: setattr(
+                        held,
+                        "session_writer",
+                        audio.open(session, source, label, start_ms),
+                    )
+                )
+            self._active[source] = held
+
+    def adopt_session(self, source: str, session_id: str) -> None:
+        """Adopt the durable History id for this source on the clip worker."""
+        with self._lock:
+            provisional = self._session_ids.get(source)
+            self._session_ids[source] = session_id
+            if provisional is None or provisional == session_id:
+                return
+            held = self._active.get(source)
+            if held is not None and held.info.mode == ClipMode.SESSION:
+                held.info = Recording(
+                    held.info.key,
+                    session_id,
+                    held.info.created,
+                    held.info.mode,
+                    held.info.source,
+                    held.info.size,
+                )
+
+            def adopt() -> None:
+                if self.session_audio is not None:
+                    self.session_audio.adopt(provisional, session_id)
+                if held is not None and held.session_writer is not None:
+                    held.session_writer.adopt(session_id)
+
+            self._submit(adopt)
 
     def stop(self, source: str) -> None:
         with self._lock:
@@ -203,7 +298,10 @@ class ClipRecorder:
             if held is not None:
 
                 def finish() -> None:
-                    held.flush(self.store)
+                    if held.session_writer is not None:
+                        held.session_writer.close()
+                    else:
+                        held.flush(self.store)
                     for caption in tuple(held.pending):
                         held.freeze(caption, self._protected(held))
                     self._finish_saves()
@@ -218,6 +316,17 @@ class ClipRecorder:
         with self._lock:
             if self._active.get(source) is not held:
                 return
+            now = self.clock()
+            if (
+                held.info.mode == ClipMode.SESSION
+                and now - self._last_disk_check >= 60
+                and self.session_audio is not None
+            ):
+                self._last_disk_check = now
+                if self.session_audio.free_gib() < MIN_FREE_GIB.value:
+                    self.stop(source)
+                    self._failed()
+                    return
             if self._queued + size > BACKLOG_BYTES.value:
                 self.stop(source)
                 self._failed()
@@ -380,6 +489,7 @@ class ClipRecorder:
             for source in tuple(self._active):
                 self.stop(source)
             self._session = uuid.uuid4().hex
+            self._session_ids.clear()
 
     def delete(
         self,
@@ -392,6 +502,11 @@ class ClipRecorder:
 
             def remove() -> None:
                 self.store.delete(session=session)
+                if self.session_audio is not None:
+                    if session is None:
+                        self.session_audio.delete_all()
+                    else:
+                        self.session_audio.delete(session)
                 finished()
 
             self._submit(remove)

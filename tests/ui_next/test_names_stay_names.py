@@ -5,14 +5,14 @@ neither lit blue in the quiet view nor coloured by how well they're known -
 and our curriculum is told they're names. Made-up captions, the sample
 dictionary with the real pack's ranks."""
 
+import pytest
 from PySide6.QtWidgets import QApplication
 from tests.lexicon.sample import chinese_sample
 from tests.lexicon.test_chinese_names import NAMES, RANKS
 from tests.ui.fakes import tools_for
 
+from polyglotic_desktop.core.learning import levels
 from polyglotic_desktop.core.learning.curriculum import ChosenWords
-from polyglotic_desktop.core.learning.highlights import WordIntroductions
-from polyglotic_desktop.core.learning.levels import UNLIMITED
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.listening.captions import Language
 from polyglotic_desktop.core.listening.display import DisplayOptions, WordLinks
@@ -27,12 +27,19 @@ EN = Language("en")
 EDGE = frozenset({ChosenWords.EDGE})
 
 
+@pytest.fixture(autouse=True)
+def window_with_no_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The made-up names' pieces are rare (up to the 22,001st word): the
+    window stretched past them all, as a window of no end once did (the
+    size is no longer the learner's, 1663 U5)."""
+    monkeypatch.setattr(levels, "DEFAULT_WINDOW", 1_000_000)
+
+
 def learner(chosen: frozenset[ChosenWords] = EDGE) -> LearningTools:
     """A learner of 100 words whose window has no end: every word past 100
     is at their edge."""
     tools = tools_for(ChineseDictionary(chinese_sample(NAMES, RANKS)), "hsk-2025")
     tools.vocabulary.set_known_words(100)
-    tools.vocabulary.set_window_size(UNLIMITED)
     tools.vocabulary.set_chosen(chosen, 50)
     return tools
 
@@ -49,7 +56,7 @@ def shown(text: str, meant: str, pairs: tuple[Pair, ...] = ()) -> Line:
 
 def marked(tools: LearningTools, line: Line, panel: Panel) -> list[str]:
     marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.OFF, WordIntroductions.OFF, panel)
+    marks.set_look(WordLinks.OFF, panel)
     return [line.rows[0].text[s:e] for s, e, _ in marks(line, 0)]
 
 
@@ -91,18 +98,3 @@ def test_our_curriculum_is_told_it_is_a_name(qapp: QApplication) -> None:
     assert window is not None
     said = {s.form: s.entry.is_name for s in window.said()}
     assert said["万里"] and said["黄"]
-
-
-def test_a_word_of_a_set_said_as_a_name_is_not_blue(qapp: QApplication) -> None:
-    """万里 in the learning load (or our curriculum's set, where the talk
-    put it from captions with no word links) stays grey where this caption
-    says it as a name."""
-    from polyglotic_desktop.core.learning.load import LoadRules
-
-    tools = learner(frozenset({ChosenWords.LOAD}))
-    tools.vocabulary.set_load_rules(LoadRules(size=20))
-    load = frozenset({ChosenWords.LOAD})
-    panel = Panel(quiet=True, quiet_words=load)
-    linked = shown("黄万里是", "Huang Wanli is", (("黄", "Huang"), ("万里", "Wanli")))
-    assert marked(tools, linked, panel) == []
-    assert marked(tools, shown("万里", "far away"), panel) == ["万里"]

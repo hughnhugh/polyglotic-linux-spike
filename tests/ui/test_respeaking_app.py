@@ -1,9 +1,11 @@
-"""Re-speaking in the running app (ui.respeaking, decision 0274;
-polyglotic-hq 567): the key's hold opens the mic, its pieces go to the
-session as the other source's captions, which come back to the feed
-marked re-spoken; one key for both, a tap then a hold; the sign's words;
-and Settings > Dictation's controls. Stand-ins for the mic, the session and
-the key: nothing is pressed, heard or sent."""
+"""Re-speaking's key in the running app, after unit 1871 retired legacy
+re-speaking (decision 0274, polyglotic-hq 567; DECISIONS #301): with
+`legacy_respeaking` still in a learner's file, the others' key holds to Type
+theirs (`ui.dictation.Dictating` from the speakers, as `main` builds it) -
+the speakers' capture opened, its piece sent as Type theirs' and typed as
+said; one key for both, a tap then a hold (`ui.shared_key`); the sign's
+words; and Settings > Dictation's controls. Stand-ins for the capture, the
+session, typing and the key: nothing is pressed, heard, typed or sent."""
 
 from collections.abc import Callable, Iterator
 
@@ -11,27 +13,28 @@ import pytest
 import shiboken6
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QWidget
-from tests.ui.fakes import MemorySettingsStore, make_app
+from tests.ui.fakes import MemorySettingsStore
 
 from polyglotic_desktop.core.listening.captions import (
     CaptionKind,
     CaptionUpdate,
     Clause,
 )
-from polyglotic_desktop.core.listening.dictation import TAIL_SEC
+from polyglotic_desktop.core.listening.dictation import Dictation
 from polyglotic_desktop.core.listening.respeaking import TAP_GAP_SEC
-from polyglotic_desktop.core.listening.sources import Source, SourceId
+from polyglotic_desktop.core.listening.sources import TYPE_THEIRS, Source, SourceId
 from polyglotic_desktop.core.listening.timing import (
-    CaptionId,
     SpeechKind,
     TranscriptionRequest,
 )
-from polyglotic_desktop.main import QtListener
+from polyglotic_desktop.core.listening.type_theirs import THEIRS_SOURCE, theirs_text
 from polyglotic_desktop.ports.capture import MicPiece, SourceCategory
 from polyglotic_desktop.ui.app import ConnectionState
-from polyglotic_desktop.ui.respeaking import Respeaking, SharedKey
+from polyglotic_desktop.ui.dictation import Dictating
 from polyglotic_desktop.ui.settings import AppSettings, Settings
-from polyglotic_desktop.ui_next.dictation_sign import DictationSign, respeaking_said
+from polyglotic_desktop.ui.shared_key import SharedKey
+from polyglotic_desktop.ui_next import dictation_sign
+from polyglotic_desktop.ui_next.dictation_sign import DictationSign
 from polyglotic_desktop.ui_next.hotkeys_card import DictationForOthersCard
 from polyglotic_desktop.ui_next.os_words import pc_or_mac
 
@@ -79,98 +82,118 @@ class StandInMic:
     def level(self) -> float:
         return 0.4
 
-    def last_piece(self, start: float, end: float) -> None:
+    def last_piece(
+        self, start: float, end: float, speech: bytes | None = b"ogg"
+    ) -> None:
         assert self.on_piece is not None
-        self.on_piece(MicPiece(self.hold, start, end, b"ogg", True))
+        self.on_piece(MicPiece(self.hold, start, end, speech, True))
+
+
+WINDOW = 0x100
 
 
 class Rig:
-    def __init__(self, whose: tuple[Source, str] | None = (CALL, "Discord")) -> None:
-        self.settings = Settings(MemorySettingsStore({"legacy_respeaking": True}))
+    """Type theirs as `main` builds it, on a file that still has legacy
+    re-speaking on."""
+
+    def __init__(self, **stored: object) -> None:
+        self.settings = Settings(
+            MemorySettingsStore({"legacy_respeaking": True, **stored})
+        )
         self.mic = StandInMic()
         self.sent: list[tuple[TranscriptionRequest, bytes]] = []
+        self.typed: list[str] = []
         self.now = 100.0
         self.esc = False
-        self.whose = whose
-        self.available = True
-        self.signs: list[tuple[str, str]] = []
+        self.signs: list[str] = []
         self.mic_held: list[tuple[bool, float]] = []
-        self.respeaking = Respeaking(
+        self.typing_theirs = Dictating(
             self.settings,
             self.mic,
             lambda request, speech: self.sent.append((request, speech)),
-            lambda: self.whose,
+            self._type,
+            lambda: WINDOW,
             lambda name: name == "escape" and self.esc,
+            lambda _wanted: True,
             clock=lambda: self.now,
             mic_held=lambda held, tail: self.mic_held.append((held, tail)),
-            available=lambda _source: self.available,
+            holds=Dictation(source=THEIRS_SOURCE, text_of=theirs_text),
+            from_speakers=True,
         )
-        self.respeaking.sign_changed.connect(
-            lambda state, _level, whose: self.signs.append((state, whose))
+        self.typing_theirs.sign_changed.connect(
+            lambda state, _level: self.signs.append(state)
         )
-        self.respeaking.connection_changed(ConnectionState.LISTENING)
+        self.typing_theirs.connection_changed(ConnectionState.LISTENING)
+
+    def _type(self, text: str) -> bool:
+        self.typed.append(text)
+        return True
 
     def hold(self, seconds: float) -> None:
-        self.respeaking.key_down()
+        self.typing_theirs.key_down()
         QApplication.processEvents()
         self.now += seconds
-        self.respeaking.key_up()
+        self.typing_theirs.key_up()
         QApplication.processEvents()
+
+    def close(self) -> None:
+        self.typing_theirs.stop()
+        shiboken6.delete(self.typing_theirs)
 
 
 @pytest.fixture
 def rig(qapp: QApplication) -> Iterator[Rig]:
     made = Rig()
     yield made
-    made.respeaking.stop()
-    shiboken6.delete(made.respeaking)
+    made.close()
 
 
 def test_a_hold_is_sent_as_theirs_and_its_caption_comes_back_marked(
     rig: Rig, qapp: QApplication
 ) -> None:
-    rig.respeaking.key_down()
+    """Sent as Type theirs', typed as said - no longer a caption of the
+    watched source marked re-spoken (1871)."""
+    rig.typing_theirs.key_down()
     qapp.processEvents()
     assert rig.mic.opened == 1 and rig.mic_held == [(True, 0.0)]
-    assert rig.signs[-1] == ("listening", "Discord")
+    assert rig.signs[-1] == "listening"
     rig.now += 2.0
-    rig.respeaking.key_up()
+    rig.typing_theirs.key_up()
     qapp.processEvents()
-    assert rig.mic.closed == TAIL_SEC and rig.mic_held[-1] == (False, TAIL_SEC)
-    assert rig.signs[-1] == ("working", "Discord")
+    assert rig.mic.closed == 0.0 and rig.mic_held[-1] == (False, 0.0)
+    assert rig.signs[-1] == "working"
     rig.mic.last_piece(100.0, 102.2)
     qapp.processEvents()
     ((request, speech),) = rig.sent
-    assert request.source == CALL and request.kind is SpeechKind.FINISHED
+    assert request.source == THEIRS_SOURCE and request.kind is SpeechKind.FINISHED
     assert speech == b"ogg"
-    assert rig.respeaking.is_respoken(request.caption_id)
-    rig.respeaking.answered(
+    rig.typing_theirs.answered(
         CaptionUpdate(
-            request.caption_id, CALL.id, CaptionKind.FINISHED, (Clause("明天见"),)
+            request.caption_id, TYPE_THEIRS, CaptionKind.FINISHED, (Clause("明天见"),)
         )
     )
     qapp.processEvents()
-    assert rig.signs[-1] == ("idle", "Discord")  # captioned: the caption shows
+    assert rig.typed == ["明天见"] and rig.signs[-1] == "typed"
 
 
 def test_with_nothing_else_captioned_the_mic_stays_closed(qapp: QApplication) -> None:
-    rig = Rig(whose=None)
+    """Type theirs off, legacy re-speaking on in the file: nothing opens."""
+    rig = Rig(type_theirs=False, changed=["type_theirs"])
     try:
         rig.hold(2.0)
-        assert rig.mic.opened == 0 and rig.sent == []
-        assert rig.signs[-1][0] == "no_source"
+        assert rig.mic.opened == 0 and rig.sent == [] and rig.signs == []
     finally:
-        shiboken6.delete(rig.respeaking)
+        rig.close()
 
 
 def test_not_connected_it_says_so_at_the_press(rig: Rig, qapp: QApplication) -> None:
-    rig.respeaking.connection_changed(ConnectionState.WAITING)
+    rig.typing_theirs.connection_changed(ConnectionState.WAITING)
     rig.hold(2.0)
-    assert rig.mic.opened == 0 and rig.signs[-1][0] == "no_server"
+    assert rig.mic.opened == 0 and rig.signs[-1] == "no_server"
 
 
 def test_off_the_key_does_nothing(rig: Rig, qapp: QApplication) -> None:
-    rig.settings.update(legacy_respeaking=False)
+    rig.settings.update(type_theirs=False)  # legacy re-speaking stays on, unread
     rig.hold(2.0)
     assert rig.mic.opened == 0 and rig.signs == []
 
@@ -178,13 +201,13 @@ def test_off_the_key_does_nothing(rig: Rig, qapp: QApplication) -> None:
 def test_a_shortcut_with_it_drops_the_hold_quietly(
     rig: Rig, qapp: QApplication
 ) -> None:
-    rig.respeaking.key_down()
+    rig.typing_theirs.key_down()
     qapp.processEvents()
-    rig.respeaking.key_other()
-    rig.respeaking.key_up()
+    rig.typing_theirs.key_other()
+    rig.typing_theirs.key_up()
     qapp.processEvents()
     assert rig.mic.dropped == 1 and rig.sent == []
-    assert rig.signs[-1][0] == "idle"
+    assert rig.signs[-1] == "idle"
 
 
 class Held:
@@ -236,46 +259,21 @@ def test_one_key_for_both_a_tap_then_a_hold_re_speaks(qapp: QApplication) -> Non
     assert calls == ["dictate down", "dictate up"]  # a tap says it's too short
 
 
-def test_the_listener_marks_re_spoken_captions_before_the_feed(
-    qapp: QApplication,
-) -> None:
-    desktop = make_app()
-    try:
-        listener = QtListener(desktop, None)
-        heard: list[CaptionId] = []
-        listener.respoken = lambda caption_id: caption_id == CaptionId("r1")
-        listener.heard = lambda update: heard.append(update.caption_id)
-        for caption_id in ("r1", "theirs"):
-            listener.caption_updated(
-                CaptionUpdate(
-                    CaptionId(caption_id),
-                    CALL.id,
-                    CaptionKind.FINISHED,
-                    (Clause("明天见"),),
-                )
-            )
-        qapp.processEvents()
-        marked = {c.caption_id: c.respoken for c in desktop.feed.history.captions}
-        assert marked == {CaptionId("r1"): True, CaptionId("theirs"): False}
-        assert heard == [CaptionId("r1"), CaptionId("theirs")]
-    finally:
-        desktop.close()
-
-
-def test_the_sign_says_whose_and_why_not(qapp: QApplication) -> None:
+def test_the_sign_says_what_and_why_not(qapp: QApplication) -> None:
+    # 1663 U4: the legacy re-speaking states went; Type theirs' stay
+    assert not hasattr(dictation_sign, "respeaking_said")
     sign = DictationSign()
     try:
-        sign.show_respeaking("listening", 0.3, "Discord")
-        assert (
-            sign.text == "Re-speaking for Discord - let go to caption"
-            and sign.listening
+        assert not hasattr(sign, "show_respeaking")
+        sign.show_state("listening", 0.3, speakers=True)
+        assert sign.listening and sign.text == pc_or_mac(
+            "Listening to the PC - let go to type it",
+            "Listening to the Mac - let go to type it",
         )
-        sign.show_respeaking("no_source")
-        assert sign.text == "Nothing else is being captioned to re-speak for"
-        sign.show_respeaking("idle")
+        sign.show_state("own_window", speakers=True)
+        assert sign.text == "Choose a text field in another app"
+        sign.show_state("idle", speakers=True)
         assert not sign.isVisible()
-        assert respeaking_said("respoken") == ""
-        assert respeaking_said("no_server") == "Not connected to the server"
     finally:
         sign.close()
         shiboken6.delete(sign)
@@ -291,7 +289,7 @@ def test_held_sign_fits_beside_its_window_without_taking_input(
             area.left(), area.top(), area.width() // 2, area.height() // 3
         )
         anchor.show()
-        sign.show_respeaking("listening", 0.5, "Long source name " * 80, anchor)
+        sign.show_state("listening", 0.5, speakers=True, window=anchor)
         assert (
             sign.geometry().top()
             > anchor.mapToGlobal(QPoint(0, anchor.height() - 1)).y()
@@ -359,15 +357,9 @@ def test_dictation_for_others_turns_it_off_and_gives_it_its_own_key(
         card.respeak_way.choose("shared")
         assert changes[-1] == {"respeak_key": ""}
         card.show_respeaking(True, "")  # the settings update comes back to the card
-        stored = AppSettings(
-            respeak_key="", last_respeak_key="insert", changed=("respeak_key",)
-        ).to_stored()
-        restarted = AppSettings.from_stored(stored)
-        card.show_respeaking(
-            True, restarted.respeak_key, last_own=restarted.last_respeak_key
-        )
-        card.respeak_way.choose("own")
-        assert wanted[-1] == "insert"  # its learner-chosen key survives the restart
+        card.respeak_way.choose("own")  # the last own key isn't recalled (1663 U4)
+        assert card.respeak_box.listening and wanted == ["insert"]
+        card.respeak_box.stop()
         card.not_taken("insert")
         assert card.respeak_box.listening  # another app has it: listen for a new key
     finally:
@@ -375,61 +367,50 @@ def test_dictation_for_others_turns_it_off_and_gives_it_its_own_key(
 
 
 def test_the_key_pins_the_watched_source_for_the_entire_hold(rig: Rig) -> None:
-    system = Source(SourceId("system"), SourceCategory.SYSTEM)
-    rig.whose = (system, "Everything the PC plays")
-    rig.respeaking.key_down()
-    rig.whose = (CALL, "Discord")
+    """Type theirs' source, whatever is watched (1871)."""
+    rig.typing_theirs.key_down()
     rig.now += 2.0
-    rig.respeaking.key_up()
+    rig.typing_theirs.key_up()
     rig.mic.last_piece(100.0, 102.0)
     ((request, _speech),) = rig.sent
-    assert request.source == system
+    assert request.source == THEIRS_SOURCE
 
 
 def test_repeated_key_down_while_held_stays_steady_and_captions_once(
     rig: Rig, qapp: QApplication
 ) -> None:
-    """Repeated key-down events during a single hold keep the sign steady and send one caption."""
-    rig.respeaking.key_down()
+    """Repeated key-down events during a single hold keep the sign steady and send one piece."""
+    rig.typing_theirs.key_down()
     qapp.processEvents()
     for _ in range(4):
         rig.now += 0.2
-        rig.respeaking.key_down()
+        rig.typing_theirs.key_down()
         qapp.processEvents()
     assert rig.mic.opened == 1
-    assert rig.signs == [("listening", "Discord")]
+    assert rig.signs == ["listening"]
     rig.now += 1.0
-    rig.respeaking.key_up()
+    rig.typing_theirs.key_up()
     qapp.processEvents()
-    assert rig.signs[-1] == ("working", "Discord")
+    assert rig.signs[-1] == "working"
     rig.mic.last_piece(100.0, 102.0)
     qapp.processEvents()
     assert len(rig.sent) == 1
 
 
 def test_stale_escape_before_hold_does_not_cancel(qapp: QApplication) -> None:
-    """A stale Escape press recorded before F8 went down is cleared on key-down."""
-    reads = iter([True, False, False])
-    settings = Settings(MemorySettingsStore({"legacy_respeaking": True}))
-    mic = StandInMic()
-    sent: list[tuple[TranscriptionRequest, bytes]] = []
-    respeaking = Respeaking(
-        settings,
-        mic,
-        lambda request, speech: sent.append((request, speech)),
-        lambda: (CALL, "Discord"),
-        lambda name: name == "escape" and next(reads, False),
-        clock=lambda: 100.0,
-    )
+    """Esc is read as it is now: one let go before the key went down doesn't
+    cancel the hold; held during it, it does."""
+    rig = Rig()
     try:
-        respeaking.connection_changed(ConnectionState.LISTENING)
-        respeaking.key_down()
+        rig.typing_theirs.key_down()
         qapp.processEvents()
-        respeaking._esc.timeout.emit()
-        assert mic.opened == 1 and mic.dropped == 0
+        rig.typing_theirs._esc.timeout.emit()
+        assert rig.mic.opened == 1 and rig.mic.dropped == 0
+        rig.esc = True
+        rig.typing_theirs._esc.timeout.emit()
+        assert rig.mic.dropped == 1
     finally:
-        respeaking.stop()
-        shiboken6.delete(respeaking)
+        rig.close()
 
 
 def test_untouched_re_speaking_moves_to_on_but_explicit_off_stays() -> None:
@@ -460,9 +441,9 @@ def test_a_shortcut_does_not_prime_the_shared_key(qapp: QApplication) -> None:
 
 
 def test_a_source_closed_during_a_hold_receives_no_speech(rig: Rig) -> None:
-    rig.respeaking.key_down()
+    """The capture ended with nothing in it: nothing sent, and said so."""
+    rig.typing_theirs.key_down()
     rig.now += 2.0
-    rig.respeaking.key_up()
-    rig.available = False
-    rig.mic.last_piece(100.0, 102.0)
-    assert rig.sent == [] and rig.signs[-1][0] == "no_source"
+    rig.typing_theirs.key_up()
+    rig.mic.last_piece(100.0, 102.0, speech=None)
+    assert rig.sent == [] and rig.signs[-1] == "nothing_heard"

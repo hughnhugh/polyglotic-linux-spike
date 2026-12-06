@@ -143,5 +143,5 @@ def test_links_are_judged_by_cantonese_words_and_their_ranks(
     knows = tools.knowledge_of("yue")
     assert knows is not None
     # links from the 100th word: 佢哋 (120th) is past it, 而家 and 係 aren't
-    known = [row[w.start : w.end] for w in words if knows.of(w.entry, 100).known]
+    known = [row[w.start : w.end] for w in words if knows.needs_no_link(w.entry, 100)]
     assert known == ["而家", "係"]

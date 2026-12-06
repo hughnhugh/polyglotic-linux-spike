@@ -1,5 +1,5 @@
 """The new interface's small standard controls: a card, a setting's row, a
-row of choices, a switch, a colour choice, a status dot and a button that
+row of choices, a switch, a status dot and a button that
 opens one of our web pages in the browser.
 
 Like today's `ui.widgets` (which this package can't import - decision
@@ -22,15 +22,12 @@ from PySide6.QtCore import (
     QSize,
     Qt,
     QTimer,
-    QUrl,
     Signal,
 )
 from PySide6.QtGui import (
     QColor,
-    QDesktopServices,
     QFont,
     QFontMetrics,
-    QFontMetricsF,
     QIcon,
     QPainter,
     QPaintEvent,
@@ -43,14 +40,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
-    QApplication,
     QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
     QLayout,
     QLayoutItem,
-    QMenu,
     QPushButton,
     QRadioButton,
     QSizePolicy,
@@ -63,22 +58,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from polyglotic_desktop.dialog_widgets import page_button
 from polyglotic_desktop.ui_next import glyphs, style
 from polyglotic_desktop.ui_next.copying import Measured, Text
 
-
-def page_button(text: str, url: str, name: str) -> QPushButton:
-    """A button that opens `url` - a page of our website, such as the privacy
-    notice - in the learner's browser; never shown inside the app, so the
-    app and the site can't say different things (polyglotic-hq 185). Today's
-    dialogs have the same, `ui.widgets.page_button`."""
-    button = QPushButton(text)
-    button.setObjectName(name)
-    button.setProperty("url", url)
-    button.setCursor(Qt.CursorShape.PointingHandCursor)
-    button.setToolTip(QApplication.translate("Pages", "Opens in your browser"))
-    button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
-    return button
+__all__ = ["page_button"]
 
 
 class Flow(QLayout):
@@ -873,40 +857,6 @@ class Combo(QComboBox):
         painter.end()
 
 
-LABEL_GAP = 6
-"""Between a choice's icon and its name, as Qt's stylesheet style draws a
-`Combo`'s label (CE_ComboBoxLabel: its rule's `spacing`, 6 when none is
-set) - where Qt's own measure of the box allows 4."""
-
-
-class FittingCombo(Combo):
-    """A `Combo` whose width is its own (a fixed size policy): its widest
-    choice fits as it's drawn, at the text size now. Qt's measure
-    (`QComboBox.sizeHint`) takes a name's ink, a pixel or two inside its
-    advance in Chinese, and 4 px beside an icon where the label is drawn
-    6 px from it: at the largest text size Settings' sections dropdown cut
-    "應用程式" (App, Traditional Chinese) 2 px short (polyglotic-hq 500).
-    Measured again whenever a choice changes (`AdjustToContents`)."""
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-
-    def sizeHint(self) -> QSize:
-        hint = super().sizeHint()
-        drawn, measured = QFontMetricsF(self.font()), self.fontMetrics()
-        icon = self.iconSize().width()
-        needed = held = 0
-        for index in range(self.count()):
-            name = self.itemText(index)
-            beside = not self.itemIcon(index).isNull()
-            advance = math.ceil(drawn.horizontalAdvance(name))
-            needed = max(needed, advance + (icon + LABEL_GAP if beside else 0))
-            ink = measured.boundingRect(name).width()
-            held = max(held, ink + (icon + 4 if beside else 0))  # Qt's own
-        return QSize(hint.width() + max(0, needed - held), hint.height())
-
-
 class GlyphButton(QToolButton):
     """A small button whose face is one of the interface's own drawn icons
     (`glyphs`), in the theme's colours at paint time: dim, the accent while
@@ -1048,32 +998,6 @@ def swatch(colour: str, size: int = 16) -> QIcon:
     painter.drawEllipse(1, 1, size - 2, size - 2)
     painter.end()
     return QIcon(pixmap)
-
-
-class ColourChoice(QToolButton):
-    """A colour, chosen from a few that read well: its swatch, and a menu of
-    the others."""
-
-    chosen = Signal(str)
-
-    def __init__(self, choices: Sequence[str], colour: str, name: str) -> None:
-        super().__init__()
-        self.setObjectName(name)
-        self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.colour = ""
-        menu = QMenu(self)
-        for each in choices:
-            action = menu.addAction(swatch(each), "")
-            action.setObjectName(f"{name}.{each}")
-            action.triggered.connect(lambda _=False, c=each: self.chosen.emit(c))
-        self.setMenu(menu)
-        self.show_colour(colour)
-
-    def show_colour(self, colour: str) -> None:
-        if colour != self.colour:
-            self.colour = colour
-            self.setIcon(swatch(colour))
 
 
 PULSE_SEC = 1.2

@@ -41,7 +41,6 @@ from polyglotic_desktop.core.listening.selection import (
 from polyglotic_desktop.ui_next.caption_layout import LaidLine
 from polyglotic_desktop.ui_next.copying import copy_key_is_ours, copy_quietly
 from polyglotic_desktop.ui_next.views.captions import Line
-from polyglotic_desktop.ui_next.views.sentences import Piece
 
 if TYPE_CHECKING:
     from polyglotic_desktop.ports.system import KeyState
@@ -143,23 +142,6 @@ def held_words(lines: Sequence[Line], selection: Selection) -> dict[int, list[Wo
     found: dict[int, list[Words]] = {}
     for key, words in selected(shown(lines), selection):
         found.setdefault(key, []).append(words)
-    return found
-
-
-def held_pieces(lines: Sequence[Line], selection: Selection) -> list[Piece]:
-    """The rows `selection` holds in `lines`, each with its selected
-    characters, in reading order: what `views.sentences` saves
-    (polyglotic-hq 459)."""
-    by_key = {line.key: line for line in lines}
-    found: list[Piece] = []
-    for key, words in selected(shown(lines), selection):
-        line = by_key[key]
-        row = next(
-            (r for r in line.rows if (r.clause, r.kind) == (words.clause, words.side)),
-            None,
-        )
-        if row is not None:
-            found.append((line, row, words.start, words.end))
     return found
 
 

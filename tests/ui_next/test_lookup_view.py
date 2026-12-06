@@ -13,12 +13,9 @@ from tests.lexicon.test_basic import SPANISH, FakeSplit
 from tests.lexicon.test_compounds import GERMAN
 from tools.dictionaries import kaikki, packs
 
-from polyglotic_desktop.core.learning.knowledge import Knowledge
+from polyglotic_desktop.core.learning.knowing import WordKnowledge
 from polyglotic_desktop.core.learning.languages import LearningLanguages, learned_code
-from polyglotic_desktop.core.learning.levels import (
-    UNKNOWN_LEVEL_LINKS_FROM,
-    LanguageChoices,
-)
+from polyglotic_desktop.core.learning.levels import LanguageChoices
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.vocabulary import Vocabulary
 from polyglotic_desktop.core.lexicon import compounds
@@ -115,9 +112,7 @@ class Learner:
     def pack_of(self, language: str | None) -> BasicDictionary | None:
         return self.basic.get(language or "")
 
-    def knowledge_of(self, language: str | None) -> Knowledge | None:
-        if language in self.basic:
-            return Knowledge.by_line(UNKNOWN_LEVEL_LINKS_FROM)
+    def knowledge_of(self, language: str | None) -> WordKnowledge | None:
         return self.of(language).vocabulary.knowledge
 
     def form_reading(self, word: str, language: str | None = None) -> str:
@@ -132,9 +127,6 @@ class Learner:
 
     def facts(self, entry: DictionaryEntry) -> EntryFacts:
         return entry.facts(self.vocabulary.scheme)
-
-    def add_to_load(self, entry_id: EntryId) -> bool:
-        return self.vocabulary.add_to_load(entry_id)
 
 
 def learner(english: bool = False) -> Learner:
@@ -165,6 +157,19 @@ def test_hover_shows_the_headword_reading_status_and_first_sense_only() -> None:
     ]
     assert not card.actions and not card.parts and card.context is None
     assert not card.categories and card.heard == 0
+
+
+def test_a_card_reads_status_from_the_authoritative_knowledge_model() -> None:
+    tools = learner()
+
+    def obsolete_projection(_facts: EntryFacts) -> object:
+        raise AssertionError("the card must not construct a second status answer")
+
+    lookup = Lookup(tools)
+    lookup.show("电脑", CONTEXT, pinned=True, at=COMPUTER)
+    tools.vocabulary.status = obsolete_projection  # type: ignore[assignment,method-assign]
+
+    assert lookup.card().status is WordStatus.NEW
 
 
 def test_pinned_shows_the_actions_parts_heard_and_the_context_line() -> None:

@@ -79,8 +79,7 @@ def older_alphas(
     older: tuple[float, float] = (OLDER_ALPHA, OLDER_TRANSLATION_ALPHA),
 ) -> tuple[float, float]:
     """How much of the newest caption's contrast older rows retain:
-    B's step, which both arrivals take - `older`
-    (the Lab can change it, `views.lab`) - none with Windows' high
+    B's step, which both arrivals take - `older` - none with Windows' high
     contrast, or while the learner has scrolled back (not `following` the
     newest)."""
     if high_contrast or not following:
