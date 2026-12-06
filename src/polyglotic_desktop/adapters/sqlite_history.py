@@ -11,6 +11,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from polyglotic_desktop.core.history import (
     KeepFor,
@@ -24,7 +25,7 @@ from polyglotic_desktop.ports.history import (
     SessionMark,
 )
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 SEARCH_INDEX_CHUNK_LINES = 1_000
 """Lines indexed in one idle transaction: 1,000 (range 100-10,000), bounding
 each background turn while amortising SQLite commit overhead."""
@@ -32,10 +33,14 @@ _SCHEMA = """
 BEGIN;
 CREATE TABLE sessions (id TEXT PRIMARY KEY, started_at TEXT NOT NULL, ended_at TEXT,
  app_category TEXT NOT NULL, source_id TEXT NOT NULL, languages TEXT NOT NULL,
- title TEXT NOT NULL, notes TEXT NOT NULL, keep INTEGER NOT NULL, digest TEXT NOT NULL);
+ title TEXT NOT NULL, notes TEXT NOT NULL, keep INTEGER NOT NULL, digest TEXT NOT NULL,
+ clock_origin_at TEXT NOT NULL DEFAULT '');
 CREATE TABLE lines (session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
  number INTEGER NOT NULL, at TEXT NOT NULL, original TEXT NOT NULL, translation TEXT NOT NULL,
- edited TEXT, PRIMARY KEY(session_id, number));
+ edited TEXT, spoken_language TEXT NOT NULL DEFAULT '', by_you INTEGER NOT NULL DEFAULT 0,
+ source_id TEXT NOT NULL DEFAULT '', start_ms INTEGER, end_ms INTEGER,
+ words_json TEXT NOT NULL DEFAULT '[]', links_json TEXT NOT NULL DEFAULT '[]',
+ PRIMARY KEY(session_id, number));
 CREATE TABLE marks (session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
  line INTEGER NOT NULL, kind TEXT NOT NULL, saved_id TEXT NOT NULL,
  span_start INTEGER NOT NULL, span_end INTEGER NOT NULL,
@@ -93,7 +98,7 @@ CREATE TRIGGER lines_search_update AFTER UPDATE ON lines BEGIN
  WHERE new.rowid <= (SELECT value FROM state WHERE key='search_indexed_through');
 END;
 INSERT INTO state VALUES ('search_indexed_through', 0);
-PRAGMA user_version=4;
+PRAGMA user_version=5;
 COMMIT;
 """
 
@@ -169,6 +174,20 @@ PRAGMA user_version=4;
 COMMIT;
 """
 
+_MIGRATE_V4_TO_V5 = """
+BEGIN;
+ALTER TABLE sessions ADD COLUMN clock_origin_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE lines ADD COLUMN spoken_language TEXT NOT NULL DEFAULT '';
+ALTER TABLE lines ADD COLUMN by_you INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE lines ADD COLUMN source_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE lines ADD COLUMN start_ms INTEGER;
+ALTER TABLE lines ADD COLUMN end_ms INTEGER;
+ALTER TABLE lines ADD COLUMN words_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE lines ADD COLUMN links_json TEXT NOT NULL DEFAULT '[]';
+PRAGMA user_version=5;
+COMMIT;
+"""
+
 
 class HistoryIntegrityError(RuntimeError):
     pass
@@ -194,6 +213,7 @@ class SqliteHistory:
         self.path, self.rules, self._owner = path, rules, threading.get_ident()
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path)
+        self._db.create_function("casefold", 1, str.casefold, deterministic=True)
         self._db.execute("PRAGMA foreign_keys=ON")
         with _OPENING:  # one opener at a time reads the version and acts on it
             version = self._db.execute("PRAGMA user_version").fetchone()[0]
@@ -206,11 +226,16 @@ class SqliteHistory:
                 self._db.executescript(_MIGRATE_V1_TO_V2)
                 self._db.executescript(_MIGRATE_V2_TO_V3)
                 self._db.executescript(_MIGRATE_V3_TO_V4)
+                self._db.executescript(_MIGRATE_V4_TO_V5)
             elif version == 2:
                 self._db.executescript(_MIGRATE_V2_TO_V3)
                 self._db.executescript(_MIGRATE_V3_TO_V4)
+                self._db.executescript(_MIGRATE_V4_TO_V5)
             elif version == 3:
                 self._db.executescript(_MIGRATE_V3_TO_V4)
+                self._db.executescript(_MIGRATE_V4_TO_V5)
+            elif version == 4:
+                self._db.executescript(_MIGRATE_V4_TO_V5)
             elif version != SCHEMA_VERSION:
                 raise RuntimeError("history database is from an unsupported version")
         self.sweep(now)
@@ -241,7 +266,7 @@ class SqliteHistory:
         if self.rules.keep_for is KeepFor.NEVER and not header.keep:
             return
         self._db.execute(
-            "INSERT OR IGNORE INTO sessions (id, started_at, ended_at, app_category, source_id, languages, title, notes, keep, digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO sessions (id, started_at, ended_at, app_category, source_id, languages, title, notes, keep, digest, clock_origin_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 header.id,
                 header.started_at,
@@ -253,6 +278,7 @@ class SqliteHistory:
                 header.notes,
                 header.keep,
                 _digest(()),
+                header.clock_origin_at,
             ),
         )
         if header.key_words:
@@ -291,10 +317,26 @@ class SqliteHistory:
             return  # no header was retained to write under
         last, stored = found
         self._db.executemany(
-            "INSERT INTO lines (session_id, number, at, original, translation, edited)"
-            " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(session_id, number) DO NOTHING",
+            "INSERT INTO lines (session_id, number, at, original, translation, edited,"
+            " spoken_language, by_you, source_id, start_ms, end_ms, words_json, links_json)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(session_id, number) DO NOTHING",
             [
-                (x.session_id, x.number, x.at, x.original, x.translation, x.edited)
+                (
+                    x.session_id,
+                    x.number,
+                    x.at,
+                    x.original,
+                    x.translation,
+                    x.edited,
+                    x.spoken_language,
+                    x.by_you,
+                    x.source_id,
+                    x.start_ms,
+                    x.end_ms,
+                    x.words_json,
+                    x.links_json,
+                )
                 for x in ready
             ],
         )
@@ -380,17 +422,142 @@ class SqliteHistory:
             ).fetchone()[0]
         )
 
-    def list_sessions(self, *, limit: int = 100) -> list[SessionHeader]:
+    def list_sessions(
+        self, *, limit: int = 100, before: tuple[str, str] | None = None
+    ) -> list[SessionHeader]:
+        where = ""
+        parameters: tuple[object, ...] = (limit,)
+        if before is not None:
+            where = " WHERE (sessions.started_at, sessions.id) < (?, ?)"
+            parameters = (*before, limit)
         rows = self._db.execute(
             "SELECT sessions.id, started_at, ended_at, app_category, source_id, languages,"
             " title, notes, keep, coalesce(session_key_words.value, ''),"
             " count(marks.saved_id), count(DISTINCT CASE WHEN marks.kind='word' THEN marks.saved_id END),"
-            " CASE WHEN ended_at IS NULL THEN 0 ELSE max(1, cast(round((julianday(ended_at)-julianday(started_at))*1440) AS INTEGER)) END"
+            " CASE WHEN ended_at IS NULL THEN 0 ELSE max(1, cast(round((julianday(ended_at)-julianday(started_at))*1440) AS INTEGER)) END,"
+            " sessions.clock_origin_at"
             " FROM sessions LEFT JOIN session_key_words ON session_key_words.session_id=sessions.id"
-            " LEFT JOIN marks ON marks.session_id=sessions.id GROUP BY sessions.id"
-            " ORDER BY started_at DESC LIMIT ?",
-            (limit,),
+            " LEFT JOIN marks ON marks.session_id=sessions.id"
+            + where
+            + " GROUP BY sessions.id ORDER BY started_at DESC, sessions.id DESC LIMIT ?",
+            parameters,
         ).fetchall()
+        return self._headers(rows)
+
+    @staticmethod
+    def _search_pattern(query: str) -> str:
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return f"%{escaped}%"
+
+    @staticmethod
+    def _trigram_query(query: str) -> str:
+        tokens = sorted({query[n : n + 3] for n in range(len(query) - 2)})
+        return " AND ".join('"' + token.replace('"', '""') + '"' for token in tokens)
+
+    def _matching_line_keys(self, query: str, pattern: str) -> tuple[str, list[object]]:
+        if len(query) < 3:
+            lines = "SELECT session_id, number FROM lines WHERE casefold(original) LIKE ? ESCAPE '\\' OR casefold(translation) LIKE ? ESCAPE '\\' OR casefold(coalesce(edited, '')) LIKE ? ESCAPE '\\'"
+            edits = "SELECT session_id, line FROM line_edits WHERE casefold(original) LIKE ? ESCAPE '\\' OR casefold(translation) LIKE ? ESCAPE '\\'"
+            parameters: list[object] = [pattern] * 5
+        else:
+            typed = query.lower()
+            folded = query.casefold()
+            match = self._trigram_query(typed)
+            if folded != typed:
+                match = f"({match}) OR ({self._trigram_query(folded)})"
+            watermark = self._search_watermark()
+            lines = "SELECT lines.session_id, lines.number FROM lines_search JOIN lines ON lines.rowid=lines_search.rowid WHERE lines.rowid<=? AND lines_search MATCH ? AND (casefold(lines.original) LIKE ? ESCAPE '\\' OR casefold(lines.translation) LIKE ? ESCAPE '\\' OR casefold(coalesce(lines.edited, '')) LIKE ? ESCAPE '\\') UNION ALL SELECT session_id, number FROM lines WHERE rowid>? AND (casefold(original) LIKE ? ESCAPE '\\' OR casefold(translation) LIKE ? ESCAPE '\\' OR casefold(coalesce(edited, '')) LIKE ? ESCAPE '\\')"
+            edits = "SELECT line_edits.session_id, line_edits.line FROM line_edits_search JOIN line_edits ON line_edits.rowid=line_edits_search.rowid WHERE line_edits_search MATCH ? AND (casefold(line_edits.original) LIKE ? ESCAPE '\\' OR casefold(line_edits.translation) LIKE ? ESCAPE '\\')"
+            parameters = [
+                watermark,
+                match,
+                pattern,
+                pattern,
+                pattern,
+                watermark,
+                pattern,
+                pattern,
+                pattern,
+                match,
+                pattern,
+                pattern,
+            ]
+        return lines + " UNION ALL " + edits, parameters
+
+    def search_sessions(
+        self,
+        query: str,
+        *,
+        limit: int = 100,
+        before: tuple[str, str] | None = None,
+    ) -> list[SessionHeader]:
+        """Page distinct headers matching metadata or any transcript line."""
+        pattern = self._search_pattern(query.casefold())
+        matches, parameters = self._matching_line_keys(query, pattern)
+        boundary = (
+            ""
+            if before is None
+            else " WHERE (sessions.started_at, sessions.id) < (?, ?)"
+        )
+        parameters.append(pattern)
+        parameters.extend((*before, limit) if before is not None else (limit,))
+        rows = self._db.execute(
+            "WITH matching_sessions(id) AS (SELECT session_id FROM ("
+            + matches
+            + ") UNION SELECT sessions.id FROM sessions"
+            " LEFT JOIN session_key_words ON session_key_words.session_id=sessions.id"
+            " WHERE casefold(title || ' ' || notes || ' ' ||"
+            " coalesce(session_key_words.value, '')) LIKE ? ESCAPE '\\'),"
+            " candidates AS (SELECT sessions.id, sessions.started_at FROM matching_sessions"
+            " JOIN sessions ON sessions.id=matching_sessions.id"
+            + boundary
+            + " ORDER BY sessions.started_at DESC, sessions.id DESC LIMIT ?"
+            ") SELECT sessions.id, sessions.started_at, ended_at, app_category, source_id, languages, title, notes, keep, coalesce(session_key_words.value, ''), count(marks.saved_id), count(DISTINCT CASE WHEN marks.kind='word' THEN marks.saved_id END), CASE WHEN ended_at IS NULL THEN 0 ELSE max(1, cast(round((julianday(ended_at)-julianday(sessions.started_at))*1440) AS INTEGER)) END, sessions.clock_origin_at FROM candidates JOIN sessions ON sessions.id=candidates.id LEFT JOIN session_key_words ON session_key_words.session_id=sessions.id LEFT JOIN marks ON marks.session_id=sessions.id GROUP BY sessions.id ORDER BY sessions.started_at DESC, sessions.id DESC",
+            parameters,
+        ).fetchall()
+        return self._headers(rows)
+
+    def search_match_kinds(self, query: str) -> tuple[bool, bool]:
+        """Return qualifier flags without loading every matching transcript line."""
+        pattern = self._search_pattern(query.casefold())
+        matches, parameters = self._matching_line_keys(query, pattern)
+        parameters.extend([pattern] * 7)
+        row = self._db.execute(
+            "WITH matches(session_id, number) AS (" + matches + "),"
+            " classified AS (SELECT CASE WHEN (casefold(lines.original) LIKE ? ESCAPE '\\' OR"
+            " casefold(lines.translation) LIKE ? ESCAPE '\\') AND ("
+            " lines.edited IS NOT NULL OR line_edits.line IS NOT NULL)"
+            " THEN 1 ELSE 0 END AS heard, CASE WHEN NOT (casefold(lines.original) LIKE ? ESCAPE '\\' OR"
+            " casefold(lines.translation) LIKE ? ESCAPE '\\') AND (casefold(coalesce(lines.edited, '')) LIKE ? ESCAPE '\\' OR"
+            " casefold(coalesce(line_edits.original, '')) LIKE ? ESCAPE '\\' OR"
+            " casefold(coalesce(line_edits.translation, '')) LIKE ? ESCAPE '\\')"
+            " THEN 1 ELSE 0 END AS fixed FROM matches"
+            " JOIN lines ON lines.session_id=matches.session_id AND lines.number=matches.number"
+            " LEFT JOIN line_edits ON line_edits.session_id=matches.session_id AND line_edits.line=matches.number)"
+            " SELECT coalesce(max(heard), 0), coalesce(max(fixed), 0)"
+            " FROM classified",
+            parameters,
+        ).fetchone()
+        return bool(row[0]), bool(row[1])
+
+    def get_session(self, session_id: str) -> SessionHeader | None:
+        """Read one session by durable identity, irrespective of its age."""
+        rows = self._db.execute(
+            "SELECT sessions.id, started_at, ended_at, app_category, source_id, languages,"
+            " title, notes, keep, coalesce(session_key_words.value, ''),"
+            " count(marks.saved_id), count(DISTINCT CASE WHEN marks.kind='word' THEN marks.saved_id END),"
+            " CASE WHEN ended_at IS NULL THEN 0 ELSE max(1, cast(round((julianday(ended_at)-julianday(started_at))*1440) AS INTEGER)) END,"
+            " sessions.clock_origin_at FROM sessions"
+            " LEFT JOIN session_key_words ON session_key_words.session_id=sessions.id"
+            " LEFT JOIN marks ON marks.session_id=sessions.id WHERE sessions.id=?"
+            " GROUP BY sessions.id",
+            (session_id,),
+        ).fetchall()
+        headers = self._headers(rows)
+        return headers[0] if headers else None
+
+    @staticmethod
+    def _headers(rows: list[tuple[Any, ...]]) -> list[SessionHeader]:
         return [
             SessionHeader(
                 row[0],
@@ -406,6 +573,7 @@ class SqliteHistory:
                 row[10],
                 row[11],
                 row[12],
+                row[13],
             )
             for row in rows
         ]
@@ -417,7 +585,9 @@ class SqliteHistory:
         rows = self._db.execute(
             "SELECT lines.session_id, lines.number, lines.at, lines.original,"
             " lines.translation, lines.edited, line_edits.original,"
-            " line_edits.translation, line_edits.edited_at FROM lines"
+            " line_edits.translation, line_edits.edited_at, NULL,"
+            " lines.spoken_language, lines.by_you, lines.source_id, lines.start_ms,"
+            " lines.end_ms, lines.words_json, lines.links_json FROM lines"
             " LEFT JOIN line_edits ON line_edits.session_id=lines.session_id"
             " AND line_edits.line=lines.number WHERE lines.session_id=?"
             " AND lines.number>=? ORDER BY lines.number LIMIT ?",
@@ -535,7 +705,7 @@ class SqliteHistory:
             " WHERE session_id=? AND line=?",
             (row[0], row[1]),
         ).fetchone()
-        item = SessionLine(*row, *(edit or (None, None, None)))
+        item = self._with_metadata(SessionLine(*row, *(edit or (None, None, None))))
         needle = query.casefold()
         fields = (
             ("original", item.original),
@@ -546,6 +716,25 @@ class SqliteHistory:
         )
         matched = next(name for name, text in fields if needle in text.casefold())
         return replace(item, matched=matched)
+
+    def _with_metadata(self, item: SessionLine) -> SessionLine:
+        row = self._db.execute(
+            "SELECT spoken_language, by_you, source_id, start_ms, end_ms,"
+            " words_json, links_json FROM lines WHERE session_id=? AND number=?",
+            (item.session_id, item.number),
+        ).fetchone()
+        if row is None:
+            return item
+        return replace(
+            item,
+            spoken_language=row[0],
+            by_you=bool(row[1]),
+            source_id=row[2],
+            start_ms=row[3],
+            end_ms=row[4],
+            words_json=row[5],
+            links_json=row[6],
+        )
 
     def add_mark(self, mark: SessionMark) -> None:
         self._thread()
@@ -579,7 +768,10 @@ class SqliteHistory:
             "WHERE h.word_id=? ORDER BY h.heard_at DESC LIMIT ?",
             (word_id, limit),
         ).fetchall()
-        return [HeardLine(row[0], SessionLine(*row[1:10]), row[10]) for row in rows]
+        return [
+            HeardLine(row[0], self._with_metadata(SessionLine(*row[1:10])), row[10])
+            for row in rows
+        ]
 
     @property
     def notice_shown(self) -> bool:
@@ -657,6 +849,16 @@ class SqliteHistory:
         self._db.execute("UPDATE sessions SET keep=1 WHERE id=?", (session_id,))
         self._db.commit()
 
+    def set_all_sessions_kept(self) -> bool:
+        """Keep every session already in the archive in one transaction."""
+        self._thread()
+        try:
+            with self._db:
+                self._db.execute("UPDATE sessions SET keep=1 WHERE keep=0")
+        except sqlite3.Error:
+            return False
+        return True
+
     def restore_session(self, header: SessionHeader, lines: list[SessionLine]) -> None:
         """Restore a just-deleted session while its Undo toast is available."""
         self.add_session(header)
@@ -715,15 +917,14 @@ def history_path(
     """The OS-local (not roaming) archive location."""
     platform, environ, home = (
         platform or sys.platform,
-        environ or os.environ,
+        os.environ if environ is None else environ,  # an empty one is still given
         home or Path.home(),
     )
     if platform == "win32":
         return Path(environ["LOCALAPPDATA"]) / "Polyglotic" / "history.db"
     if platform == "darwin":
         return home / "Library" / "Application Support" / "Polyglotic" / "history.db"
-    return (
-        Path(environ.get("XDG_DATA_HOME", str(home / ".local" / "share")))
-        / "polyglotic"
-        / "history.db"
-    )
+    # The XDG spec: an empty value means unset, and a relative one is ignored.
+    given = environ.get("XDG_DATA_HOME", "")
+    data = Path(given) if given and Path(given).is_absolute() else None
+    return (data or home / ".local" / "share") / "polyglotic" / "history.db"

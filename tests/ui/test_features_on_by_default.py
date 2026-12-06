@@ -16,8 +16,7 @@ from polyglotic_desktop.ui.settings import (
     AppSettings,
     Settings,
 )
-from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
-from polyglotic_desktop.ui_next.views.panels import LINKS_WHEN_ON, LookView
+from polyglotic_desktop.ui_next.views.panels import LINKS_WHEN_ON
 
 OFF_BEFORE = {
     "dictation": False,
@@ -85,16 +84,6 @@ def test_a_change_is_recorded_once_and_back_and_forth_stays_chosen() -> None:
     settings.update(dictation=False)
     settings.update(dictation=True)
     assert settings.value.changed == ("dictation",)
-
-
-def test_reset_to_defaults_is_the_new_learners_look() -> None:
-    first = caption_look(AppSettings())
-    view = LookView(CaptionLook(word_links=WordLinks.OFF, opacity=0.3), first=first)
-    view.reset()
-    assert view.value.word_links is WordLinks.ARROWS and view.value.opacity == OPACITY
-    plain = LookView(CaptionLook(word_links=WordLinks.COLOURS))
-    plain.reset()  # no app defaults given (the UI lab's): the plain look
-    assert plain.value.word_links is WordLinks.OFF
 
 
 def test_a_panel_nobody_moved_follows_the_new_default() -> None:

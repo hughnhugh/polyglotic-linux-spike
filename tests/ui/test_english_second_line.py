@@ -28,7 +28,6 @@ from polyglotic_desktop.main import (
     second_languages_changes,
     session_languages,
 )
-from polyglotic_desktop.ui import use_presets
 from polyglotic_desktop.ui.settings import AppSettings, Settings
 from polyglotic_desktop.ui_next.views.panels import LanguagesView
 
@@ -126,5 +125,5 @@ def test_settings_can_edit_a_second_language_the_bar_saved() -> None:
     view.set_second("ja", None)
     settings.update(**languages_settings(settings.value, view.value))
     assert settings.value.second_language_of("ja") is None
-    assert use_presets.edits(settings.value) == ("preset_second_languages",)
-    assert use_presets.discarded(settings.value).second_language_of("ja") == "fr"
+    again = AppSettings.from_stored(settings.value.to_stored())
+    assert again.second_language_of("ja") is None

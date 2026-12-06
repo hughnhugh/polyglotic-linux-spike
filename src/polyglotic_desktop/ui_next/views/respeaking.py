@@ -23,10 +23,3 @@ SIGN_GAP = tunable(
     (0, 24),
     source="Space between the watched caption window and its status sign",
 )
-HINT_SEC = tunable(
-    "respeaking.hint_seconds",
-    10.0,
-    "seconds",
-    (1, 60),
-    source="Allow the learner to read the one-time shortcut, as with the reading-line hint",
-)

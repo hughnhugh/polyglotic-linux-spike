@@ -453,7 +453,9 @@ def test_the_hovered_words_links_are_drawn_on_hover(windows: CaptionWindows) -> 
         "电脑",
         "computer",
     }
-    assert not shown.marks(line, word.row)  # On hover: no underline otherwise
+    # Hover links and learner-knowledge marks are independent: hovering must not
+    # hide the caption's real known/unknown styling.
+    assert shown.marks(line, word.row)
 
 
 def test_no_learner_no_lookup(qapp: QApplication) -> None:

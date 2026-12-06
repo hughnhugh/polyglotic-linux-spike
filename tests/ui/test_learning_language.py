@@ -281,7 +281,7 @@ def test_no_line_says_a_spoken_language_is_captioned_less_accurately(
     Spoken language said it, and so did a caption window's settings, and
     Help's "Which languages work best?" in other words."""
     built = Built()
-    assert not says_less_accurate(built.hub.settings.speech)  # Settings > Captions
+    assert not says_less_accurate(built.hub.settings)  # Settings, every row
     built.close()
     said = [m.source for m in extract.read().messages if "accurate" in m.source]
     assert said == []  # nor anywhere else the interface could show it

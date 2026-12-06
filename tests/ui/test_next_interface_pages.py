@@ -9,7 +9,8 @@ from collections.abc import Iterator
 
 import pytest
 from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QApplication, QWidget
 from tests.lexicon.sample import chinese_sample
 from tests.ui.fakes import FakeAppList, MemorySettingsStore, tools_for
 
@@ -19,7 +20,6 @@ from polyglotic_desktop.core.listening.sources import MIC
 from polyglotic_desktop.core.shared import Level
 from polyglotic_desktop.main import Hub, Panels, QtListener
 from polyglotic_desktop.ui.app import DesktopApp
-from polyglotic_desktop.ui.settings import TRANSCRIPT_LENGTHS
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.account_page import AccountPage
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
@@ -27,7 +27,6 @@ from polyglotic_desktop.ui_next.help_page import HelpPage
 from polyglotic_desktop.ui_next.learning_page import LearningPage
 from polyglotic_desktop.ui_next.settings_page import SettingsPage
 from polyglotic_desktop.ui_next.views.placement import Rect
-from polyglotic_desktop.ui_next.views.transcript import TranscriptLength
 from polyglotic_desktop.ui_next.words_page import WordsPage
 
 
@@ -59,22 +58,29 @@ def test_the_new_pages_stand_in_for_todays(hub: tuple[DesktopApp, Hub]) -> None:
     assert isinstance(pages["settings"], SettingsPage)
     assert isinstance(pages["help"], HelpPage)
     assert "transcript" not in pages  # the transcripts are windows of their own
-    assert [
-        k for k, b in built.window.nav_buttons.items() if b.objectName() == "NavButton"
-    ] == ["home", "words", "learning", "account"]  # Learning: polyglotic-hq 262
+    key_of = {b: k for k, b in built.window.nav_buttons.items()}
+    assert [key_of[b] for b in built.window.top_buttons] == [
+        "home",
+        "words",
+        "learning",
+        "account",
+    ]  # as shown (row 41); `learning` is named Languages, History is off
     assert (
         built.words is not None and built.words.first.card is not None
     )  # the windows' card
 
 
 def test_the_theme_is_todays_setting_both_ways(hub: tuple[DesktopApp, Hub]) -> None:
+    """Light or dark is the one theme row (decision 0306): Margin draws for
+    every theme name, and a file's Glaze or Signal is kept as it was."""
     desktop, built = hub
-    built.settings.theme.choose("glaze")
+    desktop.settings.update(theme="glaze")  # an older build's choice
     built.settings.window_theme.choose("light")
     value = desktop.settings.value
     assert (value.theme, value.window_theme) == ("glaze", "light")
-    desktop.settings.update(theme="signal")
-    assert built.settings.theme.value() == "signal"
+    desktop.settings.update(window_theme="dark")
+    assert built.settings.window_theme.value() == "dark"
+    assert built.settings.findChild(QWidget, "settings.theme") is None
 
 
 def test_help_reports_with_the_checks_result(hub: tuple[DesktopApp, Hub]) -> None:
@@ -83,6 +89,23 @@ def test_help_reports_with_the_checks_result(hub: tuple[DesktopApp, Hub]) -> Non
     desktop.check_report_wanted.connect(reports.append)
     built.help.report.click()
     assert len(reports) == 1
+
+
+def test_help_opens_the_public_help_index(
+    hub: tuple[DesktopApp, Hub], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The normal Help route offers the website's complete Help index."""
+    _desktop, built = hub
+    opened: list[str] = []
+    monkeypatch.setattr(
+        QDesktopServices, "openUrl", lambda url: opened.append(url.toString())
+    )
+
+    built.window.nav_buttons["help"].click()
+    built.help.full_help.click()
+
+    assert built.window.current == "help"
+    assert opened == ["https://polyglotic.io/help/"]
 
 
 def test_the_sessions_sign_in_state_reaches_the_new_account_page(
@@ -127,7 +150,7 @@ def test_the_app_text_size_is_the_settings_both_ways_and_applies_at_once(
     built.window.text_size_changed.connect(lambda: sizes.append(style.text_scale()))
     try:
         style.use_app_text_size("larger")  # as `main` applies it at start
-        desktop.settings.update(theme="signal")  # another setting changed
+        desktop.settings.update(window_theme="light")  # another setting changed
         assert style.app_text_size() == 1.45 and sizes == []
         built.settings.text_size.choose("largest")
         assert desktop.settings.value.interface_text_size == "largest"
@@ -138,27 +161,6 @@ def test_the_app_text_size_is_the_settings_both_ways_and_applies_at_once(
         assert sizes == [1.75, 1.3]
     finally:
         style.use_app_text_size("normal")
-
-
-def test_how_far_back_transcripts_go_is_the_settings_both_ways(
-    hub: tuple[DesktopApp, Hub],
-) -> None:
-    """Settings > App > Transcripts (polyglotic-hq 334): the newest 1,000
-    lines until chosen; chosen, it's saved; changed elsewhere, shown."""
-    desktop, built = hub
-    choice = built.settings.transcript_length
-    assert choice.value() == "newest"
-    choice.choose("three_hours")
-    assert desktop.settings.value.transcript_length == "three_hours"
-    desktop.settings.update(transcript_length="session")
-    assert choice.value() == "session"
-    ask = built.settings.transcript_ask.switch
-    assert ask.isChecked()  # Quit asks, until "Don't ask again"
-    ask.click()
-    assert desktop.settings.value.transcript_ask_at_quit is False
-    desktop.settings.update(transcript_ask_at_quit=True)
-    assert ask.isChecked()
-    assert tuple(length.value for length in TranscriptLength) == TRANSCRIPT_LENGTHS
 
 
 def test_words_says_whose_words_until_the_chosen_language_starts(

@@ -169,6 +169,8 @@ class SessionPage(QWidget):
         self.edit_line.clicked.connect(self._open_editor)
         self.saved = QListWidget()
         self.saved.setAccessibleName(_tr("Saved from this session"))
+        # The saved list is one card per mark only when Learning gave none.
+        self._saved_from_marks = not saved_sentences
         if saved_sentences:
             self.saved.addItems(
                 [
@@ -264,11 +266,13 @@ class SessionPage(QWidget):
         suggested = QHBoxLayout()
         self.suggested_key_word = QLabel(suggestion)
         self.keep_suggested = QPushButton(_tr("Keep key word"))
-        self.keep_suggested.setVisible(bool(suggestion))
         self.keep_suggested.clicked.connect(self._keep_suggested)
         suggested.addWidget(self.suggested_key_word)
         suggested.addWidget(self.keep_suggested)
         layout.addLayout(suggested)
+        # Only once the row is in the page: a parentless widget made visible
+        # is shown as a window of its own and takes the focus (2040).
+        self.keep_suggested.setVisible(bool(suggestion))
         self.find_box.textChanged.connect(self._find)
         QShortcut(QKeySequence.StandardKey.Find, self, self._show_find)
         self.find_box.returnPressed.connect(self._find_next)
@@ -507,6 +511,7 @@ class SessionPage(QWidget):
             self._lines[self._lines.index(row)] = replacement
             self._lines_by_number[row.number] = replacement
             self._paint_line(self.transcript.currentItem(), row.number)
+            self._mark_saved_cards(row.number, original, translation)
         else:
             self.transcript.currentItem().setText(
                 self.transcript.currentItem().text() + _tr(" · edited copy")
@@ -520,6 +525,20 @@ class SessionPage(QWidget):
                         self.saved.item(index).text() + _tr(" · edited copy")
                     )
         self.editor.hide()
+
+    def _mark_saved_cards(self, number: int, original: str, translation: str) -> None:
+        """Show a fix on the line's saved cards at once, as a reopen would."""
+        if not self._saved_from_marks:
+            return
+        suffix = f" · {edited_mark()}"
+        for index, mark in enumerate(self._marks):
+            if mark.line != number:
+                continue
+            card = self.saved.item(index)
+            if mark.kind == "sentence":
+                card.setText(self._two_line(original, translation) + suffix)
+            elif not card.text().endswith(suffix):
+                card.setText(card.text() + suffix)
 
     def _keep_suggested(self) -> None:
         word = self.suggested_key_word.text()

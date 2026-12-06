@@ -30,7 +30,11 @@ from polyglotic_desktop.core.learning.levels import LanguageChoices
 from polyglotic_desktop.core.lexicon.pack_download import PackProgress, Step
 from polyglotic_desktop.core.lexicon.readings import Reading
 from polyglotic_desktop.core.listening.captions import Language
-from polyglotic_desktop.core.listening.display import JapaneseReading, RowKind
+from polyglotic_desktop.core.listening.display import (
+    JapaneseReading,
+    RowKind,
+    WordLinks,
+)
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.main import Panels, caption_look, look_settings
 from polyglotic_desktop.ports.dictionary import EntryRecord
@@ -43,7 +47,7 @@ from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.controls import SwitchRow
 from polyglotic_desktop.ui_next.panels import ReadingLinesPanel
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, WindowChoices
-from polyglotic_desktop.ui_next.views.lab import CaptionLab, Fill
+from polyglotic_desktop.ui_next.views.lab import CaptionLab
 from polyglotic_desktop.ui_next.views.panels import (
     JapaneseReadings,
     JapaneseReadingsView,
@@ -195,23 +199,21 @@ def test_the_pack_alone_reads_japanese_not_learned(looker: LearningTools) -> Non
     assert readings(shown, RowKind.ORIGINAL)[:3] == ["ともだち", "とうきょう", "の"]
 
 
-def test_furigana_has_its_own_switch_and_shares_the_rest(qapp: QApplication) -> None:
+def test_furigana_has_its_own_switch(qapp: QApplication) -> None:
+    """The size, place and colour it shared went with their rows (decision
+    0306); its own switch stays."""
     view = LookView(CaptionLook())
     panel = ReadingLinesPanel(view, notes=True)
     MADE.append(panel)
-    assert panel.reading_size.isEnabled()  # Kana is an effective reading line
     panel.japanese.changed.emit(JapaneseReading.ROMAJI.value)
     assert view.value.reading_lines == ()  # the retired flag is not rewritten
     assert view.value.japanese_reading is JapaneseReading.ROMAJI
-    assert panel.reading_size.isEnabled() and panel.reading_over.isEnabled()
-    assert panel.reading_colour.isEnabled()
     assert not panel.reading_system.isEnabled()  # pinyin or zhuyin: Chinese's
     panel.japanese.changed.emit(JapaneseReading.OFF.value)
-    assert not panel.reading_size.isEnabled() and not panel.reading_over.isEnabled()
-    assert not panel.reading_colour.isEnabled()
+    assert view.value.japanese_reading is JapaneseReading.OFF
 
 
-def test_migrated_japanese_line_does_not_keep_shared_controls_on(
+def test_migrated_japanese_line_is_read_as_kana_and_not_rewritten(
     qapp: QApplication,
 ) -> None:
     old = AppSettings().to_stored()
@@ -226,34 +228,11 @@ def test_migrated_japanese_line_does_not_keep_shared_controls_on(
     )
     panel = ReadingLinesPanel(view, notes=True)
     MADE.append(panel)
-
-    def enabled() -> tuple[bool, bool, bool]:
-        return (
-            panel.reading_size.isEnabled(),
-            panel.reading_over.isEnabled(),
-            panel.reading_colour.isEnabled(),
-        )
-
     assert view.value.reading_lines == ("ja",)
     assert panel.japanese.value() is JapaneseReading.KANA
-    assert enabled() == (True, True, True)
     panel.japanese.choose(JapaneseReading.OFF)
     assert view.value.reading_lines == ("ja",)  # stale migration input is ignored
-    assert enabled() == (False, False, False)
-    for choice in (
-        JapaneseReading.KANA,
-        JapaneseReading.ROMAJI,
-        JapaneseReading.BOTH,
-    ):
-        panel.japanese.choose(choice)
-        assert enabled() == (True, True, True)
-        panel.japanese.choose(JapaneseReading.OFF)
-
-    view.set_reading_line("en", True)
-    assert enabled() == (True, False, True)  # respelling has its own placement
-    view.set_reading_line("en", False)
-    view.set_reading_line("zh", True)
-    assert enabled() == (True, True, True)
+    assert settings.value.japanese_reading == JapaneseReading.OFF.value
 
 
 @pytest.mark.parametrize(
@@ -411,16 +390,26 @@ def test_the_old_furigana_switch_migrates_and_reopens_consistently(
 
 
 def test_a_compound_look_edit_keeps_every_nonreading_change_on_reopen() -> None:
+    """The live look choices (contrast, word links) both stick; a retired
+    one (opacity, the panel colour) isn't written from the look (0306)."""
     store = MemorySettingsStore({})
     settings = Settings(store)
-    edited = replace(caption_look(settings.value), opacity=0.50, background="#123456")
+    edited = replace(
+        caption_look(settings.value),
+        contrast=30,
+        word_links=WordLinks.COLOURS,
+        opacity=0.50,
+        background="#123456",
+    )
 
     settings.update(**main.look_changes(settings.value, edited))
 
-    assert {"opacity", "background_color"} <= set(settings.value.changed)
+    assert {"caption_contrast", "word_links"} <= set(settings.value.changed)
+    assert not {"opacity", "background_color"} & set(settings.value.changed)
     reopened = Settings(store)
-    assert reopened.value.opacity == 0.50
-    assert reopened.value.background_color == "#123456"
+    assert reopened.value.caption_contrast == 30
+    assert reopened.value.word_links == WordLinks.COLOURS.value
+    assert reopened.value.background_color == AppSettings().background_color
     assert reopened.value.to_stored() == settings.value.to_stored()
 
 
@@ -473,7 +462,7 @@ def test_a_real_nondefault_choice_click_survives_reopen_and_restore(
     assert Settings(store).value.to_stored() == chosen
 
 
-@pytest.mark.parametrize("edit", ["opacity", "japanese"])
+@pytest.mark.parametrize("edit", ["contrast", "japanese"])
 def test_panels_keep_an_explicit_default_script_list_on_other_edits(
     qapp: QApplication, edit: str
 ) -> None:
@@ -487,8 +476,8 @@ def test_panels_keep_an_explicit_default_script_list_on_other_edits(
     windows = CaptionWindows(None, MIC, areas)
     panels = Panels(settings, windows)
     try:
-        if edit == "opacity":
-            panels.look.set_opacity(0.50)
+        if edit == "contrast":
+            panels.look.set_contrast(50)
         else:
             panels.look.set_japanese_reading(JapaneseReading.ROMAJI)
         panels.save_look()
@@ -496,7 +485,9 @@ def test_panels_keep_an_explicit_default_script_list_on_other_edits(
         reopened = Settings(store).value
         assert reopened.reading_lines == explicit
         assert "reading_lines" in reopened.changed
-        assert reopened.opacity == (0.50 if edit == "opacity" else original.opacity)
+        assert reopened.caption_contrast == (
+            50 if edit == "contrast" else original.caption_contrast
+        )
         assert reopened.japanese_reading == (
             JapaneseReading.ROMAJI.value
             if edit == "japanese"
@@ -514,7 +505,7 @@ def test_panels_leave_an_implicit_script_list_following_language_defaults(
     windows = CaptionWindows(None, MIC, areas)
     panels = Panels(settings, windows)
     try:
-        panels.look.set_opacity(0.50)
+        panels.look.set_contrast(50)
         panels.look.set_japanese_reading(JapaneseReading.ROMAJI)
         panels.save_look()
         reopened = Settings(store)
@@ -636,12 +627,11 @@ def test_japanese_readings_clear_the_next_row_and_window_edge(
     assert_reading_geometry(shown, choice, RowKind.ORIGINAL)
 
 
-@pytest.mark.parametrize("fill", list(Fill))
 def test_wrapped_japanese_translation_keeps_its_last_reading_inside_the_window(
-    learner: LearningTools, fill: Fill
+    learner: LearningTools,
 ) -> None:
     choice = JapaneseReading.BOTH
-    look = replace(FURIGANA, japanese_reading=choice, lab=CaptionLab(fill=fill))
+    look = replace(FURIGANA, japanese_reading=choice, lab=CaptionLab())
     shown = window(learner, look, translate_into=JA)
     at_one_moment(shown)
     shown.resize(280, 530)
@@ -664,23 +654,6 @@ def test_wrapped_japanese_translation_keeps_its_last_reading_inside_the_window(
     romaji = [mark.text for row in rows for mark in row.below if mark.end >= 0]
     assert kana == ["ともだち", "とうきょう", "の"] * 3
     assert romaji == ["tomodachi", "to", "tōkyō", "de", "nomi", "mashi", "ta"] * 3
-    assert_reading_geometry(shown, choice, RowKind.TRANSLATION)
-
-
-def test_video_tracks_keep_both_japanese_readings(learner: LearningTools) -> None:
-    choice = JapaneseReading.BOTH
-    shown = window(
-        learner, replace(FURIGANA, japanese_reading=choice), translate_into=JA
-    )
-    at_one_moment(shown)
-    shown.set_video(True)
-    shown.receive(finished("video", clause("My friend", "友達", into=JA), language=EN))
-    QApplication.processEvents()
-    shown.canvas.grab()
-    now = shown.clock()
-    shown.clock = lambda: now + 1.0
-    shown.canvas.grab()
-    assert shown.canvas.placed
     assert_reading_geometry(shown, choice, RowKind.TRANSLATION)
 
 

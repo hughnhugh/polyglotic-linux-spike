@@ -3,8 +3,7 @@ kept (polyglotic-hq project 109's structure, section 7; 049).
 
 Four tabs replace the former long column: saved sentences, saved words,
 repeated words and progress.  A tab applies to every open language.
-- **Your level** - and Change, which asks `main` for the level picker;
-- (under the title) the summary line: words met, coverage, listening;
+- **Your level** and Change, plus the summary: words met, coverage, listening;
 - **What you've heard** (`heard_card`) - words met, coverage of the last
   7 days, listening time, and the bands (`word_bands`);
 - **Repeated words** - unfamiliar words, most heard first, each a
@@ -35,13 +34,11 @@ next start, when it opens (`show_in_use`; polyglotic-hq 299: a learner who
 chose English saw Chinese words, unnamed, and "Words don't work for
 English").
 
-Clicking a word pins its lookup - the card every caption window shares
-(`lookup_card`). The word lists are tables (`word_table`): their rows are
-painted, and a row's text is looked up only when it shows, so a long list
-costs no more to open than a short one (109's 10.5; the click and page
-budgets). They refresh when Learning changes - while the page shows, at
-once (words heard while listening: at most once a second), else when it
-next shows. `main` hands over the learning tools and the card, and opens
+Clicking a word pins the card every caption window shares (`lookup_card`).
+The `word_table` rows look up text only when shown, so a long list costs no
+more to open than a short one (109's 10.5; the click and page budgets). They
+refresh when Learning changes, immediately while shown and otherwise when
+next shown. `main` hands over the learning tools and the card, and opens
 today's level picker when asked.
 """
 
@@ -58,6 +55,7 @@ from PySide6.QtCore import (
     QDir,
     QEvent,
     QLocale,
+    QPoint,
     QRect,
     Qt,
     QTimer,
@@ -67,9 +65,12 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
+    QGuiApplication,
     QHideEvent,
     QKeyEvent,
+    QKeySequence,
     QPalette,
+    QShortcut,
     QShowEvent,
 )
 from PySide6.QtWidgets import (
@@ -103,6 +104,7 @@ from polyglotic_desktop.core.learning.vocabulary import (
 from polyglotic_desktop.core.shared import EntryId, WordStatus
 from polyglotic_desktop.core.shared.papers import HELP_ANKI
 from polyglotic_desktop.perf import spans
+from polyglotic_desktop.ports.history import SessionIndex
 from polyglotic_desktop.ports.settings import SettingsStore
 from polyglotic_desktop.ui_next import line_actions, style
 from polyglotic_desktop.ui_next.caption_window import to_rect, work_areas
@@ -158,6 +160,8 @@ from polyglotic_desktop.ui_next.word_table import (
 )
 
 log = logging.getLogger(__name__)
+Refresh = Callable[[], None]
+Button = QPushButton
 
 KNOWN, DECK, NEW, IGNORE, MOVE, REMOVE = (
     "known", "deck", "new", "ignore", "move", "remove"
@@ -173,6 +177,7 @@ PICKED_STATUSES = {
 
 HEARD_EVERY_MS = 1000
 """While captions come in, Words shows the counts again at most this often."""
+ANCHOR_LAYOUT_MS = 10  # Let Qt finish a shortened table's layout before anchor repair.
 
 BELOW_FOLD_DELAY_MS = 16
 """Delay before painting a newly opened tab's below-fold cards.
@@ -206,6 +211,12 @@ def word_note_editor(parent: QWidget, note: str) -> tuple[QDialog, QPlainTextEdi
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     layout.addWidget(buttons)
+    # Save is Ctrl+Enter, either Enter key; Esc cancels (1903, row 104).
+    # Enter alone types a new line in the note.
+    for keys in ("Ctrl+Return", "Ctrl+Enter"):
+        save = QShortcut(QKeySequence(keys), dialog)
+        save.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        save.activated.connect(dialog.accept)
     dialog.setMinimumWidth(style.px(480))
     return dialog, editor
 
@@ -556,14 +567,9 @@ class LanguageWords(QWidget):
         words.add(self.words_bar)
         words.add(self.words)
         # a few rows, then Show all - or the search (`YOUR_WORDS_ROWS`)
-        self.all_words = False
-        self.words_all = _button("", "words.your_words_all")
-        self.words_all.setProperty("kind", "ghost")
-        self.words_all.clicked.connect(self._show_all_words)
-        line = QHBoxLayout()
-        line.addWidget(self.words_all)
-        line.addStretch(1)
-        words.add(line)
+        self.words_all = self._all_control(
+            words, "words.your_words_all", self.words, self._refresh_words
+        )
         self.words_note = label("", "Dim", wrap=True)
         words.add(self.words_note)
         self.content.addWidget(words)
@@ -672,14 +678,9 @@ class LanguageWords(QWidget):
         saved.add(self.saved_bar)
         saved.add(self.saved)
         # a few rows, then Show all (`SAVED_WORDS_ROWS`), as Your words
-        self.all_saved = False
-        self.saved_all = _button("", "words.saved_all")
-        self.saved_all.setProperty("kind", "ghost")
-        self.saved_all.clicked.connect(self._show_all_saved)
-        line = QHBoxLayout()
-        line.addWidget(self.saved_all)
-        line.addStretch(1)
-        saved.add(line)
+        self.saved_all = self._all_control(
+            saved, "words.saved_all", self.saved, self._refresh_saved
+        )
         self.saved_empty = label(
             _tr(
                 "No saved words yet. Select a word in a caption, then choose a category."
@@ -951,7 +952,7 @@ class LanguageWords(QWidget):
         met = vocabulary.met_entries(WordStatus(wanted) if wanted else None)
         query = self.search.text()
         found = self.rows.found(met, query)
-        listed = MAX_ROWS if self.all_words else YOUR_WORDS_ROWS
+        listed = self._list_limit(len(found), YOUR_WORDS_ROWS, self.words_all)
         items = []
         for entry_id in found[:listed]:  # a row only for those listed
             row = vocabulary.vocabulary_row(entry_id)
@@ -965,12 +966,6 @@ class LanguageWords(QWidget):
                 )
             )
         self.words.set_items(items)
-        self.words_all.setText(
-            _tr("Show fewer")
-            if self.all_words
-            else _tr("Show all ({count})").format(count=len(found))
-        )
-        self.words_all.setVisible(len(found) > YOUR_WORDS_ROWS)
         if len(found) > listed > YOUR_WORDS_ROWS:
             note = _tr("{count} more. Filter or search to find them.").format(
                 count=len(found) - MAX_ROWS
@@ -986,17 +981,42 @@ class LanguageWords(QWidget):
         self.words_note.setText(note)
         self.words_note.setVisible(bool(note))
 
-    def _show_all_words(self) -> None:
-        """Show all, or Show fewer: the list grows, or shrinks with the
-        button staying where it was on the screen - not the page's end,
-        where a list a few hundred rows shorter would leave the view."""
-        tall = self.words.height()
-        before = self.words_all.mapToGlobal(self.words_all.rect().topLeft()).y()
-        self.all_words = not self.all_words
-        self._refresh_words()
-        if not self.all_words:
-            self._list_shrank(self.words, tall)
-            QTimer.singleShot(0, lambda: self._restore_anchor(self.words_all, before))
+    def _all_control(
+        self, card: Card, name: str, table: WordTable, load: Refresh
+    ) -> Button:
+        """Add the shared Show all/fewer footer for a bounded word table."""
+        button = _button("", name)
+        button.setCheckable(True)
+        button.setProperty("kind", "ghost")
+        button.clicked.connect(lambda: self._toggle_all(table, button, load))
+        line = QHBoxLayout()
+        line.addWidget(button)
+        line.addStretch(1)
+        card.add(line)
+        return button
+
+    def _list_limit(self, count: int, first: int, button: QPushButton) -> int:
+        """Update a table footer and return how many of its rows to render."""
+        button.setText(
+            _tr("Show fewer")
+            if button.isChecked()
+            else _tr("Show all ({count})").format(count=count)
+        )
+        button.setVisible(count > first)
+        return MAX_ROWS if button.isChecked() else first
+
+    def _toggle_all(self, table: WordTable, button: QPushButton, load: Refresh) -> None:
+        """Refresh either list and preserve its footer's viewport anchor."""
+        tall = table.height()
+        before = button.mapToGlobal(button.rect().topLeft()).y()
+        load()
+        if not button.isChecked():
+            self._list_shrank(table, tall)
+            QTimer.singleShot(
+                ANCHOR_LAYOUT_MS, lambda: self._restore_anchor(button, before)
+            )
+
+    all_words = property(lambda self: self.words_all.isChecked())
 
     def _restore_anchor(self, anchor: QWidget, before: int) -> None:
         """Correct the scroll after Qt has laid out a shortened list."""
@@ -1058,7 +1078,7 @@ class LanguageWords(QWidget):
     def _refresh_saved(self) -> None:
         vocabulary = self.learner.vocabulary
         saved = vocabulary.saved_words
-        listed = MAX_ROWS if self.all_saved else SAVED_WORDS_ROWS
+        listed = self._list_limit(len(saved), SAVED_WORDS_ROWS, self.saved_all)
         items = []
         for word in saved[:listed]:  # a row only for those listed
             sentence = word.source_sentence
@@ -1074,24 +1094,11 @@ class LanguageWords(QWidget):
                     category=vocabulary.category(word.category_id),
                     sentence=sentence,
                     note=word.note,
+                    saved=True,
                 )
             )
         self.saved.set_items(items)
         self.saved_empty.setVisible(not items)
-        self.saved_all.setText(
-            _tr("Show fewer")
-            if self.all_saved
-            else _tr("Show all ({count})").format(count=len(saved))
-        )
-        self.saved_all.setVisible(len(saved) > SAVED_WORDS_ROWS)
-
-    def _show_all_saved(self) -> None:
-        """Show all, or Show fewer, as Your words' (`_show_all_words`)."""
-        tall = self.saved.height()
-        self.all_saved = not self.all_saved
-        self._refresh_saved()
-        if not self.all_saved:
-            self._list_shrank(self.saved, tall)
 
     # -- what the learner does -----------------------------------------------------------
 
@@ -1108,7 +1115,7 @@ class LanguageWords(QWidget):
             self.menu = self._status_menu(entry_id)
             self.menu.popup(cell.bottomLeft())
         elif column == Column.MEANING:
-            self._edit_note(entry_id)
+            self._edit_note(entry_id, cell)
         elif column == Column.CATEGORY:
             self.menu = self._category_menu(entry_id)
             self.menu.popup(cell.bottomLeft())
@@ -1121,12 +1128,26 @@ class LanguageWords(QWidget):
                     self.sentences.reading.stop()
                 self.speech.toggle(text.headword, language_of(self.learner))
 
-    def _edit_note(self, entry_id: EntryId) -> None:
+    def _edit_note(self, entry_id: EntryId, cell: QRect | None = None) -> None:
+        """A saved word's note, written at its row (1903, row 104): the
+        editor opens with its top-left at the meaning cell's, just right of
+        the clicked row's word cell (`cell`, on screen), kept on the
+        screen's work area."""
         word = self.learner.vocabulary.saved_word(entry_id)
         if word is None:
             self.look_up(entry_id, QRect())
             return
         dialog, editor = word_note_editor(self, word.note)
+        if cell is not None and cell.isValid():
+            dialog.adjustSize()
+            at = QPoint(cell.right() + 1, cell.top())
+            screen = QGuiApplication.screenAt(at) or dialog.screen()
+            area = screen.availableGeometry()
+            size = dialog.frameGeometry().size()
+            dialog.move(
+                max(area.left(), min(at.x(), area.right() + 1 - size.width())),
+                max(area.top(), min(at.y(), area.bottom() + 1 - size.height())),
+            )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.learner.vocabulary.edit_saved_word_note(entry_id, editor.toPlainText())
 
@@ -1639,6 +1660,7 @@ class WordsPage(Page):
         words.sentences.listen_wanted.connect(
             lambda key, text: self.listen_wanted.emit(group.language, key, text)
         )
+        words.sentences.use_transcript_opener(self._transcript_opener)
         section = LanguageSection(group, words)
         section.toggled.connect(self.opened.set)
         # before the stretch, once there is one: in the order opened
@@ -1671,6 +1693,13 @@ class WordsPage(Page):
             if speaker is not None:
                 speaker.changed.connect(words.sentences._reading_changed)
 
+    _history_lines: SessionIndex | None = None  # History's, when it's on (1888)
+
+    def use_history_lines(self, lines: SessionIndex | None) -> None:
+        self._history_lines = lines
+        for words in self.languages:
+            words.sentences.use_history_lines(lines)
+
     def use_speech(self, speech: WordSpeech) -> None:
         """Give every language section the shared Say it speaker."""
         self._speech = speech
@@ -1682,6 +1711,14 @@ class WordsPage(Page):
         self._say_it = reading
         for words in self.languages:
             words.sentences.use_say_it(reading)
+
+    _transcript_opener: Callable[[str, int], bool] | None = None
+
+    def use_transcript_opener(self, opener: Callable[[str, int], bool]) -> None:
+        """Show in transcript opens a kept session at its line (`main`, 1887)."""
+        self._transcript_opener = opener
+        for words in self.languages:
+            words.sentences.use_transcript_opener(opener)
 
     def flush_undo(self) -> None:
         """Finalize any deferred deletions once Undo can no longer reach them."""
@@ -1730,6 +1767,7 @@ class WordsPage(Page):
         for section, group in zip(self.sections, groups, strict=False):
             section.fold(group.folds)
         self._add(learner, groups[-1])
+        self.use_history_lines(self._history_lines)  # the new section's editor too
 
     def show_in_use(self, running: Sequence[str], chosen: str | None) -> None:
         """Whose words these are, when the main language (`chosen`) is a full

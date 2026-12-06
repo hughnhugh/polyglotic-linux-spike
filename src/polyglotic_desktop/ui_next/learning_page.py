@@ -21,31 +21,20 @@ Top to bottom, in the pages' column:
 
 The page only shows and asks: `main` hands over the cards and the choice,
 and turns what's asked (`languages_wanted`, `change_level_wanted`,
-`words_wanted`) into the settings and today's level
-picker. Holds no words or caption text: its sample caption is the app's
-own.
+`words_wanted`) into the settings and today's level picker. Holds no words
+or caption text.
 """
 
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from PySide6.QtCore import (
-    QT_TRANSLATE_NOOP,
     QLocale,
-    QPoint,
-    QRectF,
     Qt,
-    QTimer,
     Signal,
 )
 from PySide6.QtGui import (
     QAction,
-    QColor,
-    QFont,
-    QFontMetricsF,
-    QPainter,
-    QPaintEvent,
-    QPen,
     QShowEvent,
 )
 from PySide6.QtWidgets import (
@@ -53,16 +42,13 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QPushButton,
-    QSizePolicy,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from polyglotic_desktop.core.learning.first_known import MOST_KNOWN
-from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.languages import (
     LearningLanguages,
     Tier,
@@ -70,21 +56,13 @@ from polyglotic_desktop.core.learning.languages import (
     tier_of,
 )
 from polyglotic_desktop.core.learning.levels import (
-    DEFAULT_WINDOW,
     LINKS_FROM,
-    MAX_WINDOW,
-    MIN_WINDOW,
     UNKNOWN_LEVEL_LINKS_FROM,
-    UNLIMITED,
     LanguageChoices,
     LinkChoice,
-    WindowSize,
 )
 from polyglotic_desktop.core.listening.spoken import SPOKEN_LANGUAGES
 from polyglotic_desktop.core.shared.papers import HELP_ANKI
-from polyglotic_desktop.ui_next import style
-from polyglotic_desktop.ui_next.caption_layout import CJK_FAMILIES, LATIN_FAMILIES
-from polyglotic_desktop.ui_next.caption_marks import IN_DECK, UNFAMILIAR
 from polyglotic_desktop.ui_next.controls import (
     Card,
     Combo,
@@ -96,17 +74,13 @@ from polyglotic_desktop.ui_next.controls import (
     right_row,
 )
 from polyglotic_desktop.ui_next.home import OneClick, Page
-from polyglotic_desktop.ui_next.known_map_card import KnownMapCard
 from polyglotic_desktop.ui_next.languages import (
     in_sentence,
     learned_name,
 )
-from polyglotic_desktop.ui_next.load_card import LoadCard
 from polyglotic_desktop.ui_next.os_words import pc_or_mac
 from polyglotic_desktop.ui_next.pack_row import PackRow, size_text
 from polyglotic_desktop.ui_next.views.learning import (
-    WINDOW_CHOICES,
-    Custom,
     InstalledPackLine,
     LanguageCard,
     PackKnown,
@@ -114,8 +88,6 @@ from polyglotic_desktop.ui_next.views.learning import (
     QuickMarksLine,
     offered,
     pack_known,
-    typed_window,
-    window_choice,
 )
 from polyglotic_desktop.ui_next.views.words import LevelLine
 
@@ -156,8 +128,7 @@ def what_it_gives(
     one offered is "once it's downloaded"; none to be had, no dictionary
     yet and what works without one; not known, no promise either way - the
     release may come before any list is published (329's QA, 330). Word
-    introductions aren't listed: they're the Lab's, which says so (1036,
-    1098)."""
+    the retired introduction modes aren't listed (1036, 1098)."""
     if code == "zh":
         return _tr(
             "CC-CEDICT, with pinyin. Lookups, your level, the words you hear "
@@ -250,122 +221,6 @@ def level_text(line: LevelLine) -> str:
     return tr("Words", "{scheme}: {level}").format(scheme=scheme, level=line.level)
 
 
-INTRODUCTION_LINES = {
-    WordIntroductions.OFF: QT_TRANSLATE_NOOP(
-        "Learning",
-        "No new words are pointed out. Words you've saved or put in your deck "
-        "still show in their colours.",
-    ),
-    WordIntroductions.A_FEW: QT_TRANSLATE_NOOP(
-        "Learning",
-        "The commonest new words and the ones you keep hearing - at most about "
-        "one word in twenty, and two a line.",
-    ),
-    WordIntroductions.EVERY: QT_TRANSLATE_NOOP(
-        "Learning",
-        "Every word that's new to you. Busy in fast speech; good for slow, "
-        "careful listening.",
-    ),
-}
-
-
-def introductions_line(choice: WordIntroductions) -> str:
-    return _tr(str(INTRODUCTION_LINES[choice]))
-
-
-SAMPLES: dict[bool, tuple[tuple[str, str], ...]] = {
-    # (word, mark): "new" shows with a few or every; "more" with every
-    True: (
-        ("我今天去", ""),
-        ("超市", "new"),
-        ("买了", ""),
-        ("榴莲", "more"),
-        ("和", ""),
-        ("酸奶", "deck"),
-    ),
-    False: (
-        ("The ", ""),
-        ("quarterly", "new"),
-        (" figures look ", ""),
-        ("promising", "deck"),
-        (", the ", ""),
-        ("analysts", "more"),
-        (" said", ""),
-    ),
-}
-"""The sample caption, Chinese (True) or English: each piece and its mark -
-"new" shows with a few or every, "more" with every, "deck" always."""
-
-
-class IntroductionSample(QWidget):
-    """A caption as a caption window draws it, with the marks the choice
-    gives: new words dotted in yellow, a word in the deck dashed in green
-    (`caption_marks`' colours and shapes). The app's own sentence, in the
-    language being learned."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setObjectName("learning.sample")
-        self.chinese = True
-        self.choice = WordIntroductions.A_FEW
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setMinimumHeight(style.px(52))
-
-    def show_choice(self, choice: WordIntroductions, chinese: bool) -> None:
-        self.choice, self.chinese = choice, chinese
-        self.update()
-
-    def _font(self) -> QFont:
-        font = QFont()
-        families = CJK_FAMILIES["zh"] if self.chinese else LATIN_FAMILIES
-        font.setFamilies(list(families))
-        font.setPixelSize(style.px(20))
-        return font
-
-    def _marked(self, mark: str) -> str:
-        if mark == "deck":
-            return "deck"
-        shown = {
-            WordIntroductions.OFF: (),
-            WordIntroductions.A_FEW: ("new",),
-            WordIntroductions.EVERY: ("new", "more"),
-        }[self.choice]
-        return "new" if mark in shown else ""
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        panel = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(10, 12, 16, 235))  # a caption window's panel
-        painter.drawRoundedRect(panel, 8, 8)
-        font = self._font()
-        painter.setFont(font)
-        metrics = QFontMetricsF(font)
-        x = float(style.px(14))
-        baseline = (self.height() + metrics.ascent() - metrics.descent()) / 2
-        for text, mark in SAMPLES[self.chinese]:
-            width = metrics.horizontalAdvance(text)
-            painter.setPen(QColor("#ffffff"))
-            painter.drawText(
-                QRectF(x, 0, width + 2, self.height()),
-                Qt.AlignmentFlag.AlignVCenter,
-                text,
-            )
-            shown = self._marked(mark)
-            if shown:
-                pen = QPen(QColor(UNFAMILIAR if shown == "new" else IN_DECK))
-                pen.setWidthF(max(1.5, style.px(2)))
-                pen.setStyle(
-                    Qt.PenStyle.DotLine if shown == "new" else Qt.PenStyle.DashLine
-                )
-                painter.setPen(pen)
-                y = baseline + metrics.descent() + 1
-                painter.drawLine(int(x), int(y), int(x + width), int(y))
-            x += width
-        painter.end()
-
-
 def reset_question(language: str, back_to: LevelLine, changes: int) -> tuple[str, str]:
     """Reset's question for quick marks (polyglotic-hq 342): its title,
     and what it changes - how many words, and to what level."""
@@ -384,8 +239,8 @@ class LanguageCardView(Card):
     """One language's card (`views.learning.LanguageCard`)."""
 
     choices_chosen = Signal(object)
-    """The learner chose its learning window's size or which of its words
-    are linked: the language's `LanguageChoices` after it."""
+    """The learner chose which of its words are linked: the language's
+    `LanguageChoices` after it."""
     first_known_wanted = Signal(int)
     """"Mark known": the first so many words, known (342)."""
     undo_known_wanted = Signal()
@@ -483,12 +338,6 @@ class LanguageCardView(Card):
             self._quick_marks(card.quick)
 
         self._choices = card.choices
-        self.window_size: Segmented | None = None
-        self.window_custom: QLineEdit | None = None
-        self._window_note: QLabel | None = None
-        self._custom_line: QWidget | None = None
-        if card.window is not None:
-            self._window_row(card.code, card.window)
 
         self.links = Segmented(
             [
@@ -649,98 +498,6 @@ class LanguageCardView(Card):
         if self.quick is not None and self.quick.offered(n):
             self.first_known_wanted.emit(n)
 
-    def _window_row(self, code: str, size: WindowSize) -> None:
-        """The learning window's choices (decision 0144): the sizes,
-        Unlimited, and Custom - a number typed in the line below it."""
-        self.window_size = Segmented(
-            [(choice, _window_label(choice)) for choice in WINDOW_CHOICES],
-            window_choice(size),
-        )
-        self.window_size.setObjectName(f"learning.{code}.window")
-        self.window_size.setAccessibleName(_tr("New words to highlight"))
-        self.window_size.changed.connect(self._window_chosen)
-        self._window_note = label(self._window_said(size), "Faint", wrap=True)
-        line = QHBoxLayout()
-        line.setSpacing(12)
-        words = QVBoxLayout()
-        words.setSpacing(2)
-        words.addWidget(label(_tr("New words to highlight"), "RowTitle"))
-        words.addWidget(self._window_note)
-        line.addLayout(words, 1)
-        line.addWidget(self.window_size, 0, Qt.AlignmentFlag.AlignTop)
-        self.add(line)
-
-        self._custom_line = QWidget(self)
-        custom = QHBoxLayout(self._custom_line)
-        custom.setContentsMargins(0, 0, 0, 0)
-        custom.setSpacing(8)
-        custom.addStretch(1)
-        custom.addWidget(label(_tr("Number of words"), "Faint"))
-        self.window_custom = QLineEdit()
-        self.window_custom.setObjectName(f"learning.{code}.window_custom")
-        self.window_custom.setAccessibleName(_tr("Number of new words to highlight"))
-        bounds = _tr("{least} to {most}").format(
-            least=QLocale().toString(MIN_WINDOW), most=QLocale().toString(MAX_WINDOW)
-        )
-        self.window_custom.setPlaceholderText(bounds)
-        self.window_custom.setToolTip(bounds)
-        self.window_custom.setFixedWidth(style.px(96))
-        self.window_custom.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self._show_custom(size)
-        self.window_custom.editingFinished.connect(self._custom_typed)
-        custom.addWidget(self.window_custom)
-        self.add(self._custom_line)
-        self._custom_line.setVisible(window_choice(size) is Custom.CUSTOM)
-
-    @staticmethod
-    def _window_said(size: WindowSize) -> str:
-        if size is UNLIMITED:
-            return _tr(
-                "Highlights every word beyond your level, however rare. "
-                "Hover or click any word to look it up."
-            )
-        return _tr(
-            "Highlights this many words beyond your level. Rarer words are left "
-            "alone; hover or click one to look it up."
-        )
-
-    def _show_custom(self, size: WindowSize) -> None:
-        assert self.window_custom is not None
-        if size is not UNLIMITED:
-            self.window_custom.setText(QLocale().toString(size))
-
-    def _window_chosen(self, chosen: object) -> None:
-        """A choice clicked: a size or Unlimited is chosen at once; Custom
-        opens the line to type a number in, chosen when it's typed."""
-        assert self._custom_line is not None and self.window_custom is not None
-        custom = chosen is Custom.CUSTOM
-        self._custom_line.setVisible(custom)
-        if custom:
-            self.window_custom.setFocus()
-            self.window_custom.selectAll()
-            return
-        if chosen is UNLIMITED or isinstance(chosen, int):
-            self._window_to(chosen)
-
-    def _custom_typed(self) -> None:
-        """The number typed for a custom window: kept within its bounds and
-        shown as kept. Nothing that isn't a number changes the window."""
-        assert self.window_custom is not None and self.window_size is not None
-        if self.window_size.value() is not Custom.CUSTOM:
-            return  # left for another choice: that one stands
-        typed = typed_window(self.window_custom.text())
-        if typed is None:
-            now = self._choices.window_size
-            self._show_custom(DEFAULT_WINDOW if now is None else now)
-            return
-        self.window_custom.setText(QLocale().toString(typed))
-        self._window_to(typed)
-
-    def _window_to(self, size: WindowSize) -> None:
-        assert self._window_note is not None
-        self._window_note.setText(self._window_said(size))
-        self._choose(replace(self._choices, window_size=size))
-
     def _row(self, title: str, said: str, control: QWidget) -> None:
         """A titled row: what it is and what it does, its control beside -
         or under them, where there's no room beside (354)."""
@@ -765,16 +522,6 @@ class LanguageCardView(Card):
             self.choices_chosen.emit(choices)
 
 
-def _window_label(choice: WindowSize | Custom) -> str:
-    """A learning window choice's words on its card."""
-    if choice is UNLIMITED:
-        return _tr("Unlimited")
-    if choice is Custom.CUSTOM:
-        return _tr("Custom")
-    assert isinstance(choice, int)
-    return QLocale().toString(choice)
-
-
 class LearningPage(Page):
     """What you're learning and how (polyglotic-hq 262)."""
 
@@ -787,8 +534,8 @@ class LearningPage(Page):
     languages_wanted = Signal(object)
     """The languages being learned, changed (`LearningLanguages`)."""
     choices_chosen = Signal(str, object)
-    """A language's learning window or word links were chosen: its code
-    and its `LanguageChoices` (polyglotic-hq 323)."""
+    """A language's word links were chosen: its code and its
+    `LanguageChoices` (polyglotic-hq 323)."""
     words_wanted = Signal()
     """"Open Words"."""
     first_known_wanted = Signal(str, int)
@@ -835,18 +582,6 @@ class LearningPage(Page):
         )
         self.none_yet.hide()
         self.cards_layout.addWidget(self.none_yet)
-
-        self.load = LoadCard()
-        """The learning load of the language in use, while the Lab's
-        mode is on (polyglotic-hq 324); `main` fills it."""
-        self.load.hide()
-        self.content.addWidget(self.load)
-
-        self.known_map = KnownMapCard()
-        """The map of the language in use: every common word by how well
-        it's known (polyglotic-hq 489); `main` fills it."""
-        self.known_map.hide()
-        self.content.addWidget(self.known_map)
 
         another = Card(_tr("Learn another language"))
         row = Flow()  # the button under the list where it's narrow (354)
@@ -946,17 +681,14 @@ class LearningPage(Page):
         self,
         languages: LearningLanguages,
         cards: Sequence[LanguageCard],
-        introductions: WordIntroductions,
         running: str | None = None,
-        chinese: bool = True,
     ) -> None:
-        """The languages being learned (`cards`, from `views.learning`), the
-        word introductions chosen, and the language in use now (`running`;
-        the sample caption is in Chinese or English by `chinese`). Asked
-        again with the same (any setting changed): nothing is rebuilt."""
+        """The languages being learned (`cards`, from `views.learning`) and
+        the language in use now (`running`). Asked again with the same (any
+        setting changed): nothing is rebuilt."""
         packs = {c.code: c.pack for c in cards if c.pack is not None}
         cards = [replace(c, pack=None) for c in cards]  # a pack's line changes in place
-        shown = (languages, tuple(cards), running, chinese)
+        shown = (languages, tuple(cards), running)
         if shown == self._shown:
             for code, line in packs.items():
                 self.show_pack(code, line)
@@ -1010,21 +742,6 @@ class LearningPage(Page):
                 self.cards.append(view)
         self.none_yet.setVisible(not cards)
         self._show_choices()
-
-    def scroll_to_load(self) -> None:
-        """The page scrolled to the learning load's card, at its top - Settings
-        > Lab's "Open it on Learning" (polyglotic-hq 342). Once it's laid
-        out: the card fills, and shows, as the page comes into view."""
-        QTimer.singleShot(0, self._to_load)
-
-    def _to_load(self) -> None:
-        inner = self.widget()
-        if inner is None or self.load.isHidden():
-            return
-        if (layout := inner.layout()) is not None:
-            layout.activate()
-        top = self.load.mapTo(inner, QPoint(0, 0)).y()
-        self.verticalScrollBar().setValue(max(0, top - style.px(16)))
 
     def card(self, code: str) -> LanguageCardView | None:
         return next((c for c in self.cards if c.code == code), None)

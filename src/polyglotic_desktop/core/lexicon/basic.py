@@ -41,15 +41,17 @@ ranks (a pack has no levels: the line is a number of words, DECISIONS
 from collections.abc import Iterable, Mapping, Sequence
 from typing import cast
 
-from polyglotic_desktop.core.lexicon import compounds, furigana
+from polyglotic_desktop.core.lexicon import compounds, furigana, japanese_grammar
 from polyglotic_desktop.core.lexicon.entries import (
     DictionaryEntry,
     explained,
     words_in_runs,
 )
 from polyglotic_desktop.core.shared import EntryFacts, EntryId, WordInLine
+from polyglotic_desktop.core.shared.language_rules import Split, rules
 from polyglotic_desktop.ports.dictionary import (
     DictionaryFile,
+    DictionaryMetadata,
     EntryRecord,
     MeaningsFile,
 )
@@ -64,14 +66,29 @@ closed compound: "schreienden" isn't schreien + den (polyglotic-hq 390)."""
 PARTS_KEPT = 2048
 """How many words' parts a dictionary keeps worked out (`parts`)."""
 
-_JAPANESE_GRAMMAR_CLASS = {
-    **dict.fromkeys(
-        ("て", "は", "が", "を", "に", "で", "の", "と"), WordClass.PARTICLE
-    ),
-    **dict.fromkeys(("た", "ます"), WordClass.VERB),
-}
-"""The grammatical class of the ten most frequent ambiguous grammar words.
-JMdict's own sense labels select the entry; no entry ID or gloss is fixed."""
+
+def _japanese_grammar_preferences(file: DictionaryFile) -> dict[str, WordClass]:
+    """Pack preferences, or the legacy choices when metadata is not valid."""
+    fallback = dict(japanese_grammar.DEFAULT_PREFERENCES)
+    value = (
+        file.metadata(japanese_grammar.INFO_KEY)
+        if isinstance(file, DictionaryMetadata)
+        else None
+    )
+    if value is None:
+        return {word: WordClass(word_class) for word, word_class in fallback.items()}
+    try:
+        pairs = [line.split("=", 1) for line in value.splitlines()]
+        preferences = {word: WordClass(word_class) for word, word_class in pairs}
+    except (TypeError, ValueError):
+        preferences = {}
+    if len(preferences) != len(pairs) or set(preferences) != set(fallback):
+        preferences = {}
+    return (
+        preferences
+        if preferences
+        else {word: WordClass(word_class) for word, word_class in fallback.items()}
+    )
 
 
 def entry_from_record(record: EntryRecord) -> DictionaryEntry:
@@ -117,6 +134,7 @@ class BasicDictionary:
         self._generation = 0
         self._parts: dict[str, list[compounds.Part]] = {}
         self._meanings: MeaningsFile | None = None
+        self._japanese_grammar = _japanese_grammar_preferences(file)
 
     @property
     def generation(self) -> int:
@@ -159,7 +177,7 @@ class BasicDictionary:
     def class_entries(self, word: str, split: SplitWord) -> list[DictionaryEntry]:
         """Entries from the exact token and trusted routes, with its reading."""
         found = self._lookup_split(word, split, for_classes=True)
-        if self.language != "ja" or not found:
+        if rules(self.language).split is not Split.JAPANESE or not found:
             return found
         readings = {
             furigana.hiragana(entry.reading or entry.headword) for entry in found
@@ -219,7 +237,8 @@ class BasicDictionary:
         self, word: str, found: dict[str, DictionaryEntry]
     ) -> list[DictionaryEntry]:
         entries = list(found.values())
-        wanted = _JAPANESE_GRAMMAR_CLASS.get(word) if self.language == "ja" else None
+        japanese = rules(self.language).split is Split.JAPANESE
+        wanted = self._japanese_grammar.get(word) if japanese else None
         if wanted is not None:
             entries.sort(
                 key=lambda candidate: (

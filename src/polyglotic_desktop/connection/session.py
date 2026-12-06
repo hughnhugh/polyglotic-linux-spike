@@ -151,14 +151,12 @@ from polyglotic_desktop.core.listening.settings import ListeningSettings
 from polyglotic_desktop.core.listening.sources import Capture
 from polyglotic_desktop.core.listening.summary import (
     ListeningSessionEnded,
-    PresetStep,
     SessionAction,
     SessionSummary,
 )
 from polyglotic_desktop.core.listening.timing import (
     LIVE_UPDATE_INTERVAL_SEC,
     CaptionId,
-    CaptionMode,
     Decision,
     SpeechKind,
     TranscriptionRequest,
@@ -353,7 +351,7 @@ class ListeningSession:
         exchange: DataExchange | None = None,
         purpose: protocol.Purpose = "listen",
         live_interval: float | None = LIVE_UPDATE_INTERVAL_SEC,
-        caption_mode: CaptionMode | None = None,
+        timeline_label: str | None = None,
         capture: Capture | None = None,
         maintenance: Maintenance | None = None,
         wall_clock: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -362,9 +360,10 @@ class ListeningSession:
         count_words: WordCount = spaced_word_count,
     ) -> None:
         """`live_interval` is the live-update interval followed (None:
-        none), `caption_mode` the learner's caption mode and `capture` what
-        is captured as it starts (None: not known yet), for the session's
-        summary; so is `capture_restarts`, the captures' restarts since it
+        none). `timeline_label` is the optional published timing label for
+        detailed telemetry. `capture` is what is captured as it starts (None:
+        not known yet), for the session's summary; so is `capture_restarts`,
+        the captures' restarts since it
         was last called (the speech pipeline's `take_restarts`; polyglotic-hq
         566). `maintenance`: the planned maintenance window the app
         holds as it starts (kept between starts; polyglotic-hq 319);
@@ -389,7 +388,6 @@ class ListeningSession:
         self._summary = SessionSummary(
             live_interval,
             settings.targets[0] if settings.targets else None,
-            caption_mode,
             capture,
             time.perf_counter(),
             count_words=count_words,
@@ -425,12 +423,8 @@ class ListeningSession:
         self._terminal: Refusal | None = None
         self._limits = protocol.Limits()
         self._stopped_for = StopReason.CLOSED  # what `stop` was asked for
-        self._mode = caption_mode.usage_value if caption_mode is not None else None
+        self._timeline_label = timeline_label
         self._live_interval = live_interval
-        self.preset_usage: dict[str, protocol.UsageValue] = {}
-        """The preset in use as the session started, as its summary's
-        optional properties (`ui.use_presets.usage`, polyglotic-hq 556):
-        sent with it, with consent to usage statistics."""
         # the session's caption timelines, summarised for its usage
         # statistics (perf.trace; polyglotic-hq 543)
         self._timelines = SessionTimelines(trace.tracer())
@@ -496,7 +490,6 @@ class ListeningSession:
         self.wake()
 
     def wake(self) -> None:
-        """Something new waits to be sent - speech, or in the exchange."""
         self._call(lambda: self._wake.set())
 
     def recheck(self, request: RecheckRequest) -> bool:
@@ -572,20 +565,13 @@ class ListeningSession:
             self._call(self._summary.saved)
 
     def captured(self, capture: Capture) -> None:
-        """What is captured changed (its summary's per app vs whole system)."""
         at = time.perf_counter()
         self._call(lambda: self._summary.captured(capture, at))
 
     def did(self, action: SessionAction) -> None:
-        """The learner did something the session's summary counts."""
         self._call(lambda: self._summary.did(action))
 
-    def preset_step(self, step: PresetStep, changes: int) -> None:
-        """A step on the chosen preset, counted in the summary (587)."""
-        self._call(lambda: self._summary.preset_step(step, changes))
-
     def songs(self, on: bool) -> None:
-        """Songs mode came on or went off (its summary's `lyrics_seconds`)."""
         at = time.perf_counter()
         self._call(lambda: self._summary.songs(on, at))
 
@@ -606,19 +592,6 @@ class ListeningSession:
             unreadable_dropped=exchange.take_unreadable() if exchange else 0,
         )
 
-    def speaking_pace(self) -> None:
-        """Publish current pace, including its fade during silence."""
-
-        def publish() -> None:
-            pace_listener = getattr(self._listener, "speaking_pace", None)
-            if pace_listener is not None:
-                self._notify(
-                    pace_listener,
-                    self._summary.pace_by_source(time.perf_counter()),
-                )
-
-        self._call(publish)
-
     def timelines(self) -> dict[str, protocol.UsageValue] | None:
         """Where the session's caption time went, as the tracking plan's
         `caption_timeline_summarised` - once it has stopped (`ended`); None
@@ -631,7 +604,7 @@ class ListeningSession:
         ):
             return None
         return listening.timeline_summarised(
-            self._timelines, self._mode, self._live_interval
+            self._timelines, self._timeline_label, self._live_interval
         )
 
     def _call(self, action: Callable[[], None]) -> None:
@@ -817,7 +790,6 @@ class ListeningSession:
         return planned.told(window.starts_at, window.ends_at, self._pc_ahead())
 
     def _pc_ahead(self) -> timedelta:
-        """How far this PC's clock is ahead of the server's, as last told."""
         held = self._maintenance
         return held.pc_ahead if held is not None else self._ahead
 
@@ -849,7 +821,6 @@ class ListeningSession:
 
     @property
     def maintenance(self) -> Maintenance | None:
-        """The planned maintenance window this session holds."""
         return self._maintenance
 
     def _asks_again(self, reason: StopReason) -> bool:
@@ -1173,16 +1144,8 @@ class ListeningSession:
             update = replace(update, respoken=True)
         if self._live_translation:
             translations.original(update, message.trace.seq if message.trace else None)
-        wpm = self._summary.caption_updated(update, time.perf_counter())
-        if wpm is not None:
-            update = replace(update, pace_wpm=wpm)
+        self._summary.caption_updated(update, time.perf_counter())
         self._notify(self._listener.caption_updated, update)
-        if update.kind is CaptionKind.FINISHED:
-            pace_listener = getattr(self._listener, "speaking_pace", None)
-            if pace_listener is not None:
-                self._notify(
-                    pace_listener, self._summary.pace_by_source(time.perf_counter())
-                )
 
     def _server_error(self, message: protocol.Error) -> None:
         caption_id = message.caption_id
@@ -1536,7 +1499,7 @@ class ListeningSession:
                 kind=kind,
                 section=decision.section,
                 source=decision.source.category.value,
-                mode=self._mode,
+                mode=self._timeline_label,
                 audio_s=f"{decision.speech_end - decision.speech_start:.2f}",
                 bytes=len(out),
                 joins=len(decision.replaces) or None,

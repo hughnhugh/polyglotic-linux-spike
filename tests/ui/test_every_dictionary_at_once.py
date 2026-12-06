@@ -410,16 +410,17 @@ def test_the_hub_shows_a_language_opened_during_the_run(qapp: QApplication) -> N
 # -- each language's own choices (polyglotic-hq 323) --------------------------------------
 
 
-def test_each_open_language_has_its_own_window_and_links(qapp: QApplication) -> None:
-    """323 keeps a learning window and word links per language: with both
+def test_each_open_language_has_its_own_links(qapp: QApplication) -> None:
+    """323 keeps word links per language (the window's size went in 1663
+    U5): with both
     open, each language's own tools hold its own - set on the main tools,
     handed on, and to a language opened after they were set."""
     from polyglotic_desktop.core.learning.levels import LanguageChoices, LinkChoice
 
     zh, en = chinese(), english()
     zh.learn_beside(en)
-    mine = LanguageChoices(window_size=500)
-    theirs = LanguageChoices(window_size=2000, links=LinkChoice.OFF)
+    mine = LanguageChoices(links=LinkChoice.PAST_KNOWN, links_from=500)
+    theirs = LanguageChoices(links=LinkChoice.OFF)
     zh.set_choices(mine, {"zh": mine, "en": theirs})
     assert (zh.choices, en.choices) == (mine, theirs)
     assert zh.choices_of("en") == en.choices_of("en") == theirs
@@ -456,7 +457,7 @@ def test_an_english_row_beside_chinese_is_linked_by_englishs_own_rules(
         )
         view.apply(finished("a", said, language=EN))
         marks = CaptionMarks(learner)
-        marks.set_look(WordLinks.COLOURS, marks.introductions)
+        marks.set_look(WordLinks.COLOURS)
         return [
             (start, end)
             for start, end, format_ in marks(view.lines[0], 0)
@@ -513,11 +514,10 @@ def test_every_language_has_the_main_tools_basic_packs(
 def test_with_the_load_mode_on_another_languages_row_is_drawn_as_without_it(
     qapp: QApplication,
 ) -> None:
-    """324's learning load follows the language in use (the main tools'
-    rules, `DesktopApp._follow_load_rules`): with the Lab's mode on, an
+    """324's colours follow the language in use (the main tools'): with the
+    Lab's mode on, an
     English row beside Chinese is drawn exactly as with the mode off - its
     own new words, deck and saved colours - not in load colours."""
-    from polyglotic_desktop.core.learning.highlights import WordIntroductions
     from polyglotic_desktop.core.listening.display import WordLinks
     from polyglotic_desktop.ui_next.caption_marks import Panel
 
@@ -534,7 +534,7 @@ def test_with_the_load_mode_on_another_languages_row_is_drawn_as_without_it(
 
     def english_row(load: bool) -> list[tuple[int, int, object, object]]:
         marks = CaptionMarks(zh)
-        marks.set_look(WordLinks.OFF, WordIntroductions.EVERY, Panel(load=load))
+        marks.set_look(WordLinks.OFF, Panel(load=load))
         return [
             (s, e, f.underlineStyle(), f.foreground().color().name())
             for s, e, f in marks(line, 1)
@@ -579,7 +579,6 @@ def test_the_quiet_view_marks_the_line_being_learned_unless_asked(
     """Decision 0252 (the user, 2026-11-19): with English learned too, the
     quiet view marked the English translation of Mandarin speech as well.
     Its words go in what was said; "both lines" brings the other back."""
-    from polyglotic_desktop.core.learning.highlights import WordIntroductions
     from polyglotic_desktop.core.listening.display import WordLinks
     from polyglotic_desktop.ui_next.caption_marks import ChosenWords, Panel
     from polyglotic_desktop.ui_next.views.caption_window import MarksIn
@@ -600,7 +599,7 @@ def test_the_quiet_view_marks_the_line_being_learned_unless_asked(
     def marked(where: MarksIn) -> tuple[bool, bool]:
         chosen = frozenset({ChosenWords.SAVED})
         panel = Panel(quiet=True, quiet_words=chosen, marks_in=where)
-        marks.set_look(WordLinks.OFF, WordIntroductions.OFF, panel)
+        marks.set_look(WordLinks.OFF, panel)
         return bool(marks(line, 0)), bool(marks(line, 1))
 
     assert marked(MarksIn.LEARNED) == (True, False)

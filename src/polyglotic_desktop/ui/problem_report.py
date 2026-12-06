@@ -57,6 +57,7 @@ from polyglotic_desktop.core.report_text import (
     clean_report_text,
     limited_clean_text,
 )
+from polyglotic_desktop.dialog_widgets import MIN_SCROLL, WINDOW_FRAME
 from polyglotic_desktop.ui.feedback import (
     FeedbackLog,
     ReplyField,
@@ -64,7 +65,7 @@ from polyglotic_desktop.ui.feedback import (
     optional_reply_label,
 )
 from polyglotic_desktop.ui.os_words import pc_or_mac
-from polyglotic_desktop.ui.widgets import Segmented
+from polyglotic_desktop.ui.widgets import Segmented, keep_on_screen
 
 ReportMode = Literal["problem", "suggestion"]
 """The two-way choice at the top of the modal: Report a problem or Make a suggestion."""
@@ -132,11 +133,6 @@ class LookDialog(QDialog):
         layout.addWidget(buttons)
 
 
-WINDOW_FRAME = 40
-"""Room left for the window's frame and title bar on the work area (as Your
-data's, `ui.consent`)."""
-MIN_SCROLL = 120
-"""The least the parts' area shrinks to on a screen too short for them."""
 MEASURE_CH = 72
 """The most characters a line of the dialog's wrapped notes holds, in its
 own font's average character (45-75 reads best; the UI lab's design check
@@ -457,7 +453,7 @@ class ProblemReportDialog(QDialog):
                 self.resize(target_w, target_h)
         finally:
             self._fitting = False
-        self._keep_on_screen()
+        keep_on_screen(self)
 
     def _keep_measure(self, width: int) -> None:
         """Each wrapped note's lines at most `MEASURE_CH` characters long in
@@ -467,18 +463,6 @@ class ProblemReportDialog(QDialog):
             extra = max(0, width - math.ceil(MEASURE_CH * average))
             if note.contentsMargins().right() != extra:
                 note.setContentsMargins(0, 0, extra, 0)
-
-    def _keep_on_screen(self) -> None:
-        """Moved as little as keeps its frame on the work area."""
-        screen = self.screen()
-        if screen is None or not self.isVisible():
-            return
-        area = screen.availableGeometry()
-        frame = self.frameGeometry()
-        left = max(area.left(), min(frame.left(), area.right() + 1 - frame.width()))
-        top = max(area.top(), min(frame.top(), area.bottom() + 1 - frame.height()))
-        if (left, top) != (frame.left(), frame.top()):
-            self.move(left, top)
 
     def _part_row(self, part: Part) -> QWidget:
         row = QWidget(self)

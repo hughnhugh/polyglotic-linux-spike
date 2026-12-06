@@ -8,7 +8,7 @@ planted fault which demonstrates that its pin can fail.
 from unittest.mock import patch
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, QRect, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QCursor, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -59,28 +59,6 @@ def test_hover_lights_exactly_the_word_under_the_pointer(
     assert shown.canvas.hovered == word
     mouse(shown, "move", QPointF(shown.width() - 40, at.y()), held=False)
     assert shown.canvas.hovered is None
-
-
-@pins("pointing.hover-lights-one-word")
-def test_words_point_correctly_with_the_side_panel_on_the_left(
-    windows: CaptionWindows,
-) -> None:
-    shown = window(windows)
-    word, canvas_point = find(shown, "电脑")
-    caption = QRect(shown.frameGeometry())
-    shown._build_side_panel()
-    assert shown.side_panel is not None
-    shown._panel_caption_geometry = caption
-    shown._panel_side = "left"
-    shown.resize(caption.width() + shown.side_panel.width(), caption.height())
-    shown._attach_side_panel()
-    window_point = canvas_point + QPointF(shown.canvas.pos())
-
-    mouse(shown, "move", window_point, held=False)
-    assert shown.canvas.hovered == word
-    mouse(shown, "press", window_point)
-    assert shown._selecting is not None
-    assert shown._selecting.word == word
 
 
 @breaks("pointing.hover-lights-one-word")
@@ -163,25 +141,19 @@ def test_blank_space_moves_the_window_and_its_edge_resizes_it(
     mouse(shown, "release", edge)
 
 
-@pytest.mark.parametrize("panel", ["closed", "left", "right"])
 @pytest.mark.parametrize(
     "gesture",
     ["within", "across", "outside", "gap", "click", "move", "resize"],
 )
 @pins("pointing.completed-gestures-restore-the-pointer")
 def test_every_gesture_restores_pointer_hit_testing(
-    windows: CaptionWindows, panel: str, gesture: str
+    windows: CaptionWindows, gesture: str
 ) -> None:
-    """A completed gesture leaves no selection hover or cursor state behind."""
+    """A completed gesture leaves no selection hover or cursor state behind.
+
+    1673 deleted the side panel, and with it this test's left and right panel
+    cases: only the caption window without one is left to point at."""
     shown = window(windows)
-    if panel != "closed":
-        caption = QRect(shown.frameGeometry())
-        shown._build_side_panel()
-        assert shown.side_panel is not None
-        shown._panel_caption_geometry = caption
-        shown._panel_side = panel
-        shown.resize(caption.width() + shown.side_panel.width(), caption.height())
-        shown._attach_side_panel()
     QApplication.processEvents()
     shown.canvas.repaint()
 
@@ -275,7 +247,7 @@ def test_joined_narrow_replay_isolated_from_preceding_test_state(
 ) -> None:
     """A parked cursor lets the joined replay see the planted fall."""
     assert QCursor.pos() == neutral_cursor_position
-    test_every_gesture_restores_pointer_hit_testing(windows, "closed", "move")
+    test_every_gesture_restores_pointer_hit_testing(windows, "move")
     QCursor.setPos(neutral_cursor_position)
 
     clean = list(

@@ -8,14 +8,11 @@ is just noticeable side by side)."""
 from itertools import pairwise
 
 import pytest
+from tests.ui_next.colour_palettes import PRESETS
 from tools.ui_lab.cvd import Sight, seen
 
+from polyglotic_desktop.ui_next.views.contrast import colour_difference, luminance
 from polyglotic_desktop.ui_next.views.known_colours import Palette, known_colour
-from polyglotic_desktop.ui_next.views.presets import (
-    PRESETS,
-    colour_difference,
-    luminance,
-)
 
 QUARTERS = (0.0, 0.25, 0.5, 0.75, 1.0)
 DARK = [p for p in PRESETS if luminance(p.background) < 0.4]

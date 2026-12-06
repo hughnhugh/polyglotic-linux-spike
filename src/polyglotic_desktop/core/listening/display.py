@@ -71,6 +71,7 @@ from polyglotic_desktop.core.listening.established import (
 )
 from polyglotic_desktop.core.listening.history import Caption
 from polyglotic_desktop.core.listening.sources import SourceId
+from polyglotic_desktop.core.shared.language_rules import LANGUAGES, primary
 from polyglotic_desktop.ports.word_classes import ClassEvidenceFor
 
 LIVE_TRAIL = " …"
@@ -169,8 +170,11 @@ class JapaneseReading(StrEnum):
     OFF = "off"
 
 
-READING_LANGUAGES = ("zh", "yue", "ja", "en", "ru", "ko", "hi")
-"""The languages a reading line can be put over (decision 0155): Chinese,
+READING_LANGUAGES = tuple(
+    dict.fromkeys(primary(code) for code, rules in LANGUAGES.items() if rules.reading)
+)
+"""The languages a reading line can be put over (decision 0155), each by
+the table's row with a reading line (`language_rules.ReadingLine`): Chinese,
 read in pinyin (or zhuyin), Cantonese, read in Jyutping (decision 0160;
 the user, 2026-11-17: "the same level as pinyin and zhuyin"), Japanese,
 in furigana, English, respelled as it sounds (KAY-oss; polyglotic-hq

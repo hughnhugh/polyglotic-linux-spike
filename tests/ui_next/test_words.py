@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMenu, QPlainTextEdit, QWidget
 from tests.budget_judge import Sampled, timed, within
@@ -51,7 +51,6 @@ from polyglotic_desktop.ui_next.word_table import ROW, Column
 from polyglotic_desktop.ui_next.words_page import (
     BELOW_FOLD_DELAY_MS,
     HEARD_EVERY_MS,
-    LanguageWords,
     WordsPage,
     export_csv,
     export_said,
@@ -148,38 +147,11 @@ def test_the_level_in_words() -> None:
 # -- the page ------------------------------------------------------------------------
 
 
-# The longest a test waits for a Words tab's below-fold cards, in ms (500 to
-# 10,000). They paint `BELOW_FOLD_DELAY_MS` (16 ms) after the tab opens, but a
-# macOS runner delivered that timer at 69 and 134 ms (polyglotic-hq 2250), past
-# the fixed 50 ms settle() waited, and later still under a whole run's load.
-# Generous, because a passing test waits only as long as the frame takes.
-BELOW_FOLD_LIMIT_MS = 2000
-
-
-def below_fold_pending() -> bool:
-    """A Words tab opened this turn hasn't yet painted its below-fold cards."""
-    return any(
-        words._deferred_paints
-        for top in QApplication.topLevelWidgets()
-        for words in top.findChildren(LanguageWords)
-    )
-
-
-def below_fold_painted() -> None:
-    """Wait for every newly opened Words tab's below-fold cards, however late
-    the platform runs the page's one-frame timer."""
-    deadline = time.monotonic() + BELOW_FOLD_LIMIT_MS / 1000
-    while below_fold_pending() and time.monotonic() < deadline:
-        QTest.qWait(5)
-    assert not below_fold_pending(), f"unpainted after {BELOW_FOLD_LIMIT_MS} ms"
-
-
 def settle() -> None:
     QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     QApplication.processEvents()
     # Newly opened Words tabs paint their below-fold cards one frame later.
     QTest.qWait(50)
-    below_fold_painted()
 
 
 def open_tab(page: WordsPage, tab: int) -> None:
@@ -393,7 +365,6 @@ def test_cold_progress_and_saved_below_fold_cards_wait_one_frame(
     assert not page.first.words_card.isVisible()
 
     QTest.qWait(BELOW_FOLD_DELAY_MS + 20)
-    below_fold_painted()
     assert page.first.heard.isVisible()
     assert page.first.words_card.isVisible()
 
@@ -402,7 +373,6 @@ def test_cold_progress_and_saved_below_fold_cards_wait_one_frame(
     assert not page.first.export_card.isVisible()
 
     QTest.qWait(BELOW_FOLD_DELAY_MS + 20)
-    below_fold_painted()
     assert page.first.export_card.isVisible()
 
 
@@ -445,6 +415,7 @@ def act(page: WordsPage, table_name: str, column: Column, entry_id: EntryId) -> 
     settle()
 
 
+@pytest.mark.row(104)
 def test_a_saved_word_note_is_edited_in_words_kept_and_escape_cancels(
     qapp: QApplication, tmp_path: Path
 ) -> None:
@@ -595,6 +566,7 @@ def test_the_level_and_change(page: WordsPage) -> None:
     assert asked == [True]
 
 
+@pytest.mark.row(37)
 def test_words_you_keep_hearing_go_into_the_deck_in_one_click(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -611,6 +583,7 @@ def test_words_you_keep_hearing_go_into_the_deck_in_one_click(
     )
 
 
+@pytest.mark.row(37)
 def test_words_you_keep_hearing_lists_a_few_then_more_in_steps(
     qapp: QApplication,
 ) -> None:
@@ -729,7 +702,6 @@ def test_show_fewer_from_far_down_keeps_the_button_where_it_was(
 ) -> None:
     """Show fewer at the end of 300 rows: the button stays where it was on
     the screen - not the page's end, a few thousand pixels further on."""
-    from PySide6.QtCore import QPoint
     from tools.ui_lab.pages import full_tools
 
     page = WordsPage(full_tools(), None)
@@ -853,10 +825,16 @@ def test_saved_words_lists_a_few_then_show_all_then_show_fewer(
     page.learning_changed()  # a refresh keeps what was asked
     settle()
     assert len(first.saved.words.items) == saved
-    first.saved_all.click()
+    page.ensureWidgetVisible(first.saved_all)
     settle()
+    at = first.saved_all.mapTo(page, QPoint()).y()
+    assert 0 <= at < page.height()
+    height = inner(page).height()
+    first.saved_all.click()
+    laid_out(page, height)
     assert len(first.saved.words.items) == SAVED_WORDS_ROWS
     assert first.saved_all.text() == f"Show all ({saved})"
+    assert first.saved_all.mapTo(page, QPoint()).y() == at
     page.close()
 
 

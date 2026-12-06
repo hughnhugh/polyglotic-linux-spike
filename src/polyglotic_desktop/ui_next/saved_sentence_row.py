@@ -35,6 +35,8 @@ from polyglotic_desktop.ui_next.selection_reading import SAID_NOW
 from polyglotic_desktop.ui_next.views.sentences import SideAloud
 from polyglotic_desktop.ui_next.word_speech import WordSpeech
 
+ROW_ICONS = (LineActionKey.SAVE, LineActionKey.LISTEN, LineActionKey.COPY, LineActionKey.EDIT)  # fmt: skip
+
 
 def _tr(text: str) -> str:
     return QApplication.translate("SavedSentences", text)
@@ -47,7 +49,7 @@ def saved_when(at: datetime) -> str:
 
 class SentenceRow(QWidget):
     """One sentence: what was said, its translation, and its category, who
-    said it and when - with Move to… and Remove."""
+    said it and when - with the declared line actions and Move to…."""
 
     def __init__(
         self,
@@ -58,6 +60,7 @@ class SentenceRow(QWidget):
         parent: QWidget,
         speech: WordSpeech | None = None,
         language: str = "",
+        can_show_in_transcript: bool = False,  # History keeps transcripts
     ) -> None:
         super().__init__(parent)
         self.setObjectName("words.sentence")
@@ -90,48 +93,31 @@ class SentenceRow(QWidget):
         self.edited.setObjectName("words.sentence_edited")
         self.edited.setVisible(sentence.edited)
         line.addWidget(self.edited, 0, Qt.AlignmentFlag.AlignTop)
-        self.play = QPushButton(_tr("Play"))
-        self.play.setObjectName("words.sentence_play")
-        self.play.setProperty("kind", "ghost")
-        self.play.setAccessibleName(_tr("Play saved sentence aloud"))
-        self.move_to = QPushButton(_tr("Move to…"))
-        self.move_to.setObjectName("words.sentence_move")
-        self.move_to.setProperty("kind", "ghost")
-        self.remove = QPushButton(_tr("Remove"))
-        self.remove.setObjectName("words.sentence_remove")
-        self.remove.setProperty("kind", "ghost")
-        self.edit = QPushButton()
-        self.edit.setObjectName("words.sentence_edit")
-        self.edit.setProperty("kind", "ghost")
-        for button in (self.play, self.edit, self.move_to, self.remove):
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            line.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        has_line = sentence.session_id is not None and sentence.line_number is not None
         declared = declared_line_actions(
             saved=True,
-            has_line=sentence.session_id is not None
-            and sentence.line_number is not None,
+            has_line=has_line and can_show_in_transcript,
+            session_was_kept=can_show_in_transcript or not has_line,
             from_current_session=False,
         )
-        self.play.setText(by_key(declared, LineActionKey.LISTEN).name)
-        self.play.setToolTip(by_key(declared, LineActionKey.LISTEN).tooltip)
-        self.edit.setText(by_key(declared, LineActionKey.EDIT).name)
-        self.edit.setToolTip(by_key(declared, LineActionKey.EDIT).tooltip)
-        self.remove.setText(by_key(declared, LineActionKey.SAVE).name)
-        self.remove.setToolTip(by_key(declared, LineActionKey.SAVE).tooltip)
-        self.copy = tool_button(
-            by_key(declared, LineActionKey.COPY),
-            self,
-            self._copy_sentence,
-            object_prefix="words.sentence",
-        )
-        self.show_in_transcript = tool_button(
-            by_key(declared, LineActionKey.SHOW_IN_TRANSCRIPT),
-            self,
-            lambda: None,
-            object_prefix="words.sentence",
-        )
-        for tool in (self.copy, self.show_in_transcript):
-            line.addWidget(tool, 0, Qt.AlignmentFlag.AlignTop)
+        prefix = self.objectName()  # Show in transcript labelled, the rest icons
+        self.remove, self.play, self.copy, self.edit = icons = [
+            tool_button(by_key(declared, k), self, lambda: None, object_prefix=prefix)
+            for k in ROW_ICONS
+        ]
+        self.copy.clicked.connect(self._copy_sentence)
+        show = by_key(declared, LineActionKey.SHOW_IN_TRANSCRIPT)
+        self.show_in_transcript = QPushButton(show.name)
+        self.show_in_transcript.setObjectName(f"{prefix}.show_in_transcript")
+        self.show_in_transcript.setToolTip(show.tooltip)
+        self.show_in_transcript.setEnabled(show.enabled)
+        self.move_to = QPushButton(_tr("Move to…"))
+        self.move_to.setObjectName("words.sentence_move")
+        for button in (self.show_in_transcript, self.move_to):
+            button.setProperty("kind", "ghost")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+        for control in (*icons, self.show_in_transcript, self.move_to):
+            line.addWidget(control, 0, Qt.AlignmentFlag.AlignTop)
         column.addLayout(line)
         self.translation: QLabel | None = None
         if sentence.translation:

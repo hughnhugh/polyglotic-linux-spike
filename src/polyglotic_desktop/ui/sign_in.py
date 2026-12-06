@@ -39,9 +39,8 @@ from PySide6.QtWidgets import (
 )
 
 from polyglotic_desktop.core.listening.unreachable import Side, Unreachable, side
-from polyglotic_desktop.ui.first_run import add_back, add_step
+from polyglotic_desktop.dialog_widgets import TextDialog, add_back, add_step
 from polyglotic_desktop.ui.os_words import pc_mac_or_linux, pc_or_mac
-from polyglotic_desktop.ui.widgets import TextDialog
 
 
 def _tr(text: str) -> str:

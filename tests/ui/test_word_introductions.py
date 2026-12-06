@@ -20,7 +20,7 @@ from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.core.shared import Level
 from polyglotic_desktop.main import caption_look, look_settings
 from polyglotic_desktop.ui.recorded_captions import APP, clause, finished
-from polyglotic_desktop.ui.settings import AppSettings, introductions_changes
+from polyglotic_desktop.ui.settings import AppSettings
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow
 from polyglotic_desktop.ui_next.views.caption_window import WindowChoices
 from polyglotic_desktop.ui_next.views.captions import CaptionLines
@@ -29,19 +29,21 @@ from polyglotic_desktop.ui_next.views.placement import Rect
 SETTINGS_FILES = Path(__file__).with_name("settings_files")
 
 
+def legacy_keys(choice: WordIntroductions) -> dict[str, bool]:
+    """The bytes older versions used for their three introduction modes."""
+    return {"marks_off": choice.off, "common_words_only": choice.common_only}
+
+
 def test_word_introductions_are_off_by_default() -> None:
     fresh = AppSettings()
-    assert fresh.word_introductions is WordIntroductions.OFF
-    # Every caption mode, including Video's window, receives this one look.
-    assert caption_look(fresh).introductions is WordIntroductions.OFF
+    assert fresh.marks_off and fresh.common_words_only
+    # The legacy value remains readable, but is no longer projected to captions.
+    assert not hasattr(caption_look(fresh), "introductions")
 
 
-@pytest.mark.parametrize("video", [False, True], ids=["ordinary-caption", "video-line"])
-def test_a_fresh_profile_renders_no_word_introductions(
-    qapp: QApplication, video: bool
-) -> None:
-    """The ordinary and Video painters share CaptionMarks; exercise the finished
-    line they render rather than only checking the settings-to-look mapping."""
+def test_a_fresh_profile_renders_no_word_introductions(qapp: QApplication) -> None:
+    """Exercise the finished line the painter renders rather than only
+    checking the settings-to-look mapping."""
     view = CaptionLines((APP,), Language("en"), keep=10)
     view.apply(finished("fresh", clause("有的人", "Some people")))
     learner = tools_for(ChineseDictionary(phrases_sample()), "hsk-2025")
@@ -50,12 +52,11 @@ def test_a_fresh_profile_renders_no_word_introductions(
         "fresh",
         APP,
         WindowChoices(),
-        SourceLabel("Video Player" if video else "Web Browser", "#4dd0e1"),
+        SourceLabel("Web Browser", "#4dd0e1"),
         areas=lambda: [Rect(0, 0, 1920, 1040)],
         learner=learner,
     )
     try:
-        window.set_video(video)
 
         def introductions(settings: AppSettings) -> list[tuple[object, ...]]:
             window.set_look(caption_look(settings))
@@ -68,16 +69,18 @@ def test_a_fresh_profile_renders_no_word_introductions(
         # This was 0.1.13's default. Prove the fixture is capable of showing
         # introductions, so the fresh-profile assertion detects a default
         # regression rather than passing for a caption with no eligible words.
-        assert introductions(AppSettings(marks_off=False))
-        assert introductions(AppSettings()) == []
+        shown = introductions(AppSettings(marks_off=False))
+        assert shown
+        assert introductions(AppSettings()) == shown
     finally:
         window.close()
 
 
 def test_a_file_from_before_off_existed_keeps_its_choice() -> None:
     older = AppSettings.from_stored({"common_words_only": False})
-    assert older.word_introductions is WordIntroductions.EVERY
-    assert AppSettings.from_stored({}).word_introductions is WordIntroductions.OFF
+    assert not older.marks_off and not older.common_words_only
+    fresh = AppSettings.from_stored({})
+    assert fresh.marks_off and fresh.common_words_only
 
 
 @pytest.mark.parametrize(
@@ -89,28 +92,28 @@ def test_a_file_from_before_off_existed_keeps_its_choice() -> None:
 )
 def test_a_0_1_13_explicit_choice_is_kept(name: str, choice: WordIntroductions) -> None:
     stored = json.loads((SETTINGS_FILES / name).read_text(encoding="utf-8"))
-    assert AppSettings.from_stored(stored).word_introductions is choice
+    value = AppSettings.from_stored(stored)
+    assert (value.marks_off, value.common_words_only) == (
+        choice.off,
+        choice.common_only,
+    )
 
 
-def test_the_lab_choice_is_saved_applied_and_reloaded(qapp: QApplication) -> None:
+def test_a_saved_choice_is_applied_and_reloaded(qapp: QApplication) -> None:
+    """The Lab left Settings with its eight rows (decision 0306): a choice
+    an older build's Lab saved is still applied and kept."""
     store = MemorySettingsStore()
     built = Built(store)
     try:
-        built.hub.settings.lab.introductions.choose(WordIntroductions.EVERY)
+        built.desktop.settings.update(**legacy_keys(WordIntroductions.EVERY))
         qapp.processEvents()
-        assert (
-            built.desktop.settings.value.word_introductions is WordIntroductions.EVERY
-        )
-        assert (
-            caption_look(built.desktop.settings.value).introductions
-            is WordIntroductions.EVERY
-        )
+        assert not built.desktop.settings.value.marks_off
+        assert not built.desktop.settings.value.common_words_only
+        assert not hasattr(caption_look(built.desktop.settings.value), "introductions")
         assert store.values["marks_off"] is False
         assert store.values["common_words_only"] is False
-        assert (
-            AppSettings.from_stored(store.load()).word_introductions
-            is WordIntroductions.EVERY
-        )
+        reloaded = AppSettings.from_stored(store.load())
+        assert not reloaded.marks_off and not reloaded.common_words_only
     finally:
         built.close()
 
@@ -119,25 +122,27 @@ def test_the_lab_choice_is_saved_applied_and_reloaded(qapp: QApplication) -> Non
 def test_each_choice_is_kept_and_read_back(choice: WordIntroductions) -> None:
     value = AppSettings.from_stored(
         AppSettings(
-            **introductions_changes(choice),  # type: ignore[arg-type]
+            marks_off=choice.off,
+            common_words_only=choice.common_only,
             changed=("marks_off", "common_words_only"),
         ).to_stored()
     )
-    assert value.word_introductions is choice
+    assert (value.marks_off, value.common_words_only) == (
+        choice.off,
+        choice.common_only,
+    )
 
 
 def test_off_keeps_the_cap_for_an_older_version_and_for_coming_back() -> None:
-    stored = AppSettings(**introductions_changes(WordIntroductions.OFF)).to_stored()  # type: ignore[arg-type]
+    stored = AppSettings(marks_off=True, common_words_only=True).to_stored()
     assert stored["marks_off"] is True
     assert stored["common_words_only"] is True  # an older version: a few
 
 
 def test_a_change_of_look_leaves_word_introductions_as_they_were() -> None:
-    """The caption windows' look carries the choice, and a change made from
-    the look (Settings' captions) doesn't write it: it's Learning's - Off
-    never turns itself on again (polyglotic-hq 262)."""
-    value = AppSettings(**introductions_changes(WordIntroductions.OFF))  # type: ignore[arg-type]
+    """A look change neither carries nor writes the retired choice."""
+    value = AppSettings(marks_off=True, common_words_only=True)
     look = caption_look(value)
-    assert look.introductions is WordIntroductions.OFF
+    assert not hasattr(look, "introductions")
     changes = look_settings(look)
     assert "marks_off" not in changes and "common_words_only" not in changes
