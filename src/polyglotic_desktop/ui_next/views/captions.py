@@ -46,7 +46,6 @@ from polyglotic_desktop.core.listening.display import (
     DisplayOptions,
     RowKind,
     caption_rows,
-    with_link_classes,
 )
 from polyglotic_desktop.core.listening.history import (
     Caption,
@@ -57,9 +56,7 @@ from polyglotic_desktop.core.listening.history import (
 from polyglotic_desktop.core.listening.sources import SourceId, SourceLabel
 from polyglotic_desktop.core.listening.timing import CaptionId
 from polyglotic_desktop.ports.word_breaks import WordBreaks
-from polyglotic_desktop.ports.word_classes import ClassEvidenceFor
 from polyglotic_desktop.ui_next.views.cards import CARD
-from polyglotic_desktop.ui_next.views.pour import matching_cuts
 from polyglotic_desktop.ui_next.views.scroll import Scroll
 
 DELAYS_KEPT = 512
@@ -144,14 +141,6 @@ class Line:
     model: CaptionModel | None = None
     """The caption's model (polyglotic-hq 340, `CaptionLines.set_models`):
     what the one layout composes."""
-    cuts: tuple[tuple[tuple[int, int], ...], ...] = ()
-    """By clause: where its original and its translation can both be
-    cut (`views.pour.matching_cuts`) - only when the surface pours
-    line by line (`CaptionLines.set_cuts`); empty otherwise."""
-    link_context: Caption | None = None
-    """The caption with the same endpoint classes used for marks and lookup."""
-    has_pace: bool = False
-    """This caption has a pace reading in its heading."""
 
 
 def original_utterance(line: Line) -> tuple[str, str] | None:
@@ -201,9 +190,6 @@ class Labels:
     respoken: str = ""
     show_time: bool = False
     """Caption panels use a local time and announce a source only on change."""
-    pace: Callable[[int], str] | None = None
-    show_info: bool = True
-    """When False, hides the entire header line above each caption."""
     own_source: SourceId | None = None
     """The window's own source: left out of caption headers (the title bar names it)."""
 
@@ -215,8 +201,6 @@ class Labels:
     ) -> tuple[str, str]:
         """The label's text and colour for `caption`; `took`: its delay, if
         known; `before`: the caption above it, if any."""
-        if not self.show_info:
-            return "", ""
         parts = []
         color = ""
         source = self.sources.get(caption.source_id)
@@ -256,16 +240,12 @@ class Labels:
             named = heard != was or gap > NAMED_AGAIN_SEC
         if named and self.spoken is not None:
             parts.append(self.spoken(heard))
-        pace = None if self.pace is None else caption.pace_wpm
-        show_time = self.show_time or pace is not None
-        if show_time:
+        if self.show_time:
             parts.append(caption.started_at.astimezone().strftime("%H:%M"))
-        if self.pace is not None and pace is not None:
-            parts.append(self.pace(pace))
         if self.delay is not None and took is not None:
             parts.append(self.delay(took))
-        if show_time:
-            return " · ".join(parts), "" if self.show_time else color
+        if self.show_time:
+            return " · ".join(parts), ""
         return "  ".join(parts), color
 
 
@@ -277,7 +257,6 @@ class LineDisplay:
     second: Language | None
     options: DisplayOptions
     labels: Labels
-    cuts: bool
     models: bool
 
 
@@ -298,7 +277,6 @@ class CaptionLines:
         text_size: float = 1.0,
         labels: Labels | None = None,
         finished_only: bool = False,
-        cuts: bool = False,
         clock: Callable[[], datetime] | None = None,
         sizes: tuple[float, float] = TEXT_SIZES,
     ) -> None:
@@ -331,7 +309,6 @@ class CaptionLines:
             second,
             options or DisplayOptions(),
             labels or Labels(),
-            cuts,
             models=False,
         )
         self._text_size = _clamped(text_size, sizes)
@@ -347,7 +324,6 @@ class CaptionLines:
         """How long each caption's latest update took to show - its own
         speech's only (`CaptionUpdate.times`); the newest `DELAYS_KEPT`."""
         self._history_version = self._history.version
-        self.class_evidence: ClassEvidenceFor | None = None
 
     # -- what shows -----------------------------------------------------------------
 
@@ -362,13 +338,7 @@ class CaptionLines:
         """The caption a line shows, by the line's key: its clauses in every
         language, for a lookup's context line."""
         found = self._built.get(key)
-        return (found[1].link_context or found[0]) if found else None
-
-    def refresh_link_classes(self) -> bool:
-        """Refresh displayed endpoint evidence after a dictionary change."""
-        return self.class_evidence is not None and self._rebuild(
-            everything=False, reclassify=True
-        )
+        return found[0] if found else None
 
     @property
     def target(self) -> Language | None:
@@ -407,9 +377,7 @@ class CaptionLines:
 
     # -- from the session ----------------------------------------------------------
 
-    def apply(
-        self, update: CaptionUpdate, *, hold_live_translation: bool = False
-    ) -> bool:
+    def apply(self, update: CaptionUpdate) -> bool:
         """A caption update; True if what shows changed. Other sources'
         updates are ignored."""
         if update.source_id not in self.sources:
@@ -419,9 +387,7 @@ class CaptionLines:
             self._delays[update.caption_id] = took
             while len(self._delays) > DELAYS_KEPT:
                 del self._delays[next(iter(self._delays))]
-        change = self._history.apply_change(
-            update, hold_live_translation=hold_live_translation
-        )
+        change = self._history.apply_change(update)
         return self._history_changed(change)
 
     def use_checked(
@@ -465,12 +431,6 @@ class CaptionLines:
 
     def set_options(self, options: DisplayOptions) -> None:
         self.set_display(replace(self._display, options=options))
-
-    def set_cuts(self, on: bool) -> None:
-        """Whether each line says where its clauses and their translations
-        can both be cut (`Line.cuts`): for a surface that pours them line
-        by line (the Lab's, polyglotic-hq 309)."""
-        self.set_display(replace(self._display, cuts=on))
 
     def set_models(self, on: bool) -> None:
         """Whether each line carries its caption's model, for a surface
@@ -630,7 +590,7 @@ class CaptionLines:
         )
         return found[1] != line
 
-    def _rebuild(self, everything: bool, *, reclassify: bool = False) -> bool:
+    def _rebuild(self, everything: bool) -> bool:
         """The lines from the history's captions: a caption's line is
         reused while the caption is the same version (and, unless
         `everything`, the language and options are unchanged). False if no
@@ -644,11 +604,7 @@ class CaptionLines:
                 continue
             found = None if everything else self._built.get(caption.key)
             above_source = above.source_id if above is not None else None
-            line = (
-                found[1]
-                if found is not None and found[0] is caption and not reclassify
-                else None
-            )
+            line = found[1] if found is not None and found[0] is caption else None
             if (
                 line is not None
                 and found is not None
@@ -677,8 +633,6 @@ class CaptionLines:
                     line = self._line(caption, *label)
                 elif (line.label, line.label_color) != label:
                     line = replace(line, label=label[0], label_color=label[1])
-            if reclassify and found is not None and line == found[1]:
-                line = found[1]
             above = caption
             built[caption.key] = (caption, line, above_source)
             lines.append(line)
@@ -695,34 +649,23 @@ class CaptionLines:
 
     def _line(self, caption: Caption, label: str, color: str) -> Line:
         display = self._display
-        contextual = (
-            with_link_classes(
-                caption, display.target, display.second, self.class_evidence
-            )
-            if display.target is not None and self.class_evidence is not None
-            else caption
-        )
         if display.target is None:  # captions only: each clause's original
             options = replace(display.options, show_original=True)
             rows = caption_rows(caption, _NO_TRANSLATION, None, options)
         else:
             rows = caption_rows(
-                contextual, display.target, display.second, display.options
+                caption, display.target, display.second, display.options
             )
         model = None
         if display.models:
             before = self._built.get(caption.key)
             same_languages = self._modelled == (display.target, display.second)
             old = before[1].model if before is not None and same_languages else None
-            if (
-                before is not None
-                and (before[1].link_context or before[0]) == contextual
-                and old is not None
-            ):
+            if before is not None and before[0] == caption and old is not None:
                 model = old  # the same caption: a label or an option changed
             else:
                 model = caption_model(
-                    contextual,
+                    caption,
                     display.target,
                     display.second,
                     old,
@@ -744,49 +687,7 @@ class CaptionLines:
             or ((caption.language,) if caption.language else ()),
             checked=caption.checked,
             model=model,
-            cuts=_cuts(caption, rows, model) if display.cuts else (),
-            link_context=contextual if contextual is not caption else None,
-            has_pace=(
-                display.labels.show_info
-                and display.labels.pace is not None
-                and caption.pace_wpm is not None
-            ),
         )
-
-
-def _cuts(
-    caption: Caption, rows: Sequence[CaptionRow], model: CaptionModel | None = None
-) -> tuple[tuple[tuple[int, int], ...], ...]:
-    """By clause, where a settled clause shown with its translation can be
-    cut in both (`matching_cuts`, from its word links - whether or not
-    they're drawn)."""
-    originals = {row.clause for row in rows if row.kind is RowKind.ORIGINAL}
-    found: list[tuple[tuple[int, int], ...]] = [()] * len(caption.clauses)
-    last = len(caption.clauses) - 1
-    for row in rows:
-        n = row.clause
-        if (
-            row.kind is not RowKind.TRANSLATION
-            or n not in originals
-            or row.language is None
-            or (caption.live and n == last)
-        ):
-            continue
-        if (
-            model is not None
-            and row.language == row.target
-            and row.text == model.clauses[n].translation
-        ):
-            # The one layout already matched these same texts and word links.
-            found[n] = model.clauses[n].cuts
-            continue
-        clause = caption.clauses[n]
-        links = [
-            (link.original, link.translation)
-            for link in clause.links.get(row.language, ())
-        ]
-        found[n] = matching_cuts(clause.original, row.text, links)
-    return tuple(found)
 
 
 def _same(a: Sequence[Line], b: Sequence[Line]) -> bool:

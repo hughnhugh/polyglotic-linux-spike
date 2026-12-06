@@ -7,12 +7,11 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QEnterEvent, QKeySequence, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionSlider
-from tests.ui_next.made_up import finished_updates
 from tests.ui_next.test_caption_window import window_of
 
 from polyglotic_desktop.core.listening.display import LongLines
 from polyglotic_desktop.ui_next import caption_window as caption_window_module
-from polyglotic_desktop.ui_next import help_page, hotkeys_card
+from polyglotic_desktop.ui_next import hotkeys_card
 from polyglotic_desktop.ui_next.caption_surface import PAD
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow
 from polyglotic_desktop.ui_next.joined_window import JoinedWindow
@@ -271,7 +270,7 @@ def test_shortcuts_and_scrollbar_work_with_long_lines_modes(
 ) -> None:
     window = window_of(qapp, captions=25)
     try:
-        window.set_presets(replace(window.preset_menu, long_lines=choice))
+        window.set_line_choices(replace(window.line_choices, long_lines=choice))
         _paint(window)
         first_key = window.view.lines[0].key
 
@@ -288,44 +287,6 @@ def test_shortcuts_and_scrollbar_work_with_long_lines_modes(
         assert window.view.scroll.following
 
         QTest.keyClick(window, Qt.Key.Key_Home)
-        _paint(window)
-        assert not window.view.scroll.following
-        assert window.canvas.placed and window.canvas.placed[0][0].key == first_key
-    finally:
-        window.close()
-
-
-def test_shortcuts_and_scrollbar_work_in_video_mode(qapp: QApplication) -> None:
-    window = window_of(qapp, captions=0)
-    clock = _Clock(10.0)
-    window.clock = clock
-    try:
-        window.set_video(True)
-        for update in finished_updates(20):
-            window.receive(update)
-            clock.now += 2.0
-            window.grab()
-        for _ in range(40):
-            clock.now += 1.0
-            window.grab()
-        _paint(window)
-        first_key = window.canvas._lines()[0].key
-        assert first_key not in {line.key for line, _, _ in window.canvas.placed}
-
-        _wheel(window, 120)
-        _paint(window)
-        assert not window.view.scroll.following
-        assert window.scroll_bar.isVisible() and window.scroll_bar.maximum() > 0
-
-        window.scroll_bar.setValue(0)
-        _paint(window)
-        assert window.canvas.placed and window.canvas.placed[0][0].key == first_key
-
-        QTest.keyClick(window, Qt.Key.Key_End, Qt.KeyboardModifier.ControlModifier)
-        _paint(window)
-        assert window.view.scroll.following
-
-        QTest.keyClick(window, Qt.Key.Key_Home, Qt.KeyboardModifier.ControlModifier)
         _paint(window)
         assert not window.view.scroll.following
         assert window.canvas.placed and window.canvas.placed[0][0].key == first_key
@@ -355,8 +316,3 @@ def test_shortcuts_are_listed_in_help_and_hotkeys_settings(qapp: QApplication) -
             assert QKeySequence.fromString(
                 label, QKeySequence.SequenceFormat.NativeText
             ) == QKeySequence(sequence)
-
-    # Listed in Help even when global hotkeys are disabled (preview builds).
-    topics = dict(help_page.set_up(()))
-    caption_help = topics["Move, lock and resize caption windows"]
-    assert "Home" in caption_help and "End" in caption_help

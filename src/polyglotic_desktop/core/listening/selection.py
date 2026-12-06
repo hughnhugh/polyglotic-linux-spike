@@ -71,17 +71,6 @@ class Selection:
     anchor: Place
     focus: Place
 
-    @property
-    def one_clause(self) -> bool:
-        """Within one clause's text on one side: a phrase - what a lookup
-        can be made of."""
-        a, b = self.anchor, self.focus
-        return (a.caption, a.clause, a.side) == (b.caption, b.clause, b.side)
-
-    @property
-    def both_sides(self) -> bool:
-        return self.anchor.side is not self.focus.side
-
 
 def selected(
     captions: Sequence[CaptionText], selection: Selection

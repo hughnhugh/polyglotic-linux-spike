@@ -2,6 +2,8 @@
 section 6): new words up to about the next band, about 5% of a caption's
 words and 2 per line, the most heard and commonest first, never names."""
 
+from collections.abc import Callable
+
 from tests.learning.fakes import facts
 
 from polyglotic_desktop.core.learning.highlights import (
@@ -9,12 +11,24 @@ from polyglotic_desktop.core.learning.highlights import (
     caption_cap,
     unfamiliar_words,
 )
-from polyglotic_desktop.core.learning.levels import UNLIMITED, KnownLine, WindowSize
-from polyglotic_desktop.core.learning.statuses import estimated_status
-from polyglotic_desktop.core.shared import EntryFacts, EntryId, Level, WordInLine
+from polyglotic_desktop.core.learning.knowing import WordKnowledge
+from polyglotic_desktop.core.learning.levels import KnownLine
+from polyglotic_desktop.core.shared import (
+    EntryFacts,
+    EntryId,
+    Level,
+    WordInLine,
+    WordStatus,
+)
 
 LINE = KnownLine.picked(Level("hsk-2025", 2))
 WINDOW = LINE.window()
+
+
+def status(line: KnownLine) -> Callable[[EntryFacts], WordStatus]:
+    """Each word's status for a learner with `line` and no word of their
+    own (`WordKnowledge.status`)."""
+    return WordKnowledge(lambda _: None, lambda: line, line).status
 
 
 def line_of(*entries: EntryFacts) -> list[WordInLine]:
@@ -29,7 +43,7 @@ def shown(
     counts = heard or {}
     result = unfamiliar_words(
         lines,
-        lambda f: estimated_status(f, LINE),
+        status(LINE),
         WINDOW,
         lambda entry_id: counts.get(entry_id.removeprefix("test:"), 0),
         common_only,
@@ -80,7 +94,7 @@ def test_a_word_set_new_by_the_learner_shows_even_if_easy() -> None:
     easy = facts("easy-but-new", level=1)
     result = unfamiliar_words(
         [line_of(*known(5), easy)],
-        lambda f: estimated_status(f, None if f == easy else LINE),
+        lambda f: WordStatus.NEW if f == easy else status(LINE)(f),
         WINDOW,
         lambda entry_id: 0,
         True,
@@ -88,15 +102,13 @@ def test_a_word_set_new_by_the_learner_shows_even_if_easy() -> None:
     assert [w.entry.entry_id for w in result[0]] == [EntryId("test:easy-but-new")]
 
 
-def in_words(
-    line: list[WordInLine], known: int, size: WindowSize | None, common_only: bool
-) -> list[str]:
+def in_words(line: list[WordInLine], known: int, common_only: bool) -> list[str]:
     """What a learner who knows `known` words is shown of `line`."""
     said = KnownLine.words(known)
     result = unfamiliar_words(
         [line],
-        lambda f: estimated_status(f, said),
-        said.window(size),
+        status(said),
+        said.window(),
         lambda entry_id: 0,
         common_only,
     )
@@ -114,24 +126,10 @@ def test_a_line_in_words_points_out_the_learning_window_and_never_rarer_words() 
         facts("no-rank", level=None, rank=None),
         facts("Zhang", level=None, rank=1500, is_name=True),
     )
-    assert in_words(line, 1000, None, common_only=False) == ["just-past", "window-end"]
-    assert in_words(line, 1000, None, common_only=True) == ["just-past"]  # the cap
-    # the window's size is the learner's: 500 ends before 2,000, 2,000 takes 2,001
-    assert in_words(line, 1000, 500, common_only=False) == ["just-past"]
-    assert in_words(line, 1000, 2000, common_only=False) == [
-        "just-past", "window-end", "rarer",
-    ]  # fmt: skip
+    assert in_words(line, 1000, common_only=False) == ["just-past", "window-end"]
+    assert in_words(line, 1000, common_only=True) == ["just-past"]  # the cap
     # the line moved: what was the window is known
-    assert in_words(line, 2000, None, common_only=False) == ["rarer"]
-    # a size of the learner's own, and unlimited: every new word past the
-    # line, the unranked too - and the cap still holds a few (decision 0144)
-    assert in_words(line, 1000, 1001, common_only=False) == [
-        "just-past", "window-end", "rarer",
-    ]  # fmt: skip
-    assert in_words(line, 1000, UNLIMITED, common_only=False) == [
-        "just-past", "window-end", "rarer", "no-rank",
-    ]  # fmt: skip
-    assert in_words(line, 1000, UNLIMITED, common_only=True) == ["just-past"]
+    assert in_words(line, 2000, common_only=False) == ["rarer"]
 
 
 def test_a_syllabus_word_is_placed_by_its_level_when_its_rank_is_rarer() -> None:
@@ -140,9 +138,9 @@ def test_a_syllabus_word_is_placed_by_its_level_when_its_rank_is_rarer() -> None
     thanks = facts("thanks", level=1, rank=6361, level_words=300)
     news = facts("news-word", level=None, rank=250)
     line = line_of(thanks, news)
-    assert in_words(line, 1000, None, common_only=False) == []
-    assert in_words(line, 200, None, common_only=False) == ["thanks", "news-word"]
-    assert in_words(line, 260, 100, common_only=False) == ["thanks"]
+    assert in_words(line, 1000, common_only=False) == []
+    assert in_words(line, 200, common_only=False) == ["thanks", "news-word"]
+    assert in_words(line, 260, common_only=False) == ["thanks"]
 
 
 def test_word_introductions_are_kept_as_off_and_common_words_only() -> None:
@@ -158,15 +156,13 @@ def test_word_introductions_are_kept_as_off_and_common_words_only() -> None:
 
 
 def test_a_number_in_numerals_is_never_pointed_out() -> None:
-    """二十 and 十五 were dotted as new at a big window and at Unlimited
-    (polyglotic-hq 351): the frequency list ranks them as rare written
+    """二十 and 十五 were dotted as new at a big window (polyglotic-hq 351): the frequency list ranks them as rare written
     forms (5,165th and 3,172nd), numbers being mostly written in digits."""
     twenty = EntryFacts(EntryId("test:二十"), None, 5165, False, is_number=True)
     fifteen = EntryFacts(EntryId("test:十五"), None, 3172, False, is_number=True)
     rare = facts("rare", level=None, rank=3500)
     line = line_of(twenty, fifteen, rare)
-    for size in (5000, UNLIMITED):
-        for common_only in (True, False):
-            assert in_words(line, 3000, size, common_only) == ["rare"]
+    for common_only in (True, False):
+        assert in_words(line, 3000, common_only) == ["rare"]
     # a line kept as a level shows every new word - but a number isn't new
     assert shown([line], common_only=False) == [["rare"]]

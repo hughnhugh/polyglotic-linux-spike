@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from enum import StrEnum
 
-from polyglotic_desktop.core.listening.captions import CaptionUpdate, Language
+from polyglotic_desktop.core.listening.captions import CaptionUpdate
 from polyglotic_desktop.core.listening.history import is_cjk, join_text
 from polyglotic_desktop.core.listening.sources import TYPE_THEIRS, Source
 from polyglotic_desktop.core.shared.tunables import tunable
@@ -35,28 +35,23 @@ PORTAL_POLL_SEC = tunable(
 
 
 class TypeWhat(StrEnum):
+    """What Type theirs typed (`type_what`): only the original now; the
+    value stays so old files load (1663 U4)."""
+
     ORIGINAL = "original"
     TRANSLATION = "translation"
 
 
-def theirs_text(update: CaptionUpdate, target: Language | None) -> str:
-    """Join the finished caption's clauses using the selected output language."""
-    return _typing_text(
-        (clause.translations.get(target) or clause.original)
-        if target is not None and clause.written_in.get(target, target) == target
-        else clause.original
-        for clause in update.clauses
-    )
+def theirs_text(update: CaptionUpdate) -> str:
+    """The finished caption's clauses as said, joined: never a translation
+    (`TypeWhat.TRANSLATION` in a file is read as the original, 1663 U4)."""
+    return _typing_text(clause.original for clause in update.clauses)
 
 
-def shown_text(updates: tuple[CaptionUpdate, ...], target: Language | None) -> str:
-    """Type the window's original or its displayed translation for each clause."""
+def shown_text(updates: tuple[CaptionUpdate, ...]) -> str:
+    """The held captions' clauses as said, joined."""
     return _typing_text(
-        (clause.translations.get(target) or clause.original)
-        if target is not None
-        else clause.original
-        for update in updates
-        for clause in update.clauses
+        clause.original for update in updates for clause in update.clauses
     )
 
 

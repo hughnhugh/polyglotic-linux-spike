@@ -6,12 +6,15 @@ the interface thread only enqueues. The microphone is an ordinary source.
 
 from __future__ import annotations
 
+import json
 import queue
 import threading
 import time
 import uuid
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import Future
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -26,7 +29,12 @@ from polyglotic_desktop.core.history import (
 from polyglotic_desktop.core.listening.captions import CaptionUpdate
 from polyglotic_desktop.core.listening.sources import DICTATION, MIC, SourceId
 from polyglotic_desktop.ports.capture import PlayingApp, SourceCategory
-from polyglotic_desktop.ports.history import LineRef, SessionHeader, SessionLine
+from polyglotic_desktop.ports.history import (
+    LineRef,
+    SessionHeader,
+    SessionLine,
+    SessionRecording,
+)
 
 HISTORY_ENABLED_DEFAULT = False
 WRITE_BATCH_LINES = 50
@@ -68,7 +76,9 @@ class _Finished:
     header: SessionHeader
     number: int
     at: datetime
-    clauses: tuple[tuple[str, str], ...]
+    update: CaptionUpdate
+    clock_origin: float
+    by_you: bool
 
 
 @dataclass(slots=True)
@@ -89,6 +99,11 @@ class _RetentionChange:
 
 
 @dataclass(slots=True)
+class _KeepExisting:
+    result: Future[bool]
+
+
+@dataclass(slots=True)
 class _Maintain:
     done: threading.Event
 
@@ -99,12 +114,61 @@ class _Flush:
 
 
 type _Op = (
-    _Write | _Finished | _End | _Delete | _RetentionChange | _Maintain | _Flush | None
+    _Write
+    | _Finished
+    | _End
+    | _Delete
+    | _RetentionChange
+    | _KeepExisting
+    | _Maintain
+    | _Flush
+    | None
 )
 
 
 def _stored(finished: _Finished) -> _Write:
     """Do the representation work that SQLite needs, off the live path."""
+    update = finished.update
+    originals: list[str] = []
+    translations: list[str] = []
+    words: list[dict[str, object]] = []
+    links: list[dict[str, object]] = []
+    original_offset = translation_offset = 0
+    for clause in update.clauses:
+        translation = next(iter(clause.translations.values()), "")
+        target = next(iter(clause.translations), None)
+        originals.append(clause.original)
+        translations.append(translation)
+        words.extend(
+            {
+                "original": [
+                    word.original[0] + original_offset,
+                    word.original[1] + original_offset,
+                ],
+                "start_ms": round((word.start - finished.clock_origin) * 1000),
+                "end_ms": round((word.end - finished.clock_origin) * 1000),
+            }
+            for word in clause.words
+        )
+        if target is not None:
+            links.extend(
+                {
+                    "original": [
+                        link.original[0] + original_offset,
+                        link.original[1] + original_offset,
+                    ],
+                    "translation": [
+                        link.translation[0] + translation_offset,
+                        link.translation[1] + translation_offset,
+                    ],
+                    "key": link.key,
+                    "confidence": link.confidence,
+                }
+                for link in clause.links.get(target, ())
+            )
+        original_offset += len(clause.original)
+        translation_offset += len(translation)
+    times = update.times
     return _Write(
         finished.header,
         [
@@ -112,8 +176,23 @@ def _stored(finished: _Finished) -> _Write:
                 finished.header.id,
                 finished.number,
                 finished.at.isoformat(),
-                "".join(original for original, _translation in finished.clauses),
-                "".join(translation for _original, translation in finished.clauses),
+                "".join(originals),
+                "".join(translations),
+                spoken_language=str(update.language or ""),
+                by_you=finished.by_you,
+                source_id=str(update.source_id),
+                start_ms=(
+                    round((times.speech_start - finished.clock_origin) * 1000)
+                    if times
+                    else None
+                ),
+                end_ms=(
+                    round((times.speech_end - finished.clock_origin) * 1000)
+                    if times
+                    else None
+                ),
+                words_json=json.dumps(words, separators=(",", ":")),
+                links_json=json.dumps(links, separators=(",", ":")),
             )
         ],
     )
@@ -141,6 +220,7 @@ class _Store(Protocol):
     def discard_session_lines(self, session_id: str) -> None: ...
     def sweep(self, now: datetime) -> None: ...
     def set_retention(self, rules: Retention, now: datetime) -> None: ...
+    def set_all_sessions_kept(self) -> bool: ...
     def close(self) -> None: ...
     def index_search_chunk(self) -> bool: ...
 
@@ -183,14 +263,14 @@ class SessionRecorder:
         number: int,
         at: datetime,
         update: CaptionUpdate,
+        clock_origin: float,
+        by_you: bool,
     ) -> None:
         """Queue an immutable caption snapshot; join it on the worker."""
         if self.enabled:
-            clauses = tuple(
-                (clause.original, next(iter(clause.translations.values()), ""))
-                for clause in update.clauses
+            self._queue.put_nowait(
+                _Finished(header, number, at, deepcopy(update), clock_origin, by_you)
             )
-            self._queue.put_nowait(_Finished(header, number, at, clauses))
 
     def write(
         self,
@@ -230,9 +310,19 @@ class SessionRecorder:
 
     def set_retention(self, rules: Retention) -> None:
         """Apply a learner's changed retention choice on the storage thread."""
+        self.queue_retention(rules).wait(5)
+
+    def queue_retention(self, rules: Retention) -> threading.Event:
+        """Queue changed rules without holding up the interface thread."""
         done = threading.Event()
         self._queue.put(_RetentionChange(rules, done))
-        done.wait(5)
+        return done
+
+    def keep_existing(self) -> Future[bool]:
+        """Queue one archive-wide transaction behind all earlier writes."""
+        result: Future[bool] = Future()
+        self._queue.put(_KeepExisting(result))
+        return result
 
     def close(self) -> None:
         self._queue.put(None)
@@ -316,6 +406,10 @@ class SessionRecorder:
                     store.set_retention(item.rules, self._clock())
                     added.clear()
                 item.done.set()
+            elif isinstance(item, _KeepExisting):
+                if item.result.set_running_or_notify_cancel():
+                    kept = bool(store is not None and store.set_all_sessions_kept())
+                    item.result.set_result(kept)
             elif isinstance(item, _Maintain):
                 last_sweep = self._sweep_if_due(store, last_sweep, added)
                 item.done.set()
@@ -356,6 +450,14 @@ class _Line:
     languages: str
 
 
+@dataclass(frozen=True, slots=True)
+class SessionClockOrigin:
+    """The shared start of History and recording session-relative times."""
+
+    monotonic_s: float
+    wall_at: str
+
+
 class CaptionArchiveSubscription:
     """Finished captions into ordinary per-source sessions."""
 
@@ -364,10 +466,15 @@ class CaptionArchiveSubscription:
         recorder: SessionRecorder,
         now: Callable[[], datetime],
         rules: Retention,
+        perf_clock: Callable[[], float] = time.perf_counter,
+        recording: SessionRecording | None = None,
     ) -> None:
         self.recorder = recorder
         self._now = now
         self._rules = rules
+        self._perf_clock = perf_clock
+        self._recording = recording
+        self.clock_origin = self._new_clock_origin()
         self.describe: Callable[[str], SourceFacts] = lambda _source_id: SourceFacts(
             AppFacts(AppCategory.OTHER)
         )
@@ -375,6 +482,31 @@ class CaptionArchiveSubscription:
         self._written: dict[str, int] = {}
         self._never_kept = False
         self._lines: dict[str, LineRef] = {}
+        self._reserved_ids: dict[str, str] = {}
+        self.session_origin: float | None = None
+
+    def begin_listening(self, origin: float) -> None:
+        """Set the monotonic epoch shared by History and session audio.
+
+        History's line and word times count from ``clock_origin``, so it moves
+        to the same instant. A session already open keeps the epoch its lines
+        were written against, and recording adopts that one instead.
+        """
+        if self.session_origin is not None:
+            return
+        if not self._sessions:
+            self.clock_origin = SessionClockOrigin(origin, self._now().isoformat())
+        self.session_origin = self.clock_origin.monotonic_s
+
+    def session_id_for(self, source_id: str) -> str:
+        """History identity to use before this source's first finished caption."""
+        header = self._sessions.get(source_id)
+        if header is not None:
+            return header.id
+        return self._reserved_ids.setdefault(source_id, str(uuid.uuid4()))
+
+    def _new_clock_origin(self) -> SessionClockOrigin:
+        return SessionClockOrigin(self._perf_clock(), self._now().isoformat())
 
     def line_for(self, caption_key: object) -> LineRef | None:
         """The archive identity assigned when this caption finished."""
@@ -394,7 +526,7 @@ class CaptionArchiveSubscription:
         if header is None:
             category = AppCategory.MICROPHONE if facts.mine else facts.app.category
             header = SessionHeader(
-                str(uuid.uuid4()),
+                self._reserved_ids.pop(source_id, str(uuid.uuid4())),
                 now.isoformat(),
                 None,
                 category.value,
@@ -403,9 +535,12 @@ class CaptionArchiveSubscription:
                 "",
                 "",
                 False,
+                clock_origin_at=self.clock_origin.wall_at,
             )
             self._sessions[source_id] = header
             self._written[source_id] = 0
+            if self._recording is not None:
+                self._recording.adopt_session(source_id, header.id)
         self._written[source_id] += 1
         number = self._written[source_id]
         reference = LineRef(header.id, number)
@@ -417,7 +552,9 @@ class CaptionArchiveSubscription:
         ):
             if caption_id is not None:
                 self._lines[str(caption_id)] = reference
-        self.recorder.finished_caption(header, number, now, update)
+        self.recorder.finished_caption(
+            header, number, now, update, self.clock_origin.monotonic_s, facts.mine
+        )
 
     def tick(self) -> None:
         """History writes on its worker; there is no interface-thread due work."""
@@ -425,6 +562,10 @@ class CaptionArchiveSubscription:
     def set_retention(self, rules: Retention) -> None:
         self._rules = rules
         self.recorder.set_retention(rules)
+
+    def queue_retention(self, rules: Retention) -> None:
+        self._rules = rules
+        self.recorder.queue_retention(rules)
 
     def close(self) -> None:
         ended_at = self._now().isoformat()
@@ -452,13 +593,25 @@ class CaptionArchiveSubscription:
             ids, sum(self._written.values()), self._never_kept, games
         )
         self._sessions.clear()
+        self._reserved_ids.clear()
         self._written.clear()
         self._never_kept = False
+        self.clock_origin = self._new_clock_origin()
+        self.session_origin = None
         return result
 
     def delete_session(self, session_id: str) -> None:
         """Queue an end card's final Don't keep choice."""
         self.recorder.delete(session_id)
+
+
+def begin_history_listening(
+    history: CaptionArchiveSubscription | None,
+    clock: Callable[[], float] = time.perf_counter,
+) -> None:
+    """Give History and session recording the listening session's one epoch."""
+    if history is not None:
+        history.begin_listening(clock())
 
 
 def _app_category(category: SourceCategory) -> AppCategory:
@@ -516,10 +669,14 @@ def caption_archive(
     rules: Retention,
     now: Callable[[], datetime],
     enabled: bool,
+    perf_clock: Callable[[], float] = time.perf_counter,
+    recording: SessionRecording | None = None,
 ) -> CaptionArchiveSubscription | None:
     """Compose the hidden feature; off means no worker, file, or subscription."""
 
     if not enabled:
         return None
     recorder = sqlite_recorder(store_factory, now=now, enabled=True)
-    return CaptionArchiveSubscription(recorder, now, rules)
+    return CaptionArchiveSubscription(
+        recorder, now, rules, perf_clock, recording=recording
+    )

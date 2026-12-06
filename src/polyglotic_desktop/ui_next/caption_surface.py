@@ -76,8 +76,7 @@ class CaptionSurface(QWidget):
         return max(1.0, self.height() - 2.0 * PAD)
 
     def ink_for(self, line: Line) -> Ink:
-        """The ink `line` is drawn in: the surface's (a preview's older
-        caption steps back, `caption_preview`)."""
+        """The ink `line` is drawn in: the surface's."""
         return self.ink
 
     # -- events -----------------------------------------------------------------------

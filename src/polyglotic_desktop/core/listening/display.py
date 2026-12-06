@@ -71,7 +71,7 @@ from polyglotic_desktop.core.listening.established import (
 )
 from polyglotic_desktop.core.listening.history import Caption
 from polyglotic_desktop.core.listening.sources import SourceId
-from polyglotic_desktop.ports.word_classes import ClassEvidenceFor
+from polyglotic_desktop.core.shared.language_rules import LANGUAGES, primary
 
 LIVE_TRAIL = " …"
 """How a live caption's last row ends: the speech is still going on."""
@@ -169,8 +169,11 @@ class JapaneseReading(StrEnum):
     OFF = "off"
 
 
-READING_LANGUAGES = ("zh", "yue", "ja", "en", "ru", "ko", "hi")
-"""The languages a reading line can be put over (decision 0155): Chinese,
+READING_LANGUAGES = tuple(
+    dict.fromkeys(primary(code) for code, rules in LANGUAGES.items() if rules.reading)
+)
+"""The languages a reading line can be put over (decision 0155), each by
+the table's row with a reading line (`language_rules.ReadingLine`): Chinese,
 read in pinyin (or zhuyin), Cantonese, read in Jyutping (decision 0160;
 the user, 2026-11-17: "the same level as pinyin and zhuyin"), Japanese,
 in furigana, English, respelled as it sounds (KAY-oss; polyglotic-hq
@@ -269,83 +272,6 @@ def translation_shown(
                 text, clause.written_in.get(second) or second, second
             )
     return None
-
-
-def with_link_classes(
-    caption: Caption,
-    target: Language,
-    second: Language | None,
-    evidence_for: ClassEvidenceFor,
-) -> Caption:
-    """Resolve each finished clause once, before links are grouped or filtered."""
-    clauses = []
-    for n, clause in enumerate(caption.clauses):
-        shown = translation_shown(clause, caption.language, target, second)
-        if shown is None or (caption.live and n == len(caption.clauses) - 1):
-            clauses.append(clause)
-            continue
-        links = clause.links.get(shown.target, ())
-        valid = [
-            link
-            for link in links
-            if _fits(link.original, len(clause.original))
-            and _fits(link.translation, len(shown.text))
-        ]
-        original = (
-            _resolved_classes(
-                clause.original, caption.language, valid, evidence_for, translated=False
-            )
-            if caption.language is not None and len(caption.languages_heard) <= 1
-            else {}
-        )
-        translated = _resolved_classes(
-            shown.text, shown.language, valid, evidence_for, translated=True
-        )
-        if original or translated:
-            classes = tuple(
-                replace(
-                    link,
-                    original_pos=original.get(link.original, link.original_pos),
-                    translation_pos=translated.get(
-                        link.translation, link.translation_pos
-                    ),
-                )
-                for link in links
-            )
-            if classes != links:
-                clause = replace(clause, links={**clause.links, shown.target: classes})
-        clauses.append(clause)
-    return (
-        replace(caption, clauses=tuple(clauses))
-        if tuple(clauses) != caption.clauses
-        else caption
-    )
-
-
-def _resolved_classes(
-    text: str,
-    language: Language,
-    links: Sequence[WordLink],
-    evidence_for: ClassEvidenceFor,
-    *,
-    translated: bool,
-) -> dict[Span, WordClass | None]:
-    choices: dict[Span, set[WordClass | None]] = {}
-    for link in links:
-        span, pos = (
-            (link.translation, link.translation_pos)
-            if translated
-            else (link.original, link.original_pos)
-        )
-        choices.setdefault(span, set()).add(pos)
-    return (
-        {
-            span: evidence.resolve(_agreed_class(choices[span]))
-            for span, evidence in evidence_for(text, language, choices.keys()).items()
-        }
-        if choices
-        else {}
-    )
 
 
 def caption_rows(
