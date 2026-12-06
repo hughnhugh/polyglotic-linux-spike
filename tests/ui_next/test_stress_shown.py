@@ -173,7 +173,7 @@ def test_its_own_switch_shares_the_scripts_choices(qapp: QApplication) -> None:
     MADE.append(panel)
     panel.russian.click()
     assert view.value.reading_lines == ("ru",)
-    assert panel.reading_over.isEnabled() and not panel.respelling_over.isEnabled()
+    assert not panel.reading_system.isEnabled()  # pinyin's or zhuyin isn't its
 
 
 def test_the_switch_is_saved() -> None:

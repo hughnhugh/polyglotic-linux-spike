@@ -231,12 +231,7 @@ def measure(
         look,
         reading_lines=("zh",) if readings else (),
         word_links=WordLinks.ARROWS if options.get("arrows") else look.word_links,
-        lab=replace(
-            look.lab,
-            own_right=options.get("own_right", True),
-            arrival_gap=0,
-            line_gap=0,
-        ),
+        lab=replace(look.lab, own_right=options.get("own_right", True)),
     )
     window = window_of(qapp, captions=0, look=look, show_mic=True)
     try:
@@ -247,13 +242,11 @@ def measure(
         window.clock = lambda: now
         note = window._note_arrivals
 
-        def old_reflow(*, revealed_line: bool = False) -> None:
-            if not revealed_line and window._known == {
-                ln.key for ln in window.canvas.lines_in_view()
-            }:
+        def old_reflow() -> None:
+            if window._known == {ln.key for ln in window.canvas.lines_in_view()}:
                 window.canvas.at_rest = window.canvas.rest_rows()
                 return
-            note(revealed_line=revealed_line)
+            note()
 
         events = iter(replay["events"])
         event = next(events, None)

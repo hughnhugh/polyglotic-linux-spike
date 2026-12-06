@@ -33,7 +33,7 @@ from polyglotic_desktop.core.listening.type_theirs import (
     shown_text,
     theirs_text,
 )
-from polyglotic_desktop.main import QtListener, listening_settings, typed_target
+from polyglotic_desktop.main import QtListener, listening_settings
 from polyglotic_desktop.ports.capture import SourceCategory
 from polyglotic_desktop.ui.dictation import Dictating, HeldCaptions
 from polyglotic_desktop.ui.settings import AppSettings, Settings
@@ -49,17 +49,18 @@ def test_speaker_source_detects_language_and_translates_only_when_requested() ->
     assert settings.targets_of(TYPE_THEIRS) == ()
     assert settings.spoken_language_of(TYPE_THEIRS) is None
     assert not settings.original_only
-    settings = listening_settings(
+    settings = listening_settings(  # translated typing is retired (1871)
         AppSettings(targets=("es", "it"), type_what=TypeWhat.TRANSLATION)
     )
-    assert settings.targets_of(TYPE_THEIRS) == (SPANISH,)
+    assert settings.targets_of(TYPE_THEIRS) == ()
 
 
 @pytest.mark.parametrize(
     ("what", "at_release", "at_answer", "audio", "expected", "reported"),
     [
         (TypeWhat.ORIGINAL, WINDOW, WINDOW, "speech", "Good morning. ", Said.TYPED),
-        (TypeWhat.TRANSLATION, WINDOW, WINDOW, "speech", "Buenos días. ", Said.TYPED),
+        # a translation in an older file types what they said (1871)
+        (TypeWhat.TRANSLATION, WINDOW, WINDOW, "speech", "Good morning. ", Said.TYPED),
         (TypeWhat.ORIGINAL, OTHER_WINDOW, OTHER_WINDOW, "speech", "", Said.OWN_WINDOW),
         (TypeWhat.ORIGINAL, WINDOW, OTHER_WINDOW, "speech", "", Said.OWN_WINDOW),
         (TypeWhat.ORIGINAL, WINDOW, WINDOW, "silent", "", Said.NOTHING_HEARD),
@@ -108,7 +109,7 @@ def test_speaker_hold(
         clock=lambda: now,
         holds=Dictation(
             source=THEIRS_SOURCE,
-            text_of=lambda u: theirs_text(u, typed_target(settings.value)),
+            text_of=theirs_text,  # as `main` has it: never translated (1663 U4)
         ),
         from_speakers=True,
         window_is_ours=lambda handle: handle == OTHER_WINDOW,
@@ -206,7 +207,7 @@ def test_hold_types_the_same_result_used_by_the_caption_feed(
         lambda _end: (request,) if ready else None,
         lambda: closed.append(now),
         lambda: 0.4,
-        lambda lines: shown_text(lines, translation),
+        shown_text,  # as `main` has it: never translated (1663 U4)
     )
 
     def should_not_send(_request: TranscriptionRequest, _audio: bytes) -> None:
@@ -263,10 +264,9 @@ def test_hold_types_the_same_result_used_by_the_caption_feed(
         assert shown is not None and not shown.live
         assert shown.by_you == (source == MIC)
         assert shown.translation(SPANISH) == "Buenos días."
-        expected = (
-            shown.original if translation is None else shown.translation(translation)
-        )
-        assert typed == ([] if cancel else [expected + " "])
+        # a window showing `translation` still types what was said (1663 U4)
+        assert translation is None or shown.translation(translation)
+        assert typed == ([] if cancel else [shown.original + " "])
         assert closed == [now]
     finally:
         typing.stop()

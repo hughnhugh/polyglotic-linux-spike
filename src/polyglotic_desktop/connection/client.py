@@ -27,7 +27,7 @@ Low 2).
 
 import logging
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from polyglotic_desktop.connection import listening, protocol
@@ -46,18 +46,16 @@ from polyglotic_desktop.connection.session import (
 from polyglotic_desktop.core.listening.captions import CaptionKind, CaptionUpdate
 from polyglotic_desktop.core.listening.maintenance import Maintenance
 from polyglotic_desktop.core.listening.pace import (
-    PaceReading,
     WordCount,
     spaced_word_count,
 )
 from polyglotic_desktop.core.listening.recheck import RecheckRequest, RecheckResult
 from polyglotic_desktop.core.listening.settings import ListeningSettings
 from polyglotic_desktop.core.listening.sources import Capture
-from polyglotic_desktop.core.listening.summary import PresetStep, SessionAction
+from polyglotic_desktop.core.listening.summary import SessionAction
 from polyglotic_desktop.core.listening.timing import (
     LIVE_UPDATE_INTERVAL_SEC,
     CaptionId,
-    CaptionMode,
 )
 from polyglotic_desktop.core.shared import LearningEvent
 from polyglotic_desktop.ports.credentials import CredentialStore
@@ -138,14 +136,13 @@ class Connection:
         settings: ListeningSettings,
         take_speech: SpeechSource,
         live_interval: float | None = LIVE_UPDATE_INTERVAL_SEC,
-        caption_mode: CaptionMode | None = None,
-        preset: Mapping[str, protocol.UsageValue] | None = None,
+        *,
+        timeline_label: str | None = None,
     ) -> ListeningSession:
         """Opens the listening session (stopping a sync session); returns
         it, for `speech_ready` and `change_settings`. `live_interval` (the
-        live-update interval followed; None: none), `caption_mode` and
-        `preset` (the preset in use, as the summary's properties:
-        polyglotic-hq 556) are for its summary."""
+        live-update interval followed; None: none) and the optional
+        timeline label are for reporting."""
         with self._lock:
             if self._listening is not None:
                 raise RuntimeError("already listening")
@@ -162,7 +159,7 @@ class Connection:
                 timings=self._timings,
                 exchange=self._exchange,
                 live_interval=live_interval,
-                caption_mode=caption_mode,
+                timeline_label=timeline_label,
                 capture=self._capture,
                 maintenance=self.maintenance,
                 capture_restarts=self._capture_restarts,
@@ -170,7 +167,6 @@ class Connection:
                 count_words=self._count_words,
             )
             listener.session = session
-            session.preset_usage = dict(preset or {})
             self._listening = session
             self._moved = False
         if sync is not None:
@@ -206,13 +202,6 @@ class Connection:
             daemon=True,
         ).start()
 
-    def speaking_pace(self) -> None:
-        """Publish pace for the open listening session's shared UI timer."""
-        with self._lock:
-            session = self._listening
-        if session is not None:
-            session.speaking_pace()
-
     def _finish_listening(self, session: ListeningSession) -> None:
         try:
             session.stop()
@@ -223,7 +212,6 @@ class Connection:
                 if session_ended is not None:
                     session_ended(summary)
                 properties = listening.session_ended(summary, self._app.platform)
-                properties.update(session.preset_usage)  # optional (556)
                 self._exchange.usage(
                     listening.SESSION_ENDED, properties, datetime.now(UTC)
                 )
@@ -284,14 +272,6 @@ class Connection:
         session = self._listening
         if session is not None:
             session.did(action)
-
-    def preset_step(self, step: PresetStep, changes: int) -> None:
-        """A step on the chosen preset - saved, saved as new, discarded -
-        that carried `changes` settings, counted in the listening session's
-        summary (polyglotic-hq 587). Nothing while no one listens."""
-        session = self._listening
-        if session is not None:
-            session.preset_step(step, changes)
 
     def joined(self, on: bool) -> None:
         """The joined window is on (or off): a listening session open while
@@ -506,15 +486,6 @@ class _ListeningListener:
 
     def pace_changed(self, live_interval_min: float | None) -> None:
         self._listener.pace_changed(live_interval_min)
-
-    def speaking_pace(
-        self,
-        pace: tuple[dict[str, PaceReading], dict[str, PaceReading]],
-    ) -> None:
-        """Carry the measured pace through the listening-session proxy."""
-        listener = getattr(self._listener, "speaking_pace", None)
-        if listener is not None:
-            listener(pace)
 
     def minutes_changed(self, used: float, left: float | None) -> None:
         self._listener.minutes_changed(used, left)

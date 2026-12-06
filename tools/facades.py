@@ -1,4 +1,4 @@
-"""Record the old imports and their owners for the fourteen planned R1 splits.
+"""Record the old imports and their owners for the thirteen planned R1 splits.
 
 Run `uv run python -m tools.facades` to check, or add `--update` to regenerate
 the snapshots after an intentional change to an import or an owner.
@@ -28,7 +28,6 @@ SPLITS = {
     "polyglotic_desktop.ui_next.transcript_window": "polyglotic_desktop.ui_next.transcript",
     "polyglotic_desktop.ui_next.lookup_card": "polyglotic_desktop.ui_next.lookup",
     "polyglotic_desktop.ui_next.panels": "polyglotic_desktop.ui_next.panels",
-    "polyglotic_desktop.ui_next.video": "polyglotic_desktop.ui_next.video",
     "polyglotic_desktop.ui_next.settings_page": "polyglotic_desktop.ui_next.settings",
     "polyglotic_desktop.ui.settings": "polyglotic_desktop.ui.settings",
     "polyglotic_desktop.core.learning.vocabulary": "polyglotic_desktop.core.learning.vocabulary",

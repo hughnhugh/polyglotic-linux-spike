@@ -16,7 +16,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLineEdit, QWidget
 from tests.ui_next import test_lookup_card as cards
 from tests.ui_next.made_up import finished_updates
-from tests.ui_next.test_caption_flow import a_chinese_face
 from tests.ui_next.test_lookup_card import Keys, card, click, find, mouse, window
 from tests.ui_next.test_transcript_lookup import double_click, pinned_lookups
 
@@ -32,7 +31,7 @@ from polyglotic_desktop.ui_next.caption_selection import (
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow, drag_distance
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
 from polyglotic_desktop.ui_next.views.captions import Line
-from polyglotic_desktop.ui_next.views.lab import CaptionLab, Fill
+from polyglotic_desktop.ui_next.views.lab import CaptionLab
 
 windows = cards.windows  # the lookup card's fixtures: a window of 40 captions
 keys = cards.keys
@@ -43,10 +42,9 @@ SAID, MEANT = RowKind.ORIGINAL, RowKind.TRANSLATION
 
 LAYOUTS = {
     "today's": CaptionLab(),
-    "new, plain": CaptionLab(flow=True),
-    "new, run on": CaptionLab(flow=True, fill=Fill.PAIRED, run_on=True),
-    "new, lined up": CaptionLab(flow=True, fill=Fill.PAIRED, aligned=True),
 }
+"""The one layout, a clause a row (line by line went with Steady; runs on and lined-up
+parts went with the Lab in 0.2.0, 2405)."""
 
 FOUNDER_ORIGINAL = "It's like the perfect game to release the inner femininity."
 FOUNDER_TRANSLATION = "这就像是释放内在女性气质的完美游戏。"
@@ -114,8 +112,6 @@ def wrap_after(
 
 
 def in_layout(windows: CaptionWindows, lab: CaptionLab) -> CaptionWindow:
-    if lab.flow:
-        a_chinese_face()  # the new layout's lines overlap without one (357)
     windows.set_look(replace(windows.look, lab=lab))
     shown_ = window(windows)
     QApplication.processEvents()
@@ -234,7 +230,7 @@ def after_the_drag(windows: CaptionWindows, shown_: CaptionWindow) -> str:
     never alone (polyglotic-hq 557, 566); this says which way one went."""
     held, found = shown_.held.selection, windows.card
     return (
-        f"held {held} (one clause: {held.one_clause if held else None}),"
+        f"held {held},"
         f" card shown {found.isVisible() if found else None}"
         f" pinned {found.model.pinned if found else None},"
         f" window {shown_.geometry().getRect()}"
@@ -374,19 +370,10 @@ def test_gap_drag_preserves_precise_range_at_every_move(
     # neither endpoint depends on a global search through clipped captions.
     start = point(shown_, second.key, SAID, 2)
     end = point(shown_, first.key, SAID, 0)
-    # A reading band stands over its text line, inside the row: the line is
-    # set a band below the row's top (`caption_layout`), so the band's middle
-    # is half a band above the line. Half a band above the row's top is the
-    # gap over the band, with no character in it; there, on a Mac's fonts,
-    # the nearest text was the caption before, by 0.15 px (polyglotic-hq 2250).
-    first_line = blocks[first.key].y() + first_row.top + first_row.layout.lineAt(0).y()
-    second_line = (
-        blocks[second.key].y() + second_row.top + second_row.layout.lineAt(0).y()
-    )
     over_pinyin = QPointF(point(shown_, first.key, SAID, 4))
-    over_pinyin.setY(first_line - first_row.band / 2)
+    over_pinyin.setY(blocks[first.key].y() + first_row.top - first_row.band / 2)
     second_pinyin = QPointF(start)
-    second_pinyin.setY(second_line - second_row.band / 2)
+    second_pinyin.setY(blocks[second.key].y() + second_row.top - second_row.band / 2)
     between = QPointF(
         point(shown_, second.key, SAID, 0).x(),
         (blocks[first.key].bottom() + blocks[second.key].top()) / 2,
@@ -654,7 +641,10 @@ def test_single_clause_drag_only_copies(
     drag(shown_, start, QPointF(end.x() + 4, end.y()))
     assert not shared.pinned, after_the_drag(windows, shown_)
     held = shown_.held.selection
-    assert held is not None and held.one_clause
+    assert held is not None
+    assert held.anchor.caption == held.focus.caption, after_the_drag(windows, shown_)
+    assert held.anchor.clause == held.focus.clause, after_the_drag(windows, shown_)
+    assert held.anchor.side is held.focus.side, after_the_drag(windows, shown_)
     selected = shown_.held.text()
     assert selected.startswith("画面")
     right_click(shown_, held_rects(shown_.canvas.placed, held)[0].center())
@@ -688,8 +678,6 @@ def test_it_keeps_its_words_as_captions_arrive_and_the_window_resizes(
     QApplication.processEvents()
     shown_.canvas.repaint()
     assert shown_.held.text() == held
-    in_layout(windows, LAYOUTS["new, run on"])
-    assert shown_.held.text() == held  # another layout: the same words
     selection = shown_.held.selection
     assert selection is not None
     assert held_rects(shown_.canvas.placed, selection)

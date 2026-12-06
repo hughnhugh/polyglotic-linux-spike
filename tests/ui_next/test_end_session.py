@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from inspect import signature
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -48,7 +49,7 @@ class EndWindows:
             captions,
             kept=kept,
             delete=delete,
-            **options,  # type: ignore[arg-type]
+            **options,
         )
 
 
@@ -179,30 +180,13 @@ def test_never_keep_card_has_no_question(qapp: QApplication) -> None:
 def test_first_game_notice_declines_and_is_not_shown_again(
     qapp: QApplication, tmp_path: Path
 ) -> None:
+    """The one-time game notice went in 1872 (polyglotic-hq DECISIONS #301):
+    a first game, a later game and an ordinary source all end on the
+    generic card, with no game line and no never-keep offer."""
     path = tmp_path / "history.db"
     history = real_history(path, category=AppCategory.GAME)
     windows = EndWindows(QWidget())
-    seen: list[bool] = []
-    never: list[str] = []
-    show_history_session_end(
-        SimpleNamespace(captions=1),
-        history,
-        windows,  # type: ignore[arg-type]
-        game_notice_seen=False,
-        game_notice_shown=lambda: seen.append(True),
-        never_keep_game=never.append,
-    )
-    assert windows.card is not None
-    assert windows.card.game.isVisibleTo(windows.card)
-    button = windows.card.findChild(QPushButton, "caption.end_session.never_keep_game")
-    assert button is not None
-    button.click()
-    assert history.recorder.flush()
-    assert seen == [True] and never == ["player.exe"]
-    assert archive_counts(path) == (1, 0)
-
-    # A later game and an ordinary source do not get the one-time line.
-    for category in (AppCategory.GAME, AppCategory.VIDEO):
+    for category in (AppCategory.GAME, AppCategory.GAME, AppCategory.VIDEO):
 
         def describe(_source: str, category: AppCategory = category) -> SourceFacts:
             return SourceFacts(AppFacts(category, ("player.exe",)))
@@ -223,30 +207,74 @@ def test_first_game_notice_declines_and_is_not_shown_again(
             SimpleNamespace(captions=1),
             history,
             windows,  # type: ignore[arg-type]
-            game_notice_seen=True,
         )
-        assert windows.card is not None and not windows.card.game.isVisibleTo(
-            windows.card
+        card = windows.card
+        assert card is not None and not hasattr(card, "game")
+        assert (
+            card.findChild(QPushButton, "caption.end_session.never_keep_game") is None
         )
+        assert card.findChild(QPushButton, "caption.end_session.dont_keep")
     history.close()
 
 
-def test_game_line_does_not_move_caption_parent(qapp: QApplication) -> None:
-    parent = QWidget()
-    parent.setGeometry(QRect(10, 20, 480, 220))
-    parent.show()
-    before = parent.geometry()
-    card = EndSessionCard(
-        parent,
-        1,
-        kept=True,
-        delete=lambda: None,
-        game_kept=True,
-        never_keep_game=lambda: None,
+def test_a_game_session_ends_with_the_generic_keep_or_discard(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    """A learner who never saw the old game notice finishes a game session
+    through the end path the app wires (`show_history_session_end` with
+    only History and the windows): the card is the generic keep or
+    discard, and discarding deletes the session's lines."""
+    # The app wires the end path with History and the windows alone: it can
+    # no longer be handed the stored `history_game_notice_seen`.
+    assert list(signature(show_history_session_end).parameters) == [
+        "summary",
+        "history",
+        "windows",
+    ]
+    path = tmp_path / "history.db"
+    history = real_history(path, category=AppCategory.GAME)
+    windows = EndWindows(QWidget())
+    show_history_session_end(
+        SimpleNamespace(captions=1),
+        history,
+        windows,  # type: ignore[arg-type]
     )
-    card.show()
+    card = windows.card
+    assert card is not None and not hasattr(card, "game")  # the line went (U5)
+    assert card.findChild(QPushButton, "caption.end_session.never_keep_game") is None
+    status = card.findChild(QLabel, "caption.end_session.status")
+    assert status is not None and status.text() == "Session kept in History"
+    discard = card.findChild(QPushButton, "caption.end_session.dont_keep")
+    assert discard is not None
+    card.dont_keep()
+    card.finish()
     qapp.processEvents()
-    assert parent.geometry() == before
+    assert history.recorder.flush()
+    assert archive_counts(path)[1] == 0
+    history.close()
+
+
+def test_never_keep_list_still_skips_a_listed_app(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    """The never-keep list stays (1872 removed only the game notice): a
+    listed game's session is not kept, and the card says why."""
+    path = tmp_path / "history.db"
+    history = real_history(path, never_keep=True, category=AppCategory.GAME)
+    windows = EndWindows(QWidget())
+    show_history_session_end(
+        SimpleNamespace(captions=1),
+        history,
+        windows,  # type: ignore[arg-type]
+    )
+    card = windows.card
+    assert card is not None
+    status = card.findChild(QLabel, "caption.end_session.status")
+    assert status is not None
+    assert status.text() == "Not kept: this app is on your never-keep list"
+    assert history.recorder.flush()
+    assert archive_counts(path)[1] == 0
+    history.close()
 
 
 def test_dont_keep_is_deferred_and_leaves_header(tmp_path: Path) -> None:

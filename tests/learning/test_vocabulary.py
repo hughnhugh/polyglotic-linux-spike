@@ -394,25 +394,28 @@ def test_how_many_words_the_learner_knows_is_a_line_in_words() -> None:
     assert again.line == KnownLine("hsk-2021", 2) and again.scheme == "hsk-2021"
 
 
-def test_a_caption_points_out_the_learning_windows_words_at_the_size_chosen() -> None:
+def test_a_caption_points_out_the_learning_windows_words() -> None:
+    """The factory window, 1,000 words past the line (its size stopped
+    being the learner's in 1663 U5)."""
     s = Setup()
     s.vocab.set_known_words(1000)
     line = "我 超市 水果 酸奶 榴莲 折扣 张伟"  # ranks 5, 3,000, 2,500, 9,000, 30,000, 7,000
 
-    def shown(size: int | None) -> list[str]:
+    def shown() -> list[str]:
         (found,) = s.vocab.highlights(
-            [(line, words_of(line, ENTRIES))], WordIntroductions.EVERY, size
+            [(line, words_of(line, ENTRIES))], WordIntroductions.EVERY
         )
         return [line[w.start : w.end] for w in found.unfamiliar]
 
-    assert shown(None) == []  # the default window ends at 2,000
-    assert shown(2000) == ["超市", "水果"]  # to 3,000
-    assert s.vocab.window(2000).last == 3000
+    assert shown() == []  # the window ends at 2,000
+    s.vocab.set_known_words(2000)
+    assert shown() == ["超市", "水果"]  # to 3,000
+    assert s.vocab.learning_window.last == 3000
     # the learner's own word wins over the estimate: new again, though known
     s.vocab.set_status(eid("我"), WordStatus.NEW)
-    assert shown(2000) == ["我", "超市", "水果"]
+    assert shown() == ["我", "超市", "水果"]
     s.vocab.set_status(eid("水果"), WordStatus.KNOWN)
-    assert shown(2000) == ["我", "超市"]
+    assert shown() == ["我", "超市"]
 
 
 def test_a_word_needs_no_link_when_known_by_hand_or_by_the_line() -> None:
@@ -470,10 +473,10 @@ def test_a_number_in_numerals_needs_no_link_and_counts_as_known() -> None:
     s.vocab.set_known_words(1000)
     assert s.vocab.needs_no_link(twenty)
     assert s.vocab.status(twenty).status is WordStatus.KNOWN
-    assert not s.vocab.could_be_in_load(twenty)
+    assert not s.vocab.could_learn(twenty)
     s.vocab.set_status(twenty.entry_id, WordStatus.LEARNING)
     assert not s.vocab.needs_no_link(twenty)
-    assert s.vocab.could_be_in_load(twenty)
+    assert s.vocab.could_learn(twenty)
 
 
 def test_a_level_line_places_the_words_its_scheme_leaves_out() -> None:

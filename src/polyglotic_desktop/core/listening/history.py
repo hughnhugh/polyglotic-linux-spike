@@ -130,7 +130,6 @@ class Caption:
     established: int = 0
     corrected: tuple[Span, ...] = ()
     respoken: bool = False
-    pace_wpm: int | None = None
 
     @property
     def original(self) -> str:
@@ -327,18 +326,12 @@ class CaptionHistory:
     def is_yours(self, source_id: SourceId) -> bool:
         return source_id in self._yours
 
-    def apply(
-        self, update: CaptionUpdate, *, hold_live_translation: bool = False
-    ) -> Caption | None:
+    def apply(self, update: CaptionUpdate) -> Caption | None:
         """Applies a caption update. Returns the caption as it now stands,
         or None if it went (withdrawn) or the update came too late."""
-        return self.apply_change(
-            update, hold_live_translation=hold_live_translation
-        ).caption
+        return self.apply_change(update).caption
 
-    def apply_change(
-        self, update: CaptionUpdate, *, hold_live_translation: bool = False
-    ) -> Change:
+    def apply_change(self, update: CaptionUpdate) -> Change:
         """Apply an update and describe the small part of history it changed."""
         if update.caption_id in self._gone:
             return Change()
@@ -352,16 +345,7 @@ class CaptionHistory:
         replaced = () if live else update.replaces
         clauses, stable = self._settled(update, replaced, now.timestamp())
         if current is not None:
-            # Video can finish the original before its translated packet arrives.
-            # Keep the last accepted words through a correction of that original.
-            pending_translation = (
-                hold_live_translation
-                and current.live
-                and not any(clause.translations for clause in update.clauses)
-            )
-            clauses = keep_translations(
-                current.clauses, clauses, live or pending_translation
-            )
+            clauses = keep_translations(current.clauses, clauses, live)
         established = (
             kept_established(update.clauses, update.established, clauses) if live else 0
         )
@@ -384,7 +368,6 @@ class CaptionHistory:
             established=established,
             corrected=fixed,
             respoken=update.respoken or (current is not None and current.respoken),
-            pace_wpm=update.pace_wpm,
         )
         placed = self._place(caption, (update.caption_id, *replaced))
         for caption_id in replaced:

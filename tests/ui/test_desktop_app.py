@@ -160,9 +160,8 @@ def test_the_tray_menu_has_the_named_commands(qapp: QApplication) -> None:
         "windows.lock",
         "windows.hide",
         "app.caption_mic",
-        "app.dictation",  # dictation on or off (polyglotic-hq 283)
-        "app.dictation_language",  # and its language, as modes
-        "captions.delay",  # each caption's delay, on request (polyglotic-hq 271)
+        "app.dictation",  # dictation on or off (polyglotic-hq 283; no language: 1871)
+        "app.start_at_sign_in",  # hidden unless the OS can (1871; Show delay gone)
         "feedback.problem",
         "feedback.suggestion",
         "app.quit",
@@ -187,42 +186,20 @@ def test_the_tray_turns_dictation_on_and_follows_settings(qapp: QApplication) ->
 
 
 def test_the_tray_switches_dictations_language_like_a_mode(qapp: QApplication) -> None:
-    """Detect, English, Mandarin, Cantonese - and the one chosen in
-    Settings, if it's another - at the tray (polyglotic-hq 283)."""
+    """Retired (1871, DECISIONS #301): dictation hears whatever is spoken, so
+    the tray has no language menu - and a language chosen in an older file
+    is kept there, unread, through a change the tray makes."""
     app = make_app()
-    app.set_dictation_languages(
-        [("en", "English"), ("zh", "Mandarin"), ("yue", "Cantonese"), ("ko", "Korean")]
-    )
-
-    def shown() -> list[tuple[str, bool]]:
-        return [
-            (a.text(), a.isChecked())
-            for a in app.dictation_language_menu.actions()
-            if a.isCheckable()
-        ]
-
-    assert shown() == [
-        ("Detect automatically", True),
-        ("English", False),
-        ("Mandarin", False),
-        ("Cantonese", False),
-    ]
-    mandarin = app.dictation_language_menu.actions()[2]
-    mandarin.trigger()
-    assert app.settings.value.dictation_language == "zh"
-    assert [checked for _, checked in shown()] == [False, False, True, False]
-    app.settings.update(dictation_language="ko")  # chosen in Settings
-    qapp.processEvents()  # listed again once the event loop runs
-    assert shown()[-1] == ("Korean", True)
-    app.dictation_language_menu.actions()[1].trigger()  # English, from the tray
-    qapp.processEvents()
-    assert app.settings.value.dictation_language == "en"
-    assert [text for text, _ in shown()][-1] == "Cantonese"  # Korean's gone
-    asked: list[bool] = []
-    app.dictation_settings_wanted.connect(lambda: asked.append(True))
-    app.more_dictation_languages.trigger()
-    assert asked == [True]
-    app.close()
+    app.settings.update(dictation_language="zh")
+    try:
+        menu = app.tray_menu
+        assert not [a for a in menu.actions() if a.menu() is not None]
+        assert not [a for a in menu.actions() if "language" in a.objectName()]
+        app.dictation.trigger()  # the tray's dictation switch, still there
+        assert not app.settings.value.dictation
+        assert app.settings.value.dictation_language == "zh"
+    finally:
+        app.close()
 
 
 def test_hotkeys_lock_pause_and_hide_from_any_thread(qapp: QApplication) -> None:

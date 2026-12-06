@@ -17,9 +17,6 @@ from tests.ui.fakes import tools_for
 
 from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.ui_next import colour_controls, words_page
-from polyglotic_desktop.ui_next.panels import LookPanel
-from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
-from polyglotic_desktop.ui_next.views.panels import LookView
 
 NO_EYEDROPPER = QColorDialog.ColorDialogOption.NoEyeDropperButton
 
@@ -61,17 +58,6 @@ def dialog(monkeypatch: pytest.MonkeyPatch) -> type[Dialog]:
 def without_eyedropper(asked: tuple[Any, ...]) -> bool:
     options = [a for a in asked if isinstance(a, QColorDialog.ColorDialogOption)]
     return bool(options) and bool(options[0] & NO_EYEDROPPER)
-
-
-def test_pick_in_the_looks_colours_has_no_eyedropper(
-    qapp: QApplication, dialog: type[Dialog]
-) -> None:
-    view = LookView(CaptionLook())
-    panel = LookPanel(view, notes=True)
-    MADE.append(panel)
-    panel.colours["background"].pick.click()
-    assert view.value.background == "#123456"
-    assert len(dialog.asked) == 1 and without_eyedropper(dialog.asked[0])
 
 
 def test_a_categorys_colour_on_words_has_no_eyedropper(

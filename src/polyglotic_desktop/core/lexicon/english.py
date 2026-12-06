@@ -195,8 +195,6 @@ def words(text: str) -> list[tuple[int, int]]:
 
 
 def word_at(text: str, index: int) -> tuple[int, int] | None:
-    """(start, end) of the word at `index` - None on a space, digit or
-    punctuation."""
     for start, end in words(text):
         if start <= index < end:
             return start, end
@@ -221,11 +219,9 @@ class EnglishDictionary:
         """English's word split has no data to read ahead."""
 
     def split(self, text: str) -> list[tuple[int, int]]:
-        """Each English word span in ``text``."""
         return words(text)
 
     def word_at(self, text: str, index: int) -> tuple[int, int] | None:
-        """The English word containing ``index``."""
         return word_at(text, index)
 
     def explain_in(self, meanings: MeaningsFile | None) -> None:
@@ -235,7 +231,6 @@ class EnglishDictionary:
 
     @property
     def ready(self) -> bool:
-        """Always: nothing is loaded up front (`ChineseDictionary.ready`)."""
         return True
 
     @property
@@ -243,7 +238,7 @@ class EnglishDictionary:
         return getattr(self._file, "has_sense_classes", True)
 
     def class_entries(self, word: str) -> list[DictionaryEntry]:
-        """Whole forms only. WordNet can omit the numerical use of a number."""
+        """Look up whole forms. WordNet can omit the numerical use of a number."""
         found = list(self._entries(word.replace("’", "'"), for_classes=True).values())
         return [] if any(entry.spells_a_number for entry in found) else found
 
@@ -317,7 +312,6 @@ class EnglishDictionary:
     def words_for_split(
         self, text: str, scheme_id: str, split: Sequence[object]
     ) -> list[WordInLine]:
-        """Entry facts for an already worked-out split of ``text``."""
         found = []
         for part in split:
             start, end = cast(tuple[int, int], part)
@@ -327,15 +321,12 @@ class EnglishDictionary:
         return found
 
     def entry(self, entry_id: EntryId) -> DictionaryEntry | None:
-        """The entry with this ID - or the one it was merged into."""
         record = self._file.record(entry_id)
         if record is None:
             return None
         return explained(entry_from_record(record), self._meanings)
 
     def facts(self, entry_id: EntryId, scheme_id: str) -> EntryFacts | None:
-        """`entry(entry_id).facts(scheme_id)`: what Learning asks for every
-        word met (as `ChineseDictionary.facts`)."""
         entry = self.entry(entry_id)
         return entry.facts(scheme_id) if entry else None
 
@@ -367,12 +358,9 @@ class EnglishDictionary:
         return found
 
     def words_at_levels(self, scheme_id: str) -> Mapping[int, int]:
-        """How many headwords the level scheme puts at each level."""
         return self._file.words_at_levels(scheme_id)
 
     def merged_ids(self) -> list[EntryId]:
-        """The entry IDs merged into other entries (decision 0007): what
-        `Vocabulary.follow_merged_entries` checks at start."""
         return [EntryId(old) for old in self._file.merged_ids()]
 
     def respelling(self, word: str) -> str:

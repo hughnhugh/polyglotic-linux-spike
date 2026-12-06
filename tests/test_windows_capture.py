@@ -5,6 +5,7 @@ checked by hand on Windows 11 - project 016's report.)"""
 
 import logging
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -650,10 +651,16 @@ def test_windows_build_and_update() -> None:
     assert update == "" or update.isdigit()
 
 
+def _plan_id(public_name: str) -> str:
+    """A public name as the tracking plan's known-apps list spells it
+    (`Google Chrome` -> `google-chrome`); the app itself no longer sends
+    one (polyglotic-hq DECISIONS.md #304)."""
+    return "-".join(re.findall("[a-z0-9]+", public_name.lower()))
+
+
 def test_every_known_name_is_one_the_tracking_plan_lists() -> None:
-    from polyglotic_desktop.core.listening.sources import known_app_id
     from polyglotic_desktop.platform.windows.categories import known_names
 
-    assert {known_app_id(n) for n in known_names()} == TRACKING_PLAN_KNOWN_APPS
+    assert {_plan_id(n) for n in known_names()} == TRACKING_PLAN_KNOWN_APPS
     assert len(known_names()) == len(TRACKING_PLAN_KNOWN_APPS)  # no two alike
-    assert known_app_id("Honkai: Star Rail") == "honkai-star-rail"
+    assert _plan_id("Honkai: Star Rail") == "honkai-star-rail"

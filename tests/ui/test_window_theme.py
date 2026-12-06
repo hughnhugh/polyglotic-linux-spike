@@ -158,9 +158,10 @@ def test_the_learners_theme_reaches_every_window_and_not_the_whole_app(
     assert window_theme()["BG"] == theme.MARGIN.dark.BG
     app.settings.update(window_theme="light")
     assert theme.current == "light" and window_theme()["BG"] == theme.MARGIN.light.BG
-    app.settings.update(theme="glaze")
+    app.settings.update(theme="glaze")  # an older build's: Margin draws (0306)
     assert theme.current_theme == "glaze"
-    assert window_theme().heading_family == theme.GLAZE.heading_family
+    assert window_theme().heading_family == theme.MARGIN.heading_family
+    assert window_theme()["BG"] == theme.MARGIN.light.BG
     assert len(told) == 2 and qapp.styleSheet() == ""
     app.settings.update(window_theme="system")
     assert theme.current == theme.system_theme()

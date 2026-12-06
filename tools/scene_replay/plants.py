@@ -118,12 +118,12 @@ def _step() -> Any:
     gains a row, the stack is put at its new place in one frame."""
     real = CaptionWindow._note_arrivals
 
-    def planted(self: CaptionWindow, *, revealed_line: bool = False) -> None:
+    def planted(self: CaptionWindow) -> None:
         in_view = {line.key for line in self.canvas.lines_in_view()}
-        if not revealed_line and self._known == in_view:
+        if self._known == in_view:
             self.canvas.at_rest = self.canvas.rest_rows()
             return
-        real(self, revealed_line=revealed_line)
+        real(self)
 
     return patch.object(CaptionWindow, "_note_arrivals", planted)
 

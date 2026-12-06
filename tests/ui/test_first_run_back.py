@@ -25,8 +25,8 @@ from tests.ui.first_run_script import (
 from polyglotic_desktop.core.shared import papers
 from polyglotic_desktop.main import NotAgreed, first_run
 from polyglotic_desktop.ports.consent import Agreement, ConsentChoice
-from polyglotic_desktop.ui.consent import ConsentDialog
-from polyglotic_desktop.ui.first_run import Answer, Step, run
+from polyglotic_desktop.ui_next.consent import ConsentDialog
+from polyglotic_desktop.ui_next.first_run import Answer, Step, run
 
 AT = datetime(2026, 11, 16, 9, tzinfo=UTC)
 AGREED = ConsentChoice(
@@ -102,6 +102,7 @@ def test_quitting_stops_the_run() -> None:
 # -- the first run's screens -------------------------------------------------------------
 
 
+@pytest.mark.row(83)
 def test_back_on_every_screen_after_the_first_keeping_what_was_entered(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -208,7 +209,7 @@ def test_a_screen_shown_again_doesnt_open_with_the_focus_on_back(
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLineEdit, QVBoxLayout
 
-    from polyglotic_desktop.ui.first_run import BACK, add_back, asked
+    from polyglotic_desktop.ui_next.first_run import BACK, add_back, asked
 
     dialog = QDialog()
     column = QVBoxLayout(dialog)

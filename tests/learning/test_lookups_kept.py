@@ -8,7 +8,6 @@ from tests.learning.fakes import Clock, MemoryLearningStore
 from tests.learning.test_vocabulary import ENTRIES, eid, lookup
 
 from polyglotic_desktop.core.learning.highlights import WordIntroductions
-from polyglotic_desktop.core.learning.levels import UNLIMITED
 from polyglotic_desktop.core.learning.lookups import (
     CHECK_AFTER,
     DEEP_WITHIN,
@@ -136,10 +135,9 @@ def test_one_click_never_dots_a_common_word_as_new(scheme: str) -> None:
         ] == []
         caption = [WordInLine(n, n + 1, w) for n, w in enumerate(words)]
         for every in (WordIntroductions.A_FEW, WordIntroductions.EVERY):
-            for size in (None, UNLIMITED):
-                shown = vocab.highlights([("x" * len(words), caption)], every, size)
-                assert shown[0].unfamiliar == [], (scheme, line, every, size)
-        assert not any(vocab.knowledge.of(w).status is WordStatus.NEW for w in words)
+            shown = vocab.highlights([("x" * len(words), caption)], every)
+            assert shown[0].unfamiliar == [], (scheme, line, every)
+        assert not any(vocab.knowledge.known(w).status is WordStatus.NEW for w in words)
 
 
 def test_no_number_of_clicks_makes_a_word_deep_within_the_line_new() -> None:
@@ -190,7 +188,7 @@ def test_a_status_one_click_left_before_397_is_not_read() -> None:
     again = vocabulary(store, clock)
     assert again.status(ME).status is WordStatus.KNOWN  # one click: the line's
     assert again.status(ME).source is StatusSource.ESTIMATED
-    assert again.knowledge.of(ME).known
+    assert again.knowledge.links_answer(ME).known
     assert again.status(SUPERMARKET).status is WordStatus.NEW  # twice: kept
     assert eid("我") in store.statuses  # the file as it was
 

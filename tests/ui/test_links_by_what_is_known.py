@@ -9,7 +9,6 @@ from tests.lexicon.sample import FakeDictionaryFile, english_sample
 from tests.lexicon.test_basic import SPANISH, FakeSplit
 from tests.ui.fakes import tools_for
 
-from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.levels import LanguageChoices, LinkChoice
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.lexicon.basic import BasicDictionary
@@ -176,7 +175,7 @@ def linked(marks: CaptionMarks, line: Line, row_: int = 0) -> list[str]:
 
 def marks_for(tools: LearningTools) -> CaptionMarks:
     marks = CaptionMarks(tools)
-    marks.set_look(WordLinks.COLOURS, WordIntroductions.OFF)
+    marks.set_look(WordLinks.COLOURS)
     return marks
 
 

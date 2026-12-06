@@ -26,15 +26,11 @@ def replay(stream: str, setup: str, plant: str | None = None) -> list[Frame]:
 FALLS = [
     ("rules/revised-shorter", "panel+narrow"),
     ("rules/revised-shorter", "panel+narrow+paired"),
-    ("rules/revised-shorter", "zones+narrow"),
-    ("rules/revised-shorter", "cards+narrow"),
     ("rules/revised-shorter", "joined+narrow"),
     ("rules/revised-shorter", "transcript+narrow"),
     ("rules/grows-a-second-line", "panel+readings+narrow"),
     ("lines/a", "panel"),
-    ("lines/a", "video-instant"),
     ("rebuild/finished_replaces_live", "panel"),
-    ("rebuild/live_supersedes_words", "zones"),
 ]
 
 
@@ -44,13 +40,6 @@ def test_words_never_fall(qapp: QApplication, stream: str, setup: str) -> None:
     frames = replay(stream, setup)
     assert any(frame.rows for frame in frames)
     assert properties.never_fall(frames) == []
-
-
-@pins("movement.words-never-fall")
-def test_words_never_fall_in_video_when_a_subtitle_is_revised(
-    qapp: QApplication,
-) -> None:
-    assert properties.never_fall(replay("lines/motion", "video-instant+narrow")) == []
 
 
 @breaks("movement.words-never-fall")
@@ -66,9 +55,6 @@ SIDEWAYS = [
     ("rules/grows-a-second-line", "panel+narrow+paired"),
     ("rules/revised-shorter", "panel+narrow"),
     ("lines/a", "panel"),
-    ("lines/a", "zones"),
-    ("lines/a", "cards"),
-    ("lines/d", "video-instant"),
     ("lines/a", "transcript"),
 ]
 
@@ -77,13 +63,6 @@ SIDEWAYS = [
 @pytest.mark.parametrize(("stream", "setup"), SIDEWAYS)
 def test_no_row_slides_sideways(qapp: QApplication, stream: str, setup: str) -> None:
     assert properties.no_sideways_slide(replay(stream, setup)) == []
-
-
-@pins("movement.no-sideways-slide")
-def test_video_scrolling_is_where_a_row_does_pan(qapp: QApplication) -> None:
-    """The rule's one exception, pinned so it stays the only one: a long
-    row pans in Video Scrolling (686's agreed simulation)."""
-    assert properties.no_sideways_slide(replay("lines/d", "video-scrolling"))
 
 
 @breaks("movement.no-sideways-slide")

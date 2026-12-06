@@ -7,6 +7,7 @@ BackgroundUpdates	polyglotic_desktop.main	BackgroundUpdates
 BasicDictionary	polyglotic_desktop.core.lexicon.basic	BasicDictionary
 CAPTION_LOG	polyglotic_desktop.core.listening.delays	CAPTION_LOG
 CAPTION_LOG_FILE	polyglotic_desktop.main	CAPTION_LOG_FILE
+ConsentDialog	polyglotic_desktop.ui_next.consent	ConsentDialog
 CrashLog	polyglotic_desktop.main	CrashLog
 DesktopApp	polyglotic_desktop.ui.app	DesktopApp
 DictationKeyHeld	polyglotic_desktop.main	DictationKeyHeld
@@ -14,15 +15,15 @@ ENGLISH_IN_ENGLISH	polyglotic_desktop.main	ENGLISH_IN_ENGLISH
 FEED_KEYS	polyglotic_desktop.main	FEED_KEYS
 FirstChoice	polyglotic_desktop.main	FirstChoice
 FirstCopy	polyglotic_desktop.main	FirstCopy
-FontDelivery	polyglotic_desktop.main	FontDelivery
 Hub	polyglotic_desktop.main	Hub
 Interface	polyglotic_desktop.main	Interface
 JAPANESE_DICTIONARY	polyglotic_desktop.adapters.japanese_dictionary	FILE_NAME
 LIST_OLD_AFTER_SEC	polyglotic_desktop.main	LIST_OLD_AFTER_SEC
+LanguagePicker	polyglotic_desktop.ui_next.language_picker	LanguagePicker
 LastCrash	polyglotic_desktop.main	LastCrash
 LearningOffer	polyglotic_desktop.main	LearningOffer
 LearningTools	polyglotic_desktop.ui.learning	LearningTools
-LevelPicker	polyglotic_desktop.ui.level_picker	LevelPicker
+LevelPicker	polyglotic_desktop.ui_next.level_picker	LevelPicker
 LocalDictationKey	polyglotic_desktop.main	LocalDictationKey
 LocalHotkeys	polyglotic_desktop.main	LocalHotkeys
 LocalLiveShortcut	polyglotic_desktop.main	LocalLiveShortcut
@@ -66,7 +67,6 @@ apps_one_by_one	polyglotic_desktop.main	apps_one_by_one
 arguments	polyglotic_desktop.main	arguments
 ask_for_feedback	polyglotic_desktop.main	ask_for_feedback
 beside_the_app	polyglotic_desktop.main	beside_the_app
-caption_connection	polyglotic_desktop.main	caption_connection
 caption_look	polyglotic_desktop.main	caption_look
 caption_word_breaks	polyglotic_desktop.main	caption_word_breaks
 captioned_apps	polyglotic_desktop.main	captioned_apps
@@ -79,7 +79,6 @@ check_install	polyglotic_desktop.main	check_install
 check_parity	polyglotic_desktop.main	check_parity
 check_release	polyglotic_desktop.main	check_release
 check_tls	polyglotic_desktop.main	check_tls
-chinese_word_split	polyglotic_desktop.main	chinese_word_split
 chosen_capture	polyglotic_desktop.main	chosen_capture
 cohort_known	polyglotic_desktop.main	cohort_known
 connection_state	polyglotic_desktop.main	connection_state
@@ -94,11 +93,9 @@ fell_back_text	polyglotic_desktop.main	fell_back_text
 first_run	polyglotic_desktop.main	first_run
 first_run_from_os_region	polyglotic_desktop.main	first_run_from_os_region
 follow_choice	polyglotic_desktop.main	follow_choice
-follow_presets	polyglotic_desktop.main	follow_presets
 follow_settings	polyglotic_desktop.main	follow_settings
 follow_transcripts	polyglotic_desktop.main	follow_transcripts
 follow_unlock_spot	polyglotic_desktop.main	follow_unlock_spot
-for_picked_in_load	polyglotic_desktop.main	for_picked_in_load
 importlib	polyglotic_desktop.main	importlib
 is_tester	polyglotic_desktop.main	is_tester
 languages_settings	polyglotic_desktop.main	languages_settings
@@ -108,7 +105,6 @@ learner_dictionary_file	polyglotic_desktop.main	learner_dictionary_file
 learner_tools	polyglotic_desktop.main	learner_tools
 learning_file	polyglotic_desktop.main	learning_file
 leave_packed_environment	polyglotic_desktop.main	leave_packed_environment
-lines_changes	polyglotic_desktop.main	lines_changes
 linux_adapters	polyglotic_desktop.main	linux_adapters
 listen_then_sync	polyglotic_desktop.main	listen_then_sync
 listening_settings	polyglotic_desktop.main	listening_settings
@@ -139,7 +135,6 @@ picker_of	polyglotic_desktop.main	picker_of
 plan_shown	polyglotic_desktop.main	plan_shown
 plan_sources	polyglotic_desktop.main	plan_sources
 plus_is_back	polyglotic_desktop.main	plus_is_back
-preset_menu	polyglotic_desktop.main	preset_menu
 problem_report_parts	polyglotic_desktop.main	problem_report_parts
 programs_library_path	polyglotic_desktop.main	programs_library_path
 readings_by_default	polyglotic_desktop.main	readings_by_default
@@ -157,7 +152,6 @@ share_finished_days	polyglotic_desktop.main	share_finished_days
 shortcut_command	polyglotic_desktop.main	shortcut_command
 shortcut_text	polyglotic_desktop.main	shortcut_text
 show_history_session_end	polyglotic_desktop.main	show_history_session_end
-show_keys_in_help	polyglotic_desktop.main	show_keys_in_help
 show_start_failure	polyglotic_desktop.main	show_start_failure
 show_usage_meter	polyglotic_desktop.main	show_usage_meter
 show_whats_new	polyglotic_desktop.main	show_whats_new
@@ -175,12 +169,9 @@ sys	polyglotic_desktop.main	sys
 tell_how_to_unlock	polyglotic_desktop.main	tell_how_to_unlock
 this_copy	polyglotic_desktop.main	this_copy
 this_copys_release	polyglotic_desktop.main	this_copys_release
-timing_changes	polyglotic_desktop.main	timing_changes
-timing_of	polyglotic_desktop.main	timing_of
 tools_beside	polyglotic_desktop.main	tools_beside
 try_the_installers_packs	polyglotic_desktop.main	try_the_installers_packs
 type_in_app	polyglotic_desktop.main	type_in_app
-typed_target	polyglotic_desktop.main	typed_target
 unreachable_shown	polyglotic_desktop.main	unreachable_shown
 usage_statistics_country	polyglotic_desktop.main	usage_statistics_country
 use_file_dialogs	polyglotic_desktop.main	use_file_dialogs

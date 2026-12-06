@@ -8,6 +8,7 @@ from datetime import datetime
 from functools import partial
 
 import pytest
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 from tests.ui_next.made_up import EN, finished_updates
@@ -15,7 +16,7 @@ from tests.ui_next.made_up import EN, finished_updates
 from polyglotic_desktop.core.listening.sources import SourceLabel
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next.toast import hide_toast, toast_text
-from polyglotic_desktop.ui_next.transcript_window import TranscriptWindow
+from polyglotic_desktop.ui_next.transcript_window import FOLD_BELOW, TranscriptWindow
 from polyglotic_desktop.ui_next.views.transcript import Transcript, TranscriptChoices
 
 DISCORD = SourceLabel("Discord", "#4dd0e1")
@@ -111,10 +112,37 @@ def test_each_copy_says_copied(window: TranscriptWindow, qapp: QApplication) -> 
     window._copied_shown.timeout.emit()
     qapp.processEvents()
     assert button.text() == "Copy all"
+    window.resize(FOLD_BELOW - 1, window.height())
+    qapp.processEvents()
     more = window.buttons["more"].menu()
     assert more is not None
     copy_all = next(a for a in more.actions() if a.text() == "Copy all")
     assert said_after(copy_all.trigger) == "Copied to clipboard"
+
+
+def test_the_deferred_language_button_opens_on_first_click(
+    window: TranscriptWindow, qapp: QApplication
+) -> None:
+    """A deferred menu is complete before its first real toolbar click."""
+    languages: list[str] = []
+    window.language_wanted.connect(languages.append)
+
+    language_opened: list[bool] = []
+
+    def choose_language() -> None:
+        menu = window.buttons["language"].menu()
+        language_opened.append(menu is not None and menu.isVisible())
+        window.language_actions["ja"].trigger()
+        assert menu is not None
+        menu.hide()
+
+    QTimer.singleShot(0, choose_language)
+    window.buttons["language"].click()
+    qapp.processEvents()
+
+    assert language_opened == [True]
+    assert languages == ["ja"]
+    assert window.language_actions["ja"].isChecked()
 
 
 def test_a_selection_copied_from_its_menu_says_so_and_ctrl_c_doesnt(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from concurrent.futures import Future
 from datetime import UTC, datetime
 from typing import ClassVar, cast
 
@@ -56,7 +57,9 @@ def _trn(text: str, n: int) -> str:
 class HistoryPage(QWidget):
     """A cheap, item-view-backed list: Qt creates only visible row delegates."""
 
+    BATCH_SIZE = 1000
     session_wanted = Signal(str)
+    _keep_finished = Signal(object)
     _shared_display_cache: ClassVar[
         dict[tuple[SessionHeader, str, int, str], tuple[str, str, str, str]]
     ] = {}
@@ -68,6 +71,8 @@ class HistoryPage(QWidget):
         saved_lines: Callable[[str], Sequence[int]] | None = None,
         vocabulary: Vocabulary | None = None,
         retention_changed: Callable[[Retention], None] | None = None,
+        retention_display_changed: Callable[[KeepFor], None] | None = None,
+        prepare_keep_existing: Callable[[], Future[bool]] | None = None,
         retention: Retention | None = None,
         now: datetime | Callable[[], datetime] | None = None,
         zone: QTimeZone | None = None,
@@ -86,6 +91,14 @@ class HistoryPage(QWidget):
         self._editing = False
         self._retention = retention or Retention()
         self._retention_changed = retention_changed
+        self._retention_display_changed = retention_display_changed
+        self._prepare_keep_existing = prepare_keep_existing
+        self._pending_keep: Future[bool] | None = None
+        self._keep_deadline = QTimer(self)
+        self._keep_deadline.setSingleShot(True)
+        self._keep_deadline.setInterval(5_000)
+        self._keep_deadline.timeout.connect(self._cancel_unclaimed_keep)
+        self._keep_finished.connect(self._keep_existing_finished)
         self._clock = (
             (lambda: datetime.now(UTC))
             if now is None
@@ -96,6 +109,10 @@ class HistoryPage(QWidget):
         self._zone = zone or QTimeZone.systemTimeZone()
         self._titles: dict[str, str] = {}
         self._headers_by_id: dict[str, SessionHeader] = {}
+        self._loaded_headers: list[SessionHeader] = []
+        self._has_more = True
+        self._loading_more = False
+        self._resetting_search = False
         self._display_day: QDate | None = None
         self._day_timer = QTimer(self)
         self._day_timer.setInterval(60_000)
@@ -111,7 +128,8 @@ class HistoryPage(QWidget):
         title = QHBoxLayout()
         title.addWidget(QLabel(_tr("History")))
         title.addStretch()
-        title.addWidget(QLabel(_tr("Kept until you delete them")))
+        self.kept = QLabel()
+        title.addWidget(self.kept)
         self.change = QPushButton(_tr("Change"))
         title.addWidget(self.change)
         layout.addLayout(title)
@@ -133,6 +151,9 @@ class HistoryPage(QWidget):
         )
         for value, words in choices:
             self.keep_for.addItem(words, value)
+        # Restore the saved choice before connecting the change handler.
+        self.keep_for.setCurrentIndex(self.keep_for.findData(self._retention.keep_for))
+        self._show_keep_choice()
         self.keep_for.hide()
         self.change.clicked.connect(self.keep_for.show)
         layout.addWidget(self.keep_for)
@@ -172,7 +193,7 @@ class HistoryPage(QWidget):
         layout.addWidget(self.empty)
         if start_captioning is not None:
             self.start_captioning.clicked.connect(start_captioning)
-        self.search.textChanged.connect(self.refresh)
+        self.search.textChanged.connect(self._search_changed)
         self.rename.clicked.connect(self.rename_current)
         self.delete.clicked.connect(self.delete_current)
         self.keep.clicked.connect(self.keep_current)
@@ -180,9 +201,22 @@ class HistoryPage(QWidget):
         self.delete_existing.clicked.connect(self._delete_existing)
         self.keep_existing.clicked.connect(self._keep_existing)
         self.list.itemChanged.connect(self._renamed)
+        self.list.itemDelegate().closeEditor.connect(self._editor_closed)
         self.list.itemActivated.connect(self._activate_session)
         self.list.currentItemChanged.connect(self._selection_changed)
+        self.list.verticalScrollBar().valueChanged.connect(self._load_more_at_end)
         self.refresh()
+
+    def _search_changed(self) -> None:
+        """A changed query starts at the newest metadata result, not the old cursor."""
+        self.list.verticalScrollBar().setValue(0)
+        self._loaded_headers = []
+        self._has_more = True
+        self._resetting_search = True
+        try:
+            self.refresh()
+        finally:
+            self._resetting_search = False
 
     def _selection_changed(self) -> None:
         """Only offer actions which apply to the selected learner-facing row."""
@@ -194,7 +228,17 @@ class HistoryPage(QWidget):
         self.keep.setVisible(
             header is not None
             and not header.keep
-            and self.keep_for.currentData() is not KeepFor.NEVER
+            and self.keep_for.currentData() in (KeepFor.DAYS_7, KeepFor.DAYS_30)
+        )
+
+    def _show_keep_choice(self) -> None:
+        keep_for = self.keep_for.currentData()
+        self.kept.setText(
+            _tr("Kept until you delete them")
+            if keep_for is KeepFor.FOREVER
+            else _tr("Not kept")
+            if keep_for is KeepFor.NEVER
+            else _trn("Kept for %n days", keep_for.value)
         )
 
     def _learning_changed(self, event: LearningEvent | VocabularyChanged) -> None:
@@ -232,14 +276,7 @@ class HistoryPage(QWidget):
         ``return_to`` lets Words or a caption-window list restore its own page;
         without one, Back restores this index's selection and scroll.
         """
-        header = next(
-            (
-                item
-                for item in self.archive.list_sessions(limit=1000)
-                if item.id == session_id
-            ),
-            None,
-        )
+        header = self.archive.get_session(session_id)
         if header is None:
             return False
         selected = self._selected_id()
@@ -324,19 +361,29 @@ class HistoryPage(QWidget):
     def _renamed(self, item: QListWidgetItem) -> None:
         session_id = item.data(Qt.ItemDataRole.UserRole)
         if session_id and self._editing:
-            # The editable text is only the name; the display is rebuilt after it is kept.
+            # The editable text is only the name; the row is rebuilt once its editor closes.
             self.archive.update_session(session_id, title=item.text())
-            self._editing = False
-            self.list.setUniformItemSizes(True)
-            self.refresh()
+
+    def _editor_closed(self) -> None:
+        """Rebuild the edited row whether the name was kept (Enter) or left (Esc)."""
+        if not self._editing:
+            return
+        session_id = self._selected_id()
+        self._editing = False
+        self.list.setUniformItemSizes(True)
+        self.refresh()
+        for row in range(self.list.count()):
+            if self.list.item(row).data(Qt.ItemDataRole.UserRole) == session_id:
+                self.list.setCurrentRow(row)
+                break
 
     def delete_current(self) -> None:
         session_id = self._selected_id()
         if session_id is None:
             return
-        header = next(
-            x for x in self.archive.list_sessions(limit=1000) if x.id == session_id
-        )
+        header = self.archive.get_session(session_id)
+        if header is None:
+            return
         lines = (
             self.archive.open_at(session_id, 0, limit=100_000) if header.keep else []
         )
@@ -356,14 +403,17 @@ class HistoryPage(QWidget):
             self.refresh()
 
     def _keep_choice_changed(self) -> None:
+        if self._pending_keep is not None:
+            return
+        self._show_keep_choice()
         self._selection_changed()
-        if self.keep_for.currentData() is KeepFor.NEVER:
-            has_sessions = bool(self.archive.list_sessions(limit=1))
-            self.keep_question.setVisible(has_sessions)
-            if not has_sessions:
-                self._apply_retention(KeepFor.NEVER)
-        else:
-            self.keep_question.hide()
+        choice = self.keep_for.currentData()
+        needs_confirmation = choice is KeepFor.NEVER and bool(
+            self.archive.list_sessions(limit=1)
+        )
+        self.keep_question.setVisible(needs_confirmation)
+        if not needs_confirmation and choice is not self._retention.keep_for:
+            self._apply_retention(choice)
 
     def _apply_retention(self, keep_for: KeepFor) -> None:
         self._retention = Retention(keep_for, self._retention.never_keep_from)
@@ -383,6 +433,59 @@ class HistoryPage(QWidget):
         self.refresh()
 
     def _keep_existing(self) -> None:
+        if self._pending_keep is not None:
+            return
+        if self._prepare_keep_existing is None:
+            self._finish_keep_existing(self.archive.set_all_sessions_kept())
+            return
+        pending = self._prepare_keep_existing()
+        self._pending_keep = pending
+        self.keep_for.setEnabled(False)
+        self.keep_existing.setEnabled(False)
+        self.delete_existing.setEnabled(False)
+        pending.add_done_callback(self._keep_finished.emit)
+        self._keep_deadline.start()
+
+    def choose_keep_for(self, choice: KeepFor) -> None:
+        """Take Settings' duration route unless Keep is unresolved."""
+        if self._pending_keep is None:
+            self.keep_for.setCurrentIndex(self.keep_for.findData(choice))
+        elif self._retention_display_changed is not None:
+            self._retention_display_changed(self.keep_for.currentData())
+
+    def _cancel_unclaimed_keep(self) -> None:
+        pending = self._pending_keep
+        if pending is not None:
+            pending.cancel()  # A claimed transaction deliberately remains pending.
+
+    def _keep_existing_finished(self, pending: Future[bool]) -> None:
+        if pending is not self._pending_keep:
+            return
+        self._keep_deadline.stop()
+        self._pending_keep = None
+        self.keep_for.setEnabled(True)
+        self.keep_existing.setEnabled(True)
+        self.delete_existing.setEnabled(True)
+        self._finish_keep_existing(not pending.cancelled() and pending.result())
+
+    def finish_pending_keep_on_close(self) -> None:
+        """Deliver a drained worker result before the composed UI closes."""
+        pending = self._pending_keep
+        if pending is not None and pending.done():
+            self._keep_existing_finished(pending)
+
+    def _finish_keep_existing(self, succeeded: bool) -> None:
+        if not succeeded:
+            self.keep_for.blockSignals(True)
+            self.keep_for.setCurrentIndex(
+                self.keep_for.findData(self._retention.keep_for)
+            )
+            self.keep_for.blockSignals(False)
+            self._show_keep_choice()
+            self.keep_question.hide()
+            if self._retention_display_changed is not None:
+                self._retention_display_changed(self._retention.keep_for)
+            return
         self.keep_question.hide()
         self._apply_retention(KeepFor.NEVER)
 
@@ -407,19 +510,9 @@ class HistoryPage(QWidget):
                 )
             )
         )
-        query = self.search.text().strip().casefold()
-        line_matches = self.archive.search_lines(query, limit=1000) if query else []
-        line_ids = {line.session_id for line in line_matches}
-        # "As heard" is meaningful only when there is a fix to contrast it
-        # with.  An ordinary, unedited transcript hit needs no qualifier.
-        heard = any(
-            line.matched in {"original", "translation"}
-            and bool(line.edited_original or line.edited_translation or line.edited)
-            for line in line_matches
-        )
-        fixed = any(
-            line.matched in {"edited", "edited_original", "edited_translation"}
-            for line in line_matches
+        query = self.search.text().strip()
+        heard, fixed = (
+            self.archive.search_match_kinds(query) if query else (False, False)
         )
         match_words = (
             _tr("In the line as heard and the fix")
@@ -448,12 +541,20 @@ class HistoryPage(QWidget):
         )
         rows: list[tuple[str, str | None]] = []
         shown_headers: list[SessionHeader] = []
-        headers = self.archive.list_sessions(limit=1000)
+        if not self._loading_more:
+            self._loaded_headers = (
+                self.archive.search_sessions(query, limit=self.BATCH_SIZE)
+                if query
+                else self.archive.list_sessions(limit=self.BATCH_SIZE)
+            )
+            self._has_more = len(self._loaded_headers) == self.BATCH_SIZE
+        headers = list(self._loaded_headers)
+        if query:
+            headers.sort(
+                key=lambda header: (header.started_at, header.id), reverse=True
+            )
         self._headers_by_id = {header.id: header for header in headers}
         for header in headers:
-            haystack = f"{header.title} {header.notes} {header.key_words}".casefold()
-            if query and query not in haystack and header.id not in line_ids:
-                continue
             shown_headers.append(header)
             cache_key = (header, *display_context)
             display = self._shared_display_cache.get(cache_key)
@@ -517,7 +618,50 @@ class HistoryPage(QWidget):
         self.list.blockSignals(False)
         self.list.setVisible(bool(headers))
         self.empty.setVisible(not headers)
-        self._keep_choice_changed()
+        self._selection_changed()
+
+    def _load_more_at_end(self, value: int) -> None:
+        """Fetch one bounded older batch when the learner reaches the list end."""
+        bar = self.list.verticalScrollBar()
+        if (
+            not self._has_more
+            or self._resetting_search
+            or bar.maximum() == 0
+            or value != bar.maximum()
+            or not self._loaded_headers
+        ):
+            return
+        selected = self._selected_id()
+        scroll = value
+        oldest = self._loaded_headers[-1]
+        query = self.search.text().strip()
+        batch = (
+            self.archive.search_sessions(
+                query,
+                limit=self.BATCH_SIZE,
+                before=(oldest.started_at, oldest.id),
+            )
+            if query
+            else self.archive.list_sessions(
+                limit=self.BATCH_SIZE, before=(oldest.started_at, oldest.id)
+            )
+        )
+        self._has_more = len(batch) == self.BATCH_SIZE
+        if not batch:
+            return
+        self._loaded_headers.extend(batch)
+        self._loading_more = True
+        try:
+            self.refresh()
+        finally:
+            self._loading_more = False
+        if selected is not None:
+            for row in range(self.list.count()):
+                item = self.list.item(row)
+                if item.data(Qt.ItemDataRole.UserRole) == selected:
+                    self.list.setCurrentItem(item)
+                    break
+        bar.setValue(scroll)
 
     def _refresh_day(self) -> None:
         """Refresh relative headings after the named zone crosses midnight."""
