@@ -37,7 +37,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QToolTip
 
 from polyglotic_desktop.ui_next import caption_faces, fonts
-from polyglotic_desktop.ui_next.views.presets import readable_on
+from polyglotic_desktop.ui_next.views.contrast import readable_on
 
 
 def button_text(text: str) -> str:

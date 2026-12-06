@@ -235,9 +235,7 @@ def test_fading_wrapped_row_is_not_rehidden_when_next_caption_arrives(
         "Cuando termina la lluvia salen las bicicletas por toda la avenida "
         "principal del barrio hacia el puerto viejo."
     )
-    look = replace(
-        CaptionLook(), lab=replace(CaptionLook().lab, arrival_gap=0, line_gap=0)
-    )
+    look = CaptionLook()
     window = window_of(qapp, captions=0, look=look, show_mic=True)
     detector = PaintDetector(strip_dir=tmp_path / "strips_wrap_fade")
     try:
@@ -422,9 +420,7 @@ def test_a_waiting_wrapped_row_is_released_once_nothing_moves(
     qapp: QApplication, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A stationary 1 px overlap cannot leave a wrapped row waiting forever."""
-    look = replace(
-        CaptionLook(), lab=replace(CaptionLook().lab, arrival_gap=0, line_gap=0)
-    )
+    look = CaptionLook()
     window = window_of(qapp, captions=0, look=look, show_mic=True)
     now = 0.0
     try:
@@ -668,9 +664,7 @@ def test_mid_glide_arrival_preserves_run_on_row_positions(
     assert run_on_stack({1: 80.0}, {1: 120.0}, 30.0, {1: 1.0}, 1.0) == 70.0
     assert run_on_stack({2: 80.0}, {1: 120.0}, 30.0, {}, 1.0) == 0.0
 
-    look = replace(
-        CaptionLook(), lab=replace(CaptionLook().lab, arrival_gap=0, line_gap=0)
-    )
+    look = CaptionLook()
     window = window_of(qapp, captions=0, look=look, show_mic=True)
     detector = PaintDetector(strip_dir=tmp_path / "strips_run_on")
     try:

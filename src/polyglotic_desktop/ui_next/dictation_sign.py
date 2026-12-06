@@ -69,22 +69,6 @@ def said_text(said: str, key: str = "") -> str:
     return texts.get(said, "")
 
 
-def respeaking_said(said: str) -> str:
-    """What the sign says once a re-speaking hold is over and nothing was
-    captioned (a `core.listening.respeaking.Said` value); "" for nothing
-    to say - captioned, or idle."""
-    texts = {
-        "nothing_heard": _tr("Didn't catch that"),
-        "no_mic": _tr("No microphone found"),
-        "too_short": _tr("Hold the key while you speak"),
-        "cancelled": _tr("Cancelled"),
-        "no_answer": _tr("No answer from the server"),
-        "no_server": _tr("Not connected to the server"),
-        "no_source": _tr("Nothing else is being captioned to re-speak for"),
-    }
-    return texts.get(said, "")
-
-
 class DictationSign(QWidget):
     """The pill: shown without activating, click-through, on top."""
 
@@ -159,43 +143,6 @@ class DictationSign(QWidget):
                 self.hide()
                 return
             self._hide_later.start(LONGER_SAID_MS if state in LONGER else SAID_MS)
-        self._show_text(text, moved)
-
-    def show_respeaking(
-        self,
-        state: str,
-        level: float = 0.0,
-        whose: str = "",
-        window: QWidget | None = None,
-    ) -> None:
-        """Re-speaking's state (polyglotic-hq 567), as
-        `Respeaking.sign_changed` gives it: whose it's for while held -
-        "Re-speaking for Discord" - then nothing once it's captioned (the
-        caption shows), or why not."""
-        anchor = (
-            QRect(window.mapToGlobal(QPoint()), window.size())
-            if window is not None
-            else None
-        )
-        moved = self._anchor != anchor
-        self._anchor = anchor
-        self._hide_later.stop()
-        self.listening = state == "listening"
-        self.level = level
-        if self.listening:
-            text = (
-                _tr("Re-speaking for {name} - let go to caption").format(name=whose)
-                if whose
-                else _tr("Re-speaking")
-            )
-        elif state == "working":
-            text = _tr("Working…")
-        else:
-            text = respeaking_said(state)
-            if not text:
-                self.hide()
-                return
-            self._hide_later.start(SAID_MS)
         self._show_text(text, moved)
 
     def show_hint(self) -> None:

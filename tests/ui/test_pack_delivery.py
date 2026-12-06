@@ -47,7 +47,9 @@ def test_japanese_fake_storage_download_reaches_caption_lookup(
 
     system_dic = Path(sudachidict_small.__file__).parent / "resources" / "system.dic"
     dictionary = system_dic.read_bytes()
-    compressed = gzip.compress(dictionary, mtime=0)
+    # The fastest level: the same download, check and unpack, without the
+    # default level's 6 s of building it (1785).
+    compressed = gzip.compress(dictionary, compresslevel=1, mtime=0)
     built = tmp_path / "built-ja"
     monkeypatch.setattr(
         packs_storage,
@@ -190,14 +192,26 @@ def until_delivery(
         account = f"delivery={state!r}; requests={storage.requests!r}"
         assert progress is None or not progress.stopped, account
         assert time.monotonic() - changed_at < stalled_seconds, account
-        QTest.qWait(20)
+        # The event loop's turn, then the interpreter let go (as `turns`):
+        # QTest.qWait keeps it, and the downloads' thread, checking and
+        # unpacking in Python, ran about 50 times slower (1785: 39 s, not 0.6).
+        QApplication.processEvents()
+        time.sleep(0.02)
 
 
 def until(done: Callable[[], bool], seconds: float = 20.0) -> None:
-    end = time.monotonic() + seconds
-    while not done():
-        assert time.monotonic() < end, "never happened"
-        QTest.qWait(20)
+    """Wait for `done` with the interpreter let go between the event loop's
+    turns (`turns`): the downloads' and the stand-in's threads run Python."""
+    assert turns(done, seconds), "never happened"
+
+
+def settle(milliseconds: int) -> None:
+    """Let `milliseconds` pass in the event loop's turns, the interpreter let
+    go between them, so a thread asked meanwhile can answer (`turns`)."""
+    end = time.monotonic() + milliseconds / 1000
+    while time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.01)
 
 
 @pytest.fixture
@@ -554,7 +568,7 @@ def test_learning_asks_for_the_list_once_in_a_while(
     until(lambda: packs.offers is not None)
     for _ in range(3):
         packs.wanted_list(["ru"])
-    QTest.qWait(300)
+    settle(300)
     listed = [p for p, _, _ in server.requests if p == "packs/v1/list.signed"]
     assert len(listed) == 1
     packs.close()
@@ -751,7 +765,7 @@ def test_an_old_list_is_checked_again_as_learning_opens(
     assert not german.checking and pack_known(german) is PackKnown.OFFERED
     asked = len([p for p, _, _ in server.requests if p == "packs/v1/list.signed"])
     packs.learning_opened()  # read just now: not again
-    QTest.qWait(300)
+    settle(300)
     listed = [p for p, _, _ in server.requests if p == "packs/v1/list.signed"]
     assert len(listed) == asked
     packs.close()
@@ -949,7 +963,7 @@ def test_a_built_in_dictionarys_recordings_come_for_its_learner_and_are_said(
 
         packs = chinese_delivery()
         packs.check_updates()  # Chinese isn't learned: nothing comes
-        QTest.qWait(300)
+        settle(300)
         packs.close()
         assert not any(".audio" in p for p, _, _ in stand_in.requests)
         assert recordings.voices() == () and packs.recorded_line("zh") == (0, "")
@@ -959,8 +973,7 @@ def test_a_built_in_dictionarys_recordings_come_for_its_learner_and_are_said(
         packs = chinese_delivery()
         packs.check_updates()
         # The downloads' thread and the stand-in's run Python: the event
-        # loop's turns let the interpreter go between them (`turns`), as
-        # `until`'s QTest.qWait doesn't. A built-in's riders are fetched
+        # loop's turns let the interpreter go between them (`turns`). A built-in's riders are fetched
         # quietly, so one failure waits for the next daily check: a miss
         # says what was asked and what the downloads said (polyglotic-hq
         # 1108: gpubox's run on 2026-11-29 said only "never happened").

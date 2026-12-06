@@ -273,40 +273,6 @@ def specs() -> tuple[Spec, ...]:
                 ),
             ),
         ),
-        Spec(
-            "video_instant_one_line",
-            ("B-V1",),
-            "en",
-            "video-instant",
-            1,
-            (
-                (
-                    0,
-                    message(
-                        "vi1", "finished", "zh", [clause("第一行。", "First line.")]
-                    ),
-                ),
-                (
-                    0.5,
-                    message(
-                        "vi2", "finished", "zh", [clause("第二行。", "Second line.")]
-                    ),
-                ),
-            ),
-        ),
-        Spec(
-            "video_scrolling_three_lines",
-            ("B-V2",),
-            "en",
-            "video-scrolling",
-            3,
-            (
-                (0, message("vs1", "finished", "zh", [clause("一。", "One.")])),
-                (0.5, message("vs2", "finished", "zh", [clause("二。", "Two.")])),
-                (0.5, message("vs3", "finished", "zh", [clause("三。", "Three.")])),
-                (0.5, message("vs4", "finished", "zh", [clause("四。", "Four.")])),
-            ),
-        ),
     )
 
 

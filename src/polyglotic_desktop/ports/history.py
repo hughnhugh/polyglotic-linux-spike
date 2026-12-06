@@ -29,10 +29,18 @@ class SessionHeader:
     saved_count: int = 0
     new_word_count: int = 0
     duration_minutes: int = 0
+    clock_origin_at: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class SessionLine:
+    """One finished caption as heard.
+
+    Word timings describe ``original``. They remain attached after an edit,
+    but consumers must treat them as stale whenever ``edited_original``
+    differs from ``original``.
+    """
+
     session_id: str
     number: int
     at: str
@@ -43,6 +51,20 @@ class SessionLine:
     edited_translation: str | None = None
     edited_at: str | None = None
     matched: str | None = field(default=None, compare=False)
+    spoken_language: str = ""
+    by_you: bool = False
+    source_id: str = ""
+    start_ms: int | None = None
+    end_ms: int | None = None
+    words_json: str = "[]"
+    links_json: str = "[]"
+
+    @property
+    def timings_stale(self) -> bool:
+        """Whether edited source text no longer matches the timed text."""
+        return (
+            self.edited_original is not None and self.edited_original != self.original
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +88,18 @@ class HeardLine:
 
 class SessionIndex(Protocol):
     def space_used(self) -> int: ...
-    def list_sessions(self, *, limit: int = 100) -> list[SessionHeader]: ...
+    def list_sessions(
+        self, *, limit: int = 100, before: tuple[str, str] | None = None
+    ) -> list[SessionHeader]: ...
+    def search_sessions(
+        self,
+        query: str,
+        *,
+        limit: int = 100,
+        before: tuple[str, str] | None = None,
+    ) -> list[SessionHeader]: ...
+    def search_match_kinds(self, query: str) -> tuple[bool, bool]: ...
+    def get_session(self, session_id: str) -> SessionHeader | None: ...
     def open_at(
         self, session_id: str, line: int, *, limit: int = 100
     ) -> list[SessionLine]: ...
@@ -89,12 +122,19 @@ class SessionIndex(Protocol):
         key_words: str | None = None,
     ) -> None: ...
     def set_session_kept(self, session_id: str) -> None: ...
+    def set_all_sessions_kept(self) -> bool: ...
     def delete_session(self, session_id: str) -> None: ...
     def restore_session(
         self, header: SessionHeader, lines: list[SessionLine]
     ) -> None: ...
     def marks(self, session_id: str) -> list[SessionMark]: ...
     def heard_in(self, word_id: str, *, limit: int = 200) -> list[HeardLine]: ...
+
+
+class SessionRecording(Protocol):
+    """A dormant recording adapter that can adopt History's durable identity."""
+
+    def adopt_session(self, source_id: str, session_id: str) -> None: ...
 
 
 class OpenSessionIndex:
@@ -107,8 +147,46 @@ class OpenSessionIndex:
     def append(self, line: SessionLine) -> None:
         self.lines.append(line)
 
-    def list_sessions(self, *, limit: int = 100) -> list[SessionHeader]:
+    def list_sessions(
+        self, *, limit: int = 100, before: tuple[str, str] | None = None
+    ) -> list[SessionHeader]:
+        if before is not None and (self.header.started_at, self.header.id) >= before:
+            return []
         return [self.header] if limit else []
+
+    def search_sessions(
+        self,
+        query: str,
+        *,
+        limit: int = 100,
+        before: tuple[str, str] | None = None,
+    ) -> list[SessionHeader]:
+        headers = self.list_sessions(limit=1, before=before)
+        needle = query.casefold()
+        metadata_match = needle in (
+            f"{self.header.title} {self.header.notes} {self.header.key_words}".casefold()
+        )
+        return (
+            headers[:limit]
+            if metadata_match or self.search_lines(query, limit=1)
+            else []
+        )
+
+    def search_match_kinds(self, query: str) -> tuple[bool, bool]:
+        matches = self.search_lines(query, limit=len(self.lines))
+        heard = any(
+            line.matched in {"original", "translation"}
+            and bool(line.edited_original or line.edited_translation or line.edited)
+            for line in matches
+        )
+        fixed = any(
+            line.matched in {"edited", "edited_original", "edited_translation"}
+            for line in matches
+        )
+        return heard, fixed
+
+    def get_session(self, session_id: str) -> SessionHeader | None:
+        return self.header if session_id == self.header.id else None
 
     def open_at(
         self, session_id: str, line: int, *, limit: int = 100
@@ -150,28 +228,21 @@ class OpenSessionIndex:
     ) -> None:
         for index, item in enumerate(self.lines):
             if (item.session_id, item.number) == (session_id, line):
-                self.lines[index] = SessionLine(
-                    item.session_id,
-                    item.number,
-                    item.at,
-                    item.original,
-                    item.translation,
-                    item.edited,
-                    original,
-                    translation,
-                    edited_at,
+                self.lines[index] = replace(
+                    item,
+                    edited_original=original,
+                    edited_translation=translation,
+                    edited_at=edited_at,
                 )
                 return
 
     def restore_line(self, session_id: str, line: int) -> None:
         for index, item in enumerate(self.lines):
             if (item.session_id, item.number) == (session_id, line):
-                self.lines[index] = SessionLine(
-                    item.session_id,
-                    item.number,
-                    item.at,
-                    item.original,
-                    item.translation,
-                    item.edited,
+                self.lines[index] = replace(
+                    item,
+                    edited_original=None,
+                    edited_translation=None,
+                    edited_at=None,
                 )
                 return

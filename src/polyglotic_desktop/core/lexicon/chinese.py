@@ -113,8 +113,6 @@ def has_han(text: str) -> bool:
 
 
 def entry_from_record(record: EntryRecord) -> DictionaryEntry:
-    """A CC-CEDICT entry with its pinyin tone-marked. Capitalised pinyin
-    marks a proper noun - a name or place - in CC-CEDICT."""
     return DictionaryEntry(
         entry_id=EntryId(record.entry_id),
         headword=record.headword,
@@ -133,8 +131,7 @@ def entry_from_record(record: EntryRecord) -> DictionaryEntry:
 
 
 def facts_from_record(record: EntryRecord, scheme_id: str) -> EntryFacts:
-    """`entry_from_record(record).facts(scheme_id)`, without marking the
-    pinyin - most of making an entry (polyglotic-hq project 212)."""
+    """Read entry facts without the cost of marking pinyin for a whole entry."""
     return entry_facts(
         EntryId(record.entry_id),
         record.frequency_rank,
@@ -219,8 +216,6 @@ _INDEX_WORD = re.compile(r"[a-z]+")
 
 
 def index_words(entry: DictionaryEntry) -> set[str]:
-    """The English words reverse lookup finds `entry` by - none for a
-    "variant of" entry, and not from measure words ("CL:")."""
     if entry.variant_only:
         return set()
     words: set[str] = set()
@@ -247,8 +242,6 @@ _CONTRACTIONS = {"re": " are", "m": " am", "ll": " will", "ve": " have", "d": " 
 
 
 def _plain(text: str) -> str:
-    """A meaning (or English query) compared plainly: lower case, no
-    "(coll.)"-style notes, no articles, no leading "to"."""
     text = re.sub(r"\([^)]*\)", " ", text.lower())
     text = " ".join(
         w for w in re.findall(r"[a-z']+", text) if w not in ("a", "an", "the")
@@ -396,7 +389,6 @@ def _sound_piece(text: str, word: WordInLine) -> bool:
 
 
 def _unaccented(text: str) -> str:
-    """`text` without its accents (Lǚ, Zé)."""
     return "".join(
         c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn"
     )
@@ -508,7 +500,6 @@ class ChineseDictionary:
 
     @property
     def generation(self) -> int:
-        """The word results' revision, changed when Traditional forms change."""
         return self._generation
 
     def simplified(self, text: str) -> str:
@@ -541,7 +532,6 @@ class ChineseDictionary:
                 self._split = commonness
 
     def _split_data(self) -> dict[str, float]:
-        """The headwords and their commonness, read now if not yet."""
         self.prepare()
         assert self._split is not None
         return self._split
@@ -569,13 +559,10 @@ class ChineseDictionary:
         return entries
 
     def entry(self, entry_id: EntryId) -> DictionaryEntry | None:
-        """The entry with this ID - or the one it was merged into."""
         record = self._file.record(entry_id)
         return entry_from_record(record) if record else None
 
     def facts(self, entry_id: EntryId, scheme_id: str) -> EntryFacts | None:
-        """`entry(entry_id).facts(scheme_id)`, read without making the entry:
-        what Learning asks for every word met (polyglotic-hq project 212)."""
         record = self._file.record(entry_id)
         return facts_from_record(record, scheme_id) if record else None
 
@@ -640,12 +627,9 @@ class ChineseDictionary:
         return self._syllabus[scheme_id]
 
     def words_at_levels(self, scheme_id: str) -> Mapping[int, int]:
-        """How many headwords the level scheme puts at each level."""
         return self._file.words_at_levels(scheme_id)
 
     def merged_ids(self) -> list[EntryId]:
-        """The entry IDs merged into other entries (decision 0007): what
-        `Vocabulary.follow_merged_entries` checks at start."""
         return [EntryId(old) for old in self._file.merged_ids()]
 
     def is_word(self, text: str) -> bool:
@@ -753,7 +737,6 @@ class ChineseDictionary:
     def words_for_split(
         self, text: str, scheme_id: str, split: Sequence[object]
     ) -> list[WordInLine]:
-        """Entry facts for an already worked-out split of ``text``."""
         found = []
         for part in split:
             start, end = cast(tuple[int, int], part)
@@ -1017,7 +1000,6 @@ class ChineseDictionary:
     def _best_match(
         entry: DictionaryEntry, phrases: dict[str, bool], content: Sequence[str]
     ) -> tuple[int, bool, int] | None:
-        """(how well, stemmed, which meaning) of the best match, or None."""
         best: tuple[int, bool, int] | None = None
         # each sense on its own - a meaning is often several: "safe; secure"
         for position, meaning in enumerate(entry.meanings):

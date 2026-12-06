@@ -26,21 +26,17 @@ from PySide6.QtWidgets import QWidget
 
 from polyglotic_desktop.core.listening.captions import Language
 from polyglotic_desktop.core.listening.sources import SourceId
-from polyglotic_desktop.core.listening.timing import CaptionMode
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.ui.recorded_captions import APP, MIC
 from polyglotic_desktop.ui_next import style
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow, Marked
 from polyglotic_desktop.ui_next.caption_windows import CaptionWindows
-from polyglotic_desktop.ui_next.panels import LanguagesPanel, LookPanel, TimingPanel
+from polyglotic_desktop.ui_next.panels import LanguagesPanel
 from polyglotic_desktop.ui_next.transcript_window import TranscriptWindow
 from polyglotic_desktop.ui_next.transcripts import Transcripts
-from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, Notice
+from polyglotic_desktop.ui_next.views.caption_window import Notice
 from polyglotic_desktop.ui_next.views.panels import (
     LanguagesView,
-    LookView,
-    Timing,
-    TimingView,
     WindowLanguage,
     WindowLanguageView,
 )
@@ -102,7 +98,7 @@ def window(
     )
     shown.animate = False
     shown.list.zone = UTC  # the times as made up, wherever the lab runs
-    shown.follow(LABELS[APP], "en", show_mic, shown.timing, LABELS[MIC])
+    shown.follow(LABELS[APP], "en", show_mic, LABELS[MIC])
     shown.resize(*size)
     shown.show()
     lab.pump()
@@ -111,12 +107,10 @@ def window(
 
 def rail_panels(show_mic: bool) -> list[Callable[[], QWidget]]:
     """What makes the session's panels, as a transcript's rail shows them:
-    Languages with "This window", Timing and Look."""
+    Languages with "This window"."""
     own = WindowLanguageView(WindowLanguage("Discord", "en", show_mic))
     return [
         partial(LanguagesPanel, LanguagesView(SESSION), own),
-        partial(TimingPanel, TimingView(Timing(CaptionMode.WHOLE, 2.0))),
-        partial(LookPanel, LookView(CaptionLook())),
     ]
 
 

@@ -15,7 +15,7 @@ from polyglotic_desktop.core.lexicon.chinese import ChineseDictionary
 from polyglotic_desktop.core.lexicon.english import EnglishDictionary
 from polyglotic_desktop.core.listening.sources import MIC
 from polyglotic_desktop.core.shared import EntryFacts, EntryId
-from polyglotic_desktop.main import Hub, Panels, chinese_word_split
+from polyglotic_desktop.main import Hub, Panels
 from polyglotic_desktop.ports.capture import PlayingApp, SourceCategory
 from polyglotic_desktop.ports.dictionary import DictionaryProblem
 from polyglotic_desktop.ui.app import DesktopApp
@@ -108,7 +108,6 @@ class Built:
         )
         if learner is not None:
             learner.changed.connect(self.windows.learning_changed)
-            self.windows.word_split = chinese_word_split(learner)
         self.panels = Panels(self.desktop.settings, self.windows)
         assert self.desktop.apps is not None
         self.hub = Hub(self.desktop, self.windows, self.panels, self.desktop.apps, True)

@@ -948,7 +948,9 @@ def test_saved_word_plain_click_selects_and_double_click_or_f2_opens_note_editor
 
     edited: list[EntryId] = []
     looked: list[EntryId] = []
-    monkeypatch.setattr(page.first, "_edit_note", lambda eid: edited.append(eid))
+    monkeypatch.setattr(
+        page.first, "_edit_note", lambda eid, _cell=None: edited.append(eid)
+    )
     monkeypatch.setattr(page.first, "look_up", lambda eid, _cell: looked.append(eid))
 
     # Plain clicks on Meaning or Word select the row without opening note/lookup.
@@ -1053,7 +1055,7 @@ def test_words_undo_preserves_scroll_and_restored_selection(
         )
     settle()
     open_tab(page, 1)
-    page.first._show_all_saved()
+    page.first.saved_all.click()
     settle()
     table = page.first.saved
     bar = page.verticalScrollBar()
@@ -1175,7 +1177,7 @@ def test_saved_words_delete_undo_restores_id_category_note_ctrl_c_and_jumps(
         )
     settle()
     open_tab(page, 1)
-    page.first._show_all_saved()
+    page.first.saved_all.click()
     settle()
     table = page.first.saved
     before_order = [w.entry_id for w in vocabulary.saved_words]
@@ -1371,7 +1373,7 @@ def test_undo_after_delete_leaves_the_words_page_where_it_was(
         if kind == "word":
             page.tabs.setCurrentIndex(1)
             QTest.qWait(100)
-            if not words.all_saved:
+            if not words.saved_all.isChecked():
                 words.saved_all.click()
         else:
             QTest.qWait(100)

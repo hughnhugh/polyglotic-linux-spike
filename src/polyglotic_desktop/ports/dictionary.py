@@ -17,7 +17,7 @@ captions run without word marks or counting, and lookups say why
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from polyglotic_desktop.ports.word_classes import SenseClasses
 
@@ -138,6 +138,13 @@ class DictionaryFile(Protocol):
         by the entries' own levels - none for a scheme of frequency
         cut-offs, which entries don't carry."""
         ...
+
+
+@runtime_checkable
+class DictionaryMetadata(Protocol):
+    """Optional declarative pack facts exposed from its ``info`` table."""
+
+    def metadata(self, key: str) -> str | None: ...
 
 
 class MeaningsFile(Protocol):

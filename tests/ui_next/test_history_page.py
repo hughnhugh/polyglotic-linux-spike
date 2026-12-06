@@ -340,15 +340,23 @@ def test_app_window_opens_session_inside_history_and_keeps_history_selected(
 ):
     archive = _archive(tmp_path)
     header = _header()
+    zone = QTimeZone.fromSecondsAheadOfUtc(10 * 60 * 60)
+    fixed_at = datetime(2026, 11, 29, 11, 7, tzinfo=UTC)
     archive.add_session(header)
     archive.add_lines(
         header,
         [
-            SessionLine("one", n, header.started_at, f"line {n}", "meaning")
+            SessionLine(
+                "one",
+                n,
+                (fixed_at + timedelta(minutes=n)).isoformat(),
+                f"line {n}",
+                "meaning",
+            )
             for n in range(4)
         ],
     )
-    history = HistoryPage(archive)
+    history = HistoryPage(archive, zone=zone)
     window = MainWindow(QAction("Quit"))
     window.add_page("home", "Home", QWidget())
     window.add_history_page(history, history_kept=True)
@@ -365,6 +373,11 @@ def test_app_window_opens_session_inside_history_and_keeps_history_selected(
     if line is not None:
         assert history.session.transcript.currentRow() == line
         item = history.session.transcript.item(line)
+        expected_clock = QLocale().toString(
+            QTime(21, 7 + line), QLocale.FormatType.ShortFormat
+        )
+        assert item.text().startswith(f"{expected_clock}    line {line}\n")
+        assert item.data(Qt.ItemDataRole.UserRole) == (f"line {line}", "", line)
         assert history.session.transcript.visualItemRect(item).intersects(
             history.session.transcript.viewport().rect()
         )
@@ -517,6 +530,7 @@ def test_as_heard_pairs_original_source_and_translation(qapp, tmp_path):
     assert "fixed translation" not in page.transcript.item(0).text()
 
 
+@pytest.mark.row(95)
 def test_overlapping_sessions_are_bracketed_but_apart_sessions_are_not(qapp, tmp_path):
     archive = _archive(tmp_path)
     start = datetime(2026, 11, 29, 12, tzinfo=UTC)
@@ -548,6 +562,7 @@ def test_overlapping_sessions_are_bracketed_but_apart_sessions_are_not(qapp, tmp
     ]
 
 
+@pytest.mark.row(95)
 def test_four_overlapping_sessions_have_one_group_label(qapp, tmp_path):
     archive = _archive(tmp_path)
     start = datetime(2026, 11, 29, 12, tzinfo=UTC)

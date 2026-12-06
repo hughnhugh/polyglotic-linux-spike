@@ -40,10 +40,14 @@ from polyglotic_desktop.core.shared.papers import (
     MINIMUM_AGE,
     minimum_age,
 )
+from polyglotic_desktop.dialog_widgets import (
+    TextDialog,
+    add_back,
+    add_step,
+    page_button,
+)
 from polyglotic_desktop.ports.open_beta import AccountError, Region
-from polyglotic_desktop.ui.first_run import add_back, add_step
 from polyglotic_desktop.ui.sign_in import Redeem, SignInDialog
-from polyglotic_desktop.ui.widgets import TextDialog, page_button
 
 SIGN_IN_WIDTH = 460  # logical px; room for consent text at default text size
 EMAIL_LENGTH = 254  # SMTP mailbox limit, in bytes at the server

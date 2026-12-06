@@ -20,18 +20,12 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLineEdit, QPushButton, QWidget
 from tests.ui.fakes import Built, MemorySettingsStore
 
-from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.languages import LearningLanguages
 from polyglotic_desktop.core.learning.levels import LinkChoice
 from polyglotic_desktop.ui_next.controls import Segmented
 from polyglotic_desktop.ui_next.home import Page
 from polyglotic_desktop.ui_next.learning_page import LanguageCardView, LearningPage
-from polyglotic_desktop.ui_next.views.learning import (
-    WINDOW_CHOICES,
-    Custom,
-    InstalledPackLine,
-    cards,
-)
+from polyglotic_desktop.ui_next.views.learning import InstalledPackLine, cards
 
 
 def settle(qapp: QApplication) -> None:
@@ -94,12 +88,6 @@ def card(built: Built, code: str) -> LanguageCardView:
     return found
 
 
-def window_choice(built: Built, size: object) -> QWidget:
-    segmented = card(built, "zh").window_size
-    assert segmented is not None
-    return choice_named(segmented, size)
-
-
 def clicked(qapp: QApplication, control: Callable[[], QWidget]) -> None:
     QTest.mouseClick(control(), Qt.MouseButton.LeftButton)
     settle(qapp)
@@ -124,7 +112,6 @@ def mark_known(built: Built) -> QWidget:
 
 
 CLICKED: list[tuple[str, Callable[[Built], QWidget]]] = [
-    ("window size", lambda built: window_choice(built, WINDOW_CHOICES[1])),
     (
         "links on the first card",
         lambda built: choice_named(card(built, "zh").links, LinkChoice.PAST_KNOWN),
@@ -174,25 +161,6 @@ def test_where_links_start_chosen_from_its_list_leaves_the_page_where_it_was(
     assert again is not combo and again is not None  # made again
     assert QApplication.focusWidget() is again
     assert again.currentData() == 3000
-
-
-def test_a_window_size_typed_leaves_the_page_where_it_was(
-    qapp: QApplication, learning: Built
-) -> None:
-    page = learning.hub.learning
-    clicked(qapp, lambda: window_choice(learning, Custom.CUSTOM))
-    typed = card(learning, "zh").window_custom
-    assert typed is not None and typed.hasFocus()
-    at = scrolled_to(qapp, page, typed)
-    typed.selectAll()
-    QTest.keyClicks(typed, "3000")
-    QTest.keyClick(typed, Qt.Key.Key_Return)
-    settle(qapp)
-    assert page.verticalScrollBar().value() == at
-    again = card(learning, "zh").window_custom
-    assert again is not typed and again is not None  # made again
-    assert QApplication.focusWidget() is again
-    assert again.text() == "3,000"
 
 
 # -- Words ---------------------------------------------------------------------------------
@@ -314,7 +282,6 @@ def test_a_dictionary_removed_leaves_learning_where_it_was(qapp: QApplication) -
         page.show_learning(
             languages,
             cards(languages, ("zh",), lambda _: None),
-            WordIntroductions.A_FEW,
         )
         here = [
             InstalledPackLine(c, "1", 20_000_000)

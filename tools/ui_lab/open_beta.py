@@ -333,7 +333,7 @@ def ring_overflow(lab: Lab) -> QWidget:
     width = (
         shown.tag.icon_width()
         + shown._strip_buttons_width()
-        + shown.preset_chip.iconSize().width()
+        + shown.chip.iconSize().width()
         + 2 * placement.CORNER_ZONE
     )
     shown.resize(width, shown.height())

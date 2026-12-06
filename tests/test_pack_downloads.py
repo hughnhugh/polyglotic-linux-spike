@@ -80,19 +80,48 @@ class Seen:
         return self.progress[-1]
 
 
-@pytest.fixture
-def bucket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    built = tmp_path / "built"
+def tree_hash(root: Path) -> str:
+    """Every file's path and bytes under root."""
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class Bucket:
+    """A published stand-in bucket, built once per module and only read:
+    the tests' faults and request logs live on each test's own `StandIn`.
+    A test that writes into a bucket works on a copy of `folder`."""
+
+    folder: Path
+    built_hash: str
+
+    def unchanged(self) -> Path:
+        assert tree_hash(self.folder) == self.built_hash, (
+            f"an earlier test wrote into the shared bucket {self.folder}"
+        )
+        return self.folder
+
+
+@pytest.fixture(scope="module")
+def bucket(tmp_path_factory: pytest.TempPathFactory) -> Bucket:
+    """Built once for the module (a build and publish took about 0.6 s, once
+    per test: polyglotic-hq 1785, 1722 F5)."""
+    root = tmp_path_factory.mktemp("bucket")
+    built = root / "built"
     tiny_pack(built, padding=20000)  # about 1.2 MB gzipped: worth cutting short
     tiny_pack(built, meanings="zh")
-    out = tmp_path / "bucket"
-    assert publish(monkeypatch, out, built) == 0
-    return out
+    out = root / "bucket"
+    with pytest.MonkeyPatch.context() as patch:
+        assert publish(patch, out, built) == 0
+    return Bucket(out, tree_hash(out))
 
 
 @pytest.fixture
-def server(bucket: Path) -> Iterator[StandIn]:
-    with StandIn(bucket) as stand_in:
+def server(bucket: Bucket) -> Iterator[StandIn]:
+    with StandIn(bucket.unchanged()) as stand_in:
         yield stand_in
 
 
@@ -118,16 +147,22 @@ def deliveries(
     )
 
 
-@pytest.fixture
-def japanese_server(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[tuple[StandIn, Rider, bytes]]:
-    """A Japanese pack and its required dictionary beside it in fake storage."""
-    built = tmp_path / "japanese-built"
+JAPANESE_OBJECT = "packs/v1/test.system.dic.gz"
+
+
+@pytest.fixture(scope="module")
+def japanese_bucket(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> tuple[Bucket, Rider, bytes]:
+    """A Japanese pack and its required dictionary beside it in fake
+    storage, built once for the module."""
+    root = tmp_path_factory.mktemp("japanese")
+    built = root / "japanese-built"
     tiny_pack(built, language="ja", dictionary="jmdict")
     tiny_pack(built, language="ja", dictionary="jmdict", meanings="zh")
-    bucket = tmp_path / "japanese-bucket"
-    assert publish(monkeypatch, bucket, built, language="ja") == 0
+    bucket = root / "japanese-bucket"
+    with pytest.MonkeyPatch.context() as patch:
+        assert publish(patch, bucket, built, language="ja") == 0
     dictionary = b"stand-in Sudachi system dictionary"
     packed = gzip.compress(dictionary, mtime=0)
     rider = Rider(
@@ -140,14 +175,22 @@ def japanese_server(
         gz_size=len(packed),
         gz_sha256=hashlib.sha256(packed).hexdigest(),
     )
-    object_name = "packs/v1/test.system.dic.gz"
-    (bucket / object_name).parent.mkdir(parents=True, exist_ok=True)
-    (bucket / object_name).write_bytes(packed)
+    (bucket / JAPANESE_OBJECT).parent.mkdir(parents=True, exist_ok=True)
+    (bucket / JAPANESE_OBJECT).write_bytes(packed)
+    return Bucket(bucket, tree_hash(bucket)), rider, packed
+
+
+@pytest.fixture
+def japanese_server(
+    japanese_bucket: tuple[Bucket, Rider, bytes], monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[StandIn, Rider, bytes]]:
+    """The shared Japanese bucket, its rider the app's for this test."""
+    bucket, rider, packed = japanese_bucket
     monkeypatch.setattr("polyglotic_desktop.adapters.japanese_dictionary.RIDER", rider)
     monkeypatch.setattr(
-        "polyglotic_desktop.adapters.japanese_dictionary.OBJECT_NAME", object_name
+        "polyglotic_desktop.adapters.japanese_dictionary.OBJECT_NAME", JAPANESE_OBJECT
     )
-    with StandIn(bucket) as stand_in:
+    with StandIn(bucket.unchanged()) as stand_in:
         yield stand_in, rider, packed
 
 

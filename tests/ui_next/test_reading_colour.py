@@ -9,13 +9,13 @@ word link's colour / Custom"; the Word links group: "Colour the linked
 words too". Each saved; drawn in the link's colour, readable on every
 preset's panel. Offscreen, made-up captions and the sample CC-CEDICT."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from itertools import cycle
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -23,12 +23,13 @@ from PySide6.QtGui import (
     QPainter,
     QTextCharFormat,
     QTextLayout,
+    QTextLine,
 )
 from PySide6.QtWidgets import QApplication, QWidget
 from tests.budget_judge import sampled, within
 from tests.ui.fakes import chinese_tools
 from tests.ui.test_learning_load_view import LINE, SPANS
-from tests.ui.test_marks_on_poured_captions import AT, count
+from tests.ui_next.colour_palettes import PRESETS
 from tests.ui_next.made_up import EN, finished_updates, live_update
 from tests.ui_next.test_caption_window import areas
 from tests.ui_next.test_reading_lines import made_up
@@ -56,16 +57,11 @@ from polyglotic_desktop.ui_next.caption_layout import (
 )
 from polyglotic_desktop.ui_next.caption_marks import LINK_COLORS
 from polyglotic_desktop.ui_next.caption_window import CaptionWindow, look_ink
-from polyglotic_desktop.ui_next.panels import ReadingLinesPanel, WordLinksPanel
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook, WindowChoices
 from polyglotic_desktop.ui_next.views.captions import CaptionLines
-from polyglotic_desktop.ui_next.views.flow import flow_options
-from polyglotic_desktop.ui_next.views.lab import Fill
-from polyglotic_desktop.ui_next.views.panels import LookView
-from polyglotic_desktop.ui_next.views.presets import (
+from polyglotic_desktop.ui_next.views.contrast import (
     AA_TEXT,
     LARGE_TEXT,
-    PRESETS,
     VIDEOS,
     _mix,
     contrast,
@@ -147,7 +143,8 @@ def test_the_grey_is_quieter_than_its_text_and_still_reads_on_every_panel(
 ) -> None:
     """Between the panel and what was said - light on dark panels, dark on
     Paper's cream - and drawn at a reading's ink, 4.5:1 on its panel."""
-    from polyglotic_desktop.ui_next.views.presets import ColourPreset
+    from tests.ui_next.colour_palettes import ColourPreset
+
     from polyglotic_desktop.ui_next.views.tone import reading_grey
 
     assert isinstance(preset, ColourPreset)
@@ -191,13 +188,34 @@ def test_linked_words_take_their_links_colour() -> None:
 
 LAYOUTS = {
     "rows": CaptionStyle(),
-    "stacked": CaptionStyle(fill=Fill.STACKED),
-    "paired": CaptionStyle(fill=Fill.PAIRED),
-    "new-paired": CaptionStyle(flow=flow_options(Fill.PAIRED)),
-    "new-run-on": CaptionStyle(flow=flow_options(Fill.PAIRED, run_on=True)),
-    "new-lined-up": CaptionStyle(flow=flow_options(Fill.PAIRED, aligned=True)),
-    "new-stacked": CaptionStyle(flow=flow_options(Fill.STACKED)),
 }
+"""Each way the one layout composes (runs on and lined-up parts went with
+the Lab in 0.2.0, 2405; the stacked and paired shapes with Steady,
+2301)."""
+AT = QPointF(10.0, 10.0)
+
+
+def near(pixel: QColor, colour: QColor) -> bool:
+    return (
+        abs(pixel.red() - colour.red())
+        + abs(pixel.green() - colour.green())
+        + abs(pixel.blue() - colour.blue())
+    ) < 60
+
+
+def count(image: QImage, rects: list[QRectF], top: float, colour: QColor) -> int:
+    """Pixels near `colour` in `rects` (a row's, `top` down it), drawn at `AT`."""
+    found = 0
+    for rect in rects:
+        # in from its sides: a neighbour's glyph may reach a pixel over
+        box = (
+            rect.adjusted(2, 0, -2, 0).translated(AT.x(), AT.y() + top).toAlignedRect()
+        )
+        for y in range(box.top(), box.bottom() + 1):
+            for x in range(box.left(), box.right() + 1):
+                if image.rect().contains(x, y) and near(image.pixelColor(x, y), colour):
+                    found += 1
+    return found
 
 
 WORDS = ["研究", "电脑", "游戏", "足球"]
@@ -299,7 +317,7 @@ SAID_WORDS = {"研究": 0, "电脑": 1}
 TRANSLATION_WORDS = {"studies": 0, "computer": 1}
 
 
-@pytest.mark.parametrize("layout", ["rows", "new-paired", "new-run-on"])
+@pytest.mark.parametrize("layout", ["rows"])
 @pytest.mark.parametrize(
     ("said", "translation"),
     [(False, False), (True, False), (False, True), (True, True)],
@@ -487,30 +505,48 @@ def test_a_caption_windows_ink_follows_the_look(qapp: QApplication) -> None:
 # -- the settings ----------------------------------------------------------------------
 
 
-def test_the_choices_are_saved_and_come_back() -> None:
+def test_old_choices_stay_on_disk_and_the_window_draws_the_fixed_ones() -> None:
+    """F rows (REMOVALS.md `reading_colour` grey, `reading_custom_color`,
+    the link colours on; decision 0306): an older build's choices are kept
+    in the file, never written from the look, and not read."""
     for said, translation in ((True, False), (False, True)):
-        look = CaptionLook(
-            reading_colour=ReadingColour.CUSTOM,
-            reading_custom="#a5f28a",
+        stored = AppSettings(
+            reading_colour="custom",
+            reading_custom_color="#a5f28a",
             said_in_link_colours=said,
             translation_in_link_colours=translation,
-        )
-        stored = AppSettings.from_stored(look_settings(look)).to_stored()
-        back = caption_look(AppSettings.from_stored(stored))
+            changed=("reading_colour",),  # chosen, so kept as it is (532)
+        ).to_stored()
+        value = AppSettings.from_stored(stored)
+        assert (
+            value.reading_colour,
+            value.reading_custom_color,
+            value.said_in_link_colours,
+            value.translation_in_link_colours,
+        ) == ("custom", "#a5f28a", said, translation)
+        back = caption_look(value)
+        fresh = CaptionLook()
         assert (
             back.reading_colour,
             back.reading_custom,
             back.said_in_link_colours,
             back.translation_in_link_colours,
-        ) == (ReadingColour.CUSTOM, "#a5f28a", said, translation)
+        ) == (
+            fresh.reading_colour,
+            fresh.reading_custom,
+            fresh.said_in_link_colours,
+            fresh.translation_in_link_colours,
+        )
+        written = look_settings(back)
+        assert not {"reading_colour", "said_in_link_colours"} & set(written)
 
 
 def test_the_previews_one_switch_comes_back_as_both() -> None:
     """0.1.7's previews saved one switch for both sides (395): on, it's
     both on; once either is saved, that wins."""
-    look = caption_look(AppSettings.from_stored({"link_words_coloured": True}))
-    assert look.said_in_link_colours and look.translation_in_link_colours
-    off = caption_look(AppSettings.from_stored({"link_words_coloured": False}))
+    on = AppSettings.from_stored({"link_words_coloured": True})
+    assert on.said_in_link_colours and on.translation_in_link_colours
+    off = AppSettings.from_stored({"link_words_coloured": False})
     assert not off.said_in_link_colours and not off.translation_in_link_colours
     chosen = AppSettings.from_stored(
         {"link_words_coloured": True, "translation_in_link_colours": False}
@@ -532,47 +568,6 @@ def test_on_and_its_link_colour_until_chosen_and_wrong_values_are_the_default() 
     assert found.reading_colour == "grey" and found.reading_custom_color == "#9ad0ff"
 
 
-def test_the_pinyin_group_offers_the_three_and_custom_shows_its_colour(
-    qapp: QApplication,
-) -> None:
-    view = LookView(PINYIN)
-    panel = ReadingLinesPanel(view, notes=True)
-    MADE.append(panel)
-    assert panel.custom_row.isHidden()
-    panel.reading_colour.changed.emit(ReadingColour.LINK.value)
-    assert view.value.reading_colour is ReadingColour.LINK
-    assert panel.custom_row.isHidden()
-    panel.reading_colour.changed.emit(ReadingColour.CUSTOM.value)
-    assert not panel.custom_row.isHidden()
-    panel.reading_custom.chosen.emit("#ff9ecf")  # a swatch, typed or picked
-    assert view.value.reading_custom == "#ff9ecf"
-    assert view.value.reading_colour is ReadingColour.CUSTOM
-    view.set_reading_line("zh", False)
-    assert not panel.reading_colour.isEnabled()  # pinyin off: nothing to colour
-
-
-UNCOLOURED = CaptionLook(said_in_link_colours=False, translation_in_link_colours=False)
-"""Linked words in their line's colour, both sides (each on by default
-since 446)."""
-
-
-def test_the_word_links_group_colours_the_linked_words(qapp: QApplication) -> None:
-    view = LookView(replace(UNCOLOURED, word_links=WordLinks.COLOURS))
-    panel = WordLinksPanel(view, notes=True)
-    MADE.append(panel)
-    said, translation = panel.said_in_link_colours, panel.translation_in_link_colours
-    assert not said.isChecked() and not translation.isChecked()
-    translation.click()  # the translation's alone (431)
-    assert view.value.translation_in_link_colours
-    assert not view.value.said_in_link_colours
-    said.click()
-    translation.click()
-    assert view.value.said_in_link_colours
-    assert not view.value.translation_in_link_colours
-    view.set_word_links(WordLinks.OFF)
-    assert not said.isEnabled() and not translation.isEnabled()  # nothing to colour
-
-
 # -- the cost --------------------------------------------------------------------------
 
 
@@ -592,7 +587,7 @@ def test_a_live_update_with_both_sides_coloured_is_within_a_new_captions_budget(
         translation_in_link_colours=True,
         reading_colour=ReadingColour.LINK,
     )
-    window = read_window(qapp, LABS["run-on"], 150, look)
+    window = read_window(qapp, LABS["today"], 150, look)
     MADE.append(window)
     pool = finished_updates(8)
     grown = [
@@ -630,3 +625,73 @@ def test_an_untouched_reading_colour_follows_the_new_grey_and_a_choice_stays() -
         {"reading_colour": "link", "changed": ["reading_colour"]}
     )
     assert chosen.reading_colour == ReadingColour.LINK.value
+
+
+# -- Grey readings drawn once a row (unit 1940; 1720's finding 1) ------------------------
+
+
+def grey_window(qapp: QApplication) -> CaptionWindow:
+    """The real caption window with pinyin, word links off and readings in
+    their default Grey (`read_window`'s), 150 captions: every row's
+    readings share one muted grey."""
+    window = read_window(qapp, LABS["today"], 150)
+    MADE.append(window)
+    assert window.look.word_links is WordLinks.OFF
+    assert window.look.reading_colour is ReadingColour.GREY
+    return window
+
+
+def test_grey_readings_without_links_are_drawn_in_one_call_a_row(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Grey with no word link joining a reading gives every reading of a
+    row the same colour: the row is one `QTextLayout.draw`, not a
+    `QTextLine.draw` a reading with the pen changed each time (8-13 us a
+    reading, 150-300 in view). The deterministic twin of
+    `test_reading_lines_shown`'s timed `test_a_live_update_with_pinyin_is_within_a_new_captions_budget`."""
+    window = grey_window(qapp)
+    rows: list[Sequence[QColor | None]] = []
+    line_draws: list[int] = []
+    reading_draws: list[int] = []
+    draw_row = reading_lines.draw
+    draw_layout = QTextLayout.draw
+    draw_line = QTextLine.draw
+
+    def row(painter: QPainter, readings: object, *args: object) -> None:
+        colours = args[3] if len(args) > 3 else ()
+        rows.append(tuple(colours))  # type: ignore[arg-type]
+        draw_row(painter, readings, *args)  # type: ignore[arg-type]
+
+    def layout(drawn: QTextLayout, *args: object) -> None:
+        if any(drawn is kept[2] for kept in reading_lines._DRAWN.values()):
+            reading_draws.append(1)
+        draw_layout(drawn, *args)  # type: ignore[arg-type]
+
+    def line(drawn: QTextLine, *args: object) -> None:
+        line_draws.append(1)
+        draw_line(drawn, *args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(reading_lines, "draw", row)
+    monkeypatch.setattr(QTextLayout, "draw", layout)
+    monkeypatch.setattr(QTextLine, "draw", line)
+    window.canvas.repaint()
+    assert rows, "no reading row was drawn"
+    assert all(any(c is not None for c in colours) for colours in rows)  # Grey
+    assert line_draws == []
+    assert len(reading_draws) == len(rows)
+
+
+def test_one_colour_readings_paint_the_pixels_a_line_a_reading_did(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Drawn in one call, a Grey row's readings are the same pixels as
+    drawn a line a reading: the window grabbed with every row forced
+    through the per-line path (no shared colour found) and then as it
+    draws them."""
+    window = grey_window(qapp)
+    with monkeypatch.context() as forced:
+        forced.setattr(reading_lines, "_shared", lambda *_: None)
+        a_line_each = window.canvas.grab().toImage()
+    once_a_row = window.canvas.grab().toImage()
+    assert a_line_each.size() == once_a_row.size()
+    assert a_line_each == once_a_row

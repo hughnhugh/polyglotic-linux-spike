@@ -63,14 +63,14 @@ def test_a_choice_is_kept() -> None:
 
 
 def test_another_look_change_leaves_the_default_unchosen() -> None:
-    """Saving the look (a colour) writes every look setting: the reading
-    lines it shows by default aren't made a choice by it."""
+    """Saving the look (its contrast) writes every look setting: the
+    reading lines it shows by default aren't made a choice by it."""
     settings = Settings(
         MemorySettingsStore({"interface_language": "en", "changed": []})
     )
-    look = replace(caption_look(settings.value), opacity=0.5)
+    look = replace(caption_look(settings.value), contrast=30)
     settings.update(**look_changes(settings.value, look))
-    assert settings.value.opacity == 0.5
+    assert settings.value.caption_contrast == 30
     assert "reading_lines" not in settings.value.changed
 
 
@@ -79,14 +79,7 @@ def test_quiet_view_puts_following_the_default_back() -> None:
         MemorySettingsStore({"interface_language": "en", "changed": []})
     )
     before = caption_look(settings.value)
-    quiet = replace(before, quiet=True, reading_lines=(*before.reading_lines, "en"))
-    settings.update(**look_changes(settings.value, quiet))
-    assert "reading_lines" in settings.value.changed
-
-    settings.update_following(
-        ("reading_lines",), **look_changes(settings.value, before)
-    )
-
+    settings.update(quiet_view=True)
     assert settings.value.reading_lines == ()
     assert "reading_lines" not in settings.value.changed
     assert caption_look(settings.value).reading_lines == before.reading_lines

@@ -166,15 +166,12 @@ def test_saved_clip_button_stops_and_resets_when_the_clip_ends(
     page.first.sentences.refresh()
     row = rows(page)[0]
     row.play.click()
-    assert (row.play.text(), row.play.accessibleName()) == (
-        "Stop",
-        "Stop saved sentence",
-    )
+    assert (row.play.text(), row.play.accessibleName()) == ("", "Stop")
     row.play.click()
-    assert row.play.text() == "Play"
+    assert row.play.accessibleName() == "Listen"
     row.play.click()
     ended[-1](True)
-    assert row.play.text() == "Play"
+    assert row.play.accessibleName() == "Listen"
 
 
 def originals(page: WordsPage) -> list[str]:
@@ -230,16 +227,10 @@ def test_play_uses_say_its_spoken_form_section_language_and_state(
     row.play.click()
     assert speaker.reads == [(("一七六七年。",), "zh-CN")]
     assert reading.reads(row, row.side)
-    assert (row.play.text(), row.play.accessibleName()) == (
-        "Stop",
-        "Stop saved sentence",
-    )
+    assert (row.play.text(), row.play.accessibleName()) == ("", "Stop")
     row.play.click()
     assert reading.reading is None and speaker.stops == 1
-    assert (row.play.text(), row.play.accessibleName()) == (
-        "Play",
-        "Play saved sentence aloud",
-    )
+    assert (row.play.text(), row.play.accessibleName()) == ("", "Listen")
 
 
 def test_sentence_play_is_exclusive_and_escape_anywhere_stops(
@@ -252,7 +243,8 @@ def test_sentence_play_is_exclusive_and_escape_anywhere_stops(
     second, first = rows(page)
     first.play.click()
     second.play.click()
-    assert reading.reads(second, second.side) and first.play.text() == "Play"
+    assert reading.reads(second, second.side)
+    assert first.play.accessibleName() == "Listen"
     page.tabs.setFocus()
     page.keyPressEvent(
         QKeyEvent(
@@ -306,12 +298,14 @@ def test_leaving_the_page_stops_its_own_play_only(
     assert reading.reading is None
 
 
+@pytest.mark.row(39)
 def test_none_yet_says_how_to_save_one(page: WordsPage) -> None:
     card = page.first.sentences
     assert card.isVisible() and card.empty.isVisible()
     assert not card.search.isVisible()
 
 
+@pytest.mark.row(31)
 def test_sentence_row_actions_use_the_shared_declaration(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -374,7 +368,7 @@ def test_edit_and_edited_mark_use_the_shared_declaration(
     tools.vocabulary.edit_sentence(kept.id, "改好的一句", "The corrected sentence")
     settle()
     row = rows(page)[0]
-    assert row.edit.text() == shared_edit
+    assert row.edit.accessibleName() == shared_edit
     assert row.edited.text() == shared_mark
     assert row.edited.isVisible()
 
@@ -398,6 +392,7 @@ def test_a_saved_word_lists_its_edited_sentence_and_listen_uses_its_language(
     assert speaker.reads == [(("电脑在新句里",), "zh-CN")]
 
 
+@pytest.mark.row(35)
 def test_opened_word_shows_heard_in_newest_first(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -418,6 +413,7 @@ def test_opened_word_shows_heard_in_newest_first(
     assert originals(page) == ["电脑游戏很好玩", "我的电脑又卡了"]
 
 
+@pytest.mark.row(35)
 def test_opened_word_with_no_saved_sentence_shows_empty_heard_in(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -435,6 +431,7 @@ def test_opened_word_with_no_saved_sentence_shows_empty_heard_in(
     assert page.first.sentences.empty.isVisibleTo(page)
 
 
+@pytest.mark.row(35)
 def test_heard_in_200_sentences_is_answered_within_30_ms(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -571,6 +568,7 @@ def test_the_saved_word_filter_is_built_when_opened_and_keeps_up(
     assert card.word.currentText() == "All saved words"
 
 
+@pytest.mark.row(30)
 def test_newest_first_is_the_default(page: WordsPage, tools: LearningTools) -> None:
     save(tools, "第一句", "First")
     save(tools, "第二句", "Second")
@@ -599,8 +597,9 @@ def test_sentence_row_highlight_reaches_margin_without_moving_contents(
     assert (
         row.original.mapTo(card, row.original.rect().topLeft()).x() == card.search.x()
     )
+    # The trailing action: Move to… since 1887 put the line actions first.
     assert (
-        row.show_in_transcript.mapTo(card, row.show_in_transcript.rect().topRight()).x()
+        row.move_to.mapTo(card, row.move_to.rect().topRight()).x()
         == card.sort.geometry().right()
     )
 
@@ -634,8 +633,9 @@ def test_saved_selection_wash_extends_into_the_margin(
     assert (
         row.original.mapTo(card, row.original.rect().topLeft()).x() == card.search.x()
     )
+    # The trailing action: Move to… since 1887 put the line actions first.
     assert (
-        row.show_in_transcript.mapTo(card, row.show_in_transcript.rect().topRight()).x()
+        row.move_to.mapTo(card, row.move_to.rect().topRight()).x()
         == card.sort.geometry().right()
     )
 
@@ -730,6 +730,7 @@ def test_remove_and_move_to(page: WordsPage, tools: LearningTools) -> None:
     menu.close()
 
 
+@pytest.mark.row(30)
 def test_remove_keeps_scroll_and_moves_the_next_sentence_into_its_place(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -776,6 +777,7 @@ def test_removing_the_last_sentence_after_its_list_closes_does_not_restore_scrol
     assert tools.vocabulary.sentences == []
 
 
+@pytest.mark.row(30)
 def test_removing_one_of_a_thousand_sentences_is_answered_within_30_ms(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -798,6 +800,7 @@ def test_what_the_count_says(qapp: QApplication) -> None:
     [("UTC0", "2026-11-04 09:00"), ("AET-11", "2026-11-04 20:00"), ("EST+5", "2026-11-04 04:00")],
     ids=["utc", "ahead", "behind"],
 )  # fmt: skip
+@pytest.mark.row(31)
 def test_a_sentence_shows_its_category_speaker_and_local_time(
     page: WordsPage, tools: LearningTools, zone: str, shown: str
 ) -> None:
@@ -813,6 +816,7 @@ def test_a_sentence_shows_its_category_speaker_and_local_time(
     assert about.endswith(shown)
 
 
+@pytest.mark.row(29)
 def test_tabs_show_counts_and_switch_surfaces(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -871,6 +875,7 @@ def test_a_warm_return_to_a_kept_tab_does_not_refresh(
     assert refreshes == 0
 
 
+@pytest.mark.row(29)
 def test_tab_counts_follow_saved_words_and_sentences(
     page: WordsPage, tools: LearningTools
 ) -> None:
@@ -931,6 +936,7 @@ def test_chosen_tab_stays_while_the_page_is_reopened_but_not_in_a_new_run(
     another_run.close()
 
 
+@pytest.mark.row(29)
 def test_each_accessible_tab_name_carries_its_count(page: WordsPage) -> None:
     interface = QAccessible.queryAccessibleInterface(page.tabs)
     assert interface is not None

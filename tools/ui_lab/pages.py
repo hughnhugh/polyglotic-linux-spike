@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QCoreApplication, QPoint, QRect, Qt, QTimeZone
+from PySide6.QtCore import QByteArray, QCoreApplication, QRect, Qt, QTimeZone
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QAbstractScrollArea,
@@ -35,14 +35,8 @@ from tests.lexicon.sample import chinese_sample, english_sample
 
 from polyglotic_desktop.adapters.sqlite_history import SqliteHistory
 from polyglotic_desktop.core.history import KeepFor, Retention
-from polyglotic_desktop.core.learning.highlights import WordIntroductions
 from polyglotic_desktop.core.learning.languages import LearningLanguages
-from polyglotic_desktop.core.learning.levels import (
-    UNLIMITED,
-    KnownLine,
-    LanguageChoices,
-    WindowSize,
-)
+from polyglotic_desktop.core.learning.levels import KnownLine, LanguageChoices
 from polyglotic_desktop.core.learning.lookups import LookupContext
 from polyglotic_desktop.core.learning.sentences import SentencePart
 from polyglotic_desktop.core.learning.vocabulary import Vocabulary
@@ -52,7 +46,6 @@ from polyglotic_desktop.core.lexicon.pack_download import PackProgress, Problem
 from polyglotic_desktop.core.lexicon.pack_download import Step as PackStep
 from polyglotic_desktop.core.listening.check import Facts, SourceActivity, Ticked
 from polyglotic_desktop.core.listening.sources import SourceId
-from polyglotic_desktop.core.listening.timing import default_caption_mode
 from polyglotic_desktop.core.shared import EntryFacts, EntryId, Level, WordStatus
 from polyglotic_desktop.perf import budgets
 from polyglotic_desktop.perf.budgets import Budget
@@ -74,9 +67,8 @@ from polyglotic_desktop.ui_next.main_window import (
     MainWindow,
     roomy_size,
 )
-from polyglotic_desktop.ui_next.settings_page import SECTIONS, SettingsPage
+from polyglotic_desktop.ui_next.settings_page import SettingsPage
 from polyglotic_desktop.ui_next.views.caption_window import CaptionLook
-from polyglotic_desktop.ui_next.views.lab import CaptionLab, NewFade
 from polyglotic_desktop.ui_next.views.learning import (
     InstalledPackLine,
     PackLine,
@@ -85,14 +77,8 @@ from polyglotic_desktop.ui_next.views.learning import cards as learning_cards
 from polyglotic_desktop.ui_next.views.panels import (
     JapaneseReadings,
     JapaneseReadingsView,
-    LanguagesView,
     LookView,
-    SessionLanguages,
-    Timing,
-    TimingView,
 )
-from polyglotic_desktop.ui_next.views.preset_menu import PresetsView
-from polyglotic_desktop.ui_next.views.presets import PRESETS
 from polyglotic_desktop.ui_next.word_bands import BY_FREQUENCY, BY_LEVEL
 from polyglotic_desktop.ui_next.words_page import (
     BELOW_FOLD_DELAY_MS,
@@ -497,14 +483,14 @@ def english_tools() -> LearningTools:
 
 
 def sideways(window: MainWindow) -> list[str]:
-    """Every page of `window` - every Settings section - that scrolls
+    """Every page of `window` - Settings' rows and its readings and links - that scrolls
     sideways, or has a part wider than its own (a table's columns past its
     edge): "page: area by N px"."""
     found = []
     views: list[tuple[str, str]] = []
     for key in window.pages:
         if key == "settings":
-            views += [("settings", section) for section in SECTIONS]
+            views += [("settings", "rows"), ("settings", "captions")]
         else:
             views.append((key, ""))
     for key, section in views:
@@ -514,7 +500,10 @@ def sideways(window: MainWindow) -> list[str]:
             page = shown if isinstance(shown, SettingsPage) else None
             page = page or shown.findChild(SettingsPage)
             assert page is not None
-            page.show_section(section)
+            if section == "rows":
+                page.show_rows()
+            else:
+                page.show_section(section)
         QCoreApplication.processEvents()
         QCoreApplication.processEvents()  # the scroll areas' bars, after the layout
         shown = window.pages[key]
@@ -573,27 +562,21 @@ def words_minimum(lab: Lab) -> QWidget:
 
 def learning(
     languages: LearningLanguages,
-    choice: WordIntroductions,
     running: tuple[str, ...] = ("zh",),
     packs: Mapping[str, PackLine] | None = None,
     installed: Sequence[InstalledPackLine] = (),
-    learning_window: WindowSize | None = None,
     recorded: Mapping[str, tuple[int, str]] | None = None,
 ) -> Callable[[Lab], QWidget]:
     """Learning (polyglotic-hq 262): the languages being learned, each card
-    saying what its dictionary gives and its level, and word introductions
-    with the caption they draw. `running`: the full languages open now (306:
+    saying what its dictionary gives and its level. `running`: the full
+    languages open now (306:
     every one learned, open at once). `packs`: a basic language's pack line
     on its card; `installed`: the packs on this PC (decision 0122).
-    `learning_window`: Chinese's level said in words (about 1,000) and this learning
-    window chosen (decision 0144); None: the level picked as HSK 3.
     `recorded`: a full dictionary's recorded words, their size and credits
     (decision 0197)."""
 
     def run(lab: Lab) -> QWidget:
         tools = full_tools()  # Chinese, the level picked
-        if learning_window is not None:
-            tools.vocabulary.set_known_words(1000)
         delete = QAction(QCoreApplication.translate("Account", "Delete learning data…"))
         delete.setObjectName("account.delete_learning")
         page = LearningPage(delete)
@@ -611,12 +594,10 @@ def learning(
                 level_of,
                 here,
                 pack_line=(packs or {}).get,
-                choices_of=lambda _code: LanguageChoices(window_size=learning_window),
+                choices_of=lambda _code: LanguageChoices(),
                 recorded_of=lambda code: (recorded or {}).get(code, (0, "")),
             ),
-            choice,
             running[0],
-            chinese=running[0] == "zh",
         )
         page.show_installed(installed)
         window = window_with(lab, "learning", page)
@@ -653,50 +634,31 @@ def account(signed_in: bool) -> Callable[[Lab], QWidget]:
 
 
 def settings(
-    section: str,
+    section: str = "",
     size: tuple[int, int] | None = None,
-    scrolled_into: int = -1,
-    presets: PresetsView | None = None,
-    timing: TimingView | None = None,
     pick_language: str | None = None,
     japanese_readings: JapaneseReadings | None = None,
     *,
     hotkeys_conflict: bool = False,
-    pinned_preview: bool = False,
 ) -> Callable[[Lab], QWidget]:
-    """Settings on `section` (one of `SECTIONS`: 304's six, and 470's Word
-    links and Readings) - at `size` if given (the window's minimum) - the views made
-    up as a learner might have them; on the Lab, some of its values moved
-    (284). `scrolled_into`: scrolled into the section's card of that index,
-    its own title under the pinned sections, which name it (470).
-    `pinned_preview`: scrolled into Look's settings, its preview pinned
-    over them (polyglotic-hq 1110)."""
+    """Settings' eight rows (decision 0306) - at `size` if given (the
+    window's minimum) - the views made up as a learner might have them.
+    `section`: "" the rows from the top; a row's key (`ROW_ORDER`) or an
+    old section's that a row holds, scrolled to it; "captions" a caption
+    window's readings and links."""
 
     def run(lab: Lab) -> QWidget:
-        tell_us = QAction(_app("Tell us"))
-        tell_us.setObjectName("settings.work_with_us")
         look = LookView(CaptionLook())
         page = SettingsPage(
-            [("margin", "Margin"), ("glaze", "Glaze"), ("signal", "Signal")],
-            tell_us,
             interface_language.picker(),
             look=look,
-            timing=timing or TimingView(Timing(default_caption_mode())),
-            speech=LanguagesView(SessionLanguages(in_use=("en",))),
-            presets=presets,
             japanese_readings=JapaneseReadingsView(japanese_readings),
         )
-        page.keep = (tell_us,)  # type: ignore[attr-defined]
-        if section == "dictation":
-            defaults = AppSettings()
-            page.show_dictation(
-                defaults.dictation,
-                defaults.dictation_key,
-                defaults.dictation_language,
-                defaults.dictation_australian,
-            )
-            page.show_respeaking(defaults.type_theirs, defaults.respeak_key)
-        page.show_theme("margin", "dark")
+        defaults = AppSettings()
+        page.show_dictation(defaults.dictation, defaults.dictation_key)
+        page.show_respeaking(defaults.type_theirs, defaults.respeak_key)
+        page.show_window_theme("dark")
+        page.show_keep_for(defaults.history_keep_for)
         page.show_running_language(
             interface_language.in_use(lab.app), interface_language.ENGLISH
         )
@@ -707,23 +669,14 @@ def settings(
                 page.language_picker.setCurrentIndex(index)
         # a machine draft's "Tell us what reads wrong", as main shows it
         page.show_draft(interface_language.is_draft(interface_language.in_use(lab.app)))
-        page.set_version("0.4.0", "win-x64-alpha")
         page.set_notices("Made-up notices for the lab.")
         window = window_with(lab, "settings", page, size)
         switches(lab, window, "settings")
-        section_switches(lab, page, section)
-        if section == "look":  # the preview and the panels redrawn
-            order = [preset.key for preset in PRESETS]
-            lab.time(
-                "preset",
-                lambda: look.set_preset(
-                    order[(order.index(look.started_from or "") + 1) % len(order)]
-                ),
-                repeat=10,
-                budget=budgets.CLICK,
-            )
-            look.set_preset("classic")
-            lab.pump()
+        details_switches(lab, page)
+        if section:
+            page.show_section(section)
+        else:
+            page.show_rows()
         if section == "hotkeys":
             if hotkeys_conflict:
                 # 966: refused hotkey with two tested free alternatives, a
@@ -749,51 +702,25 @@ def settings(
                 )
                 page.hotkeys_card.lines["bigger"].box.pressed_key.emit("right_ctrl")
             lab.pump()
-        if section == "lab":  # its own section, at its top (304)
-            look.set_lab(CaptionLab(new_for=3.0, new_fade=NewFade.GRADUAL, older=0.55))
-            lab.pump()
-        if scrolled_into >= 0:
-            card = page.cards(section)[scrolled_into]
-            inner = page.widget()
-            assert inner is not None
-            top = card.mapTo(inner, QPoint(0, 0)).y()
-            page.verticalScrollBar().setValue(top + 60)
-            lab.pump()
-        if pinned_preview:
-            slot = page.look.preview_slot
-            inner = page.widget()
-            assert slot is not None and inner is not None
-            foot = slot.mapTo(inner, QPoint(0, slot.height())).y()
-            page.verticalScrollBar().setValue(foot + 120)
-            lab.pump()
         no_horizontal_scrollbar(window)
         return window
 
     return run
 
 
-def section_switches(lab: Lab, page: SettingsPage, section: str) -> None:
-    """Each section Settings hasn't shown yet, shown for the first time
-    (`section_first_show`, held to a first show's budget), ending on
-    `section`; then going round the sections twice, ending on it again
-    (`section_switch`, a section shown again: a warm switch's budget). Both
-    timed apart (polyglotic-hq 381): timed together, 5 of the 12 switches
-    were first shows (9-45 ms), so the median held to 8 ms was in effect
-    the slowest warm switches'."""
-    others = [key for key in SECTIONS if key != section]
-    shown = {key for key, box in page.section.items() if not box.isHidden()}
-    for key in [*others, section]:
-        if key not in shown:
-            lab.time(
-                "section_first_show",
-                partial(page.show_section, key),
-                budget=budgets.PAGE_SWITCH_COLD,
-            )
-            shown.add(key)
-    for key in [*others, section] * 2:
+def details_switches(lab: Lab, page: SettingsPage) -> None:
+    """The readings and links shown for the first time (held to a first
+    show's budget), then the rows and the details in turn (a warm
+    switch's budget, polyglotic-hq 381's split)."""
+    lab.time(
+        "section_first_show",
+        partial(page.show_section, "captions"),
+        budget=budgets.PAGE_SWITCH_COLD,
+    )
+    for key in ("rows", "captions") * 2:
         lab.time(
             "section_switch",
-            partial(page.show_section, key),
+            page.show_rows if key == "rows" else partial(page.show_section, key),
             budget=budgets.PAGE_SWITCH_WARM,
         )
 
@@ -1214,14 +1141,13 @@ STATES = [
         ("words_reading", words_reading),
         (
             "learning",
-            learning(LearningLanguages("zh"), WordIntroductions.A_FEW),
+            learning(LearningLanguages("zh")),
         ),
         (
             # Chinese and English both open (306), each with its level
             "learning_both_open",
             learning(
                 LearningLanguages("zh", ("en",)),
-                WordIntroductions.A_FEW,
                 running=("zh", "en"),
             ),
         ),
@@ -1229,24 +1155,7 @@ STATES = [
             # English main but not open (its learning data couldn't be: 306);
             # Japanese (basic, its pack not here) and Thai (no dictionary) too
             "learning_several",
-            learning(
-                LearningLanguages("en", ("zh", "ja", "th")), WordIntroductions.OFF
-            ),
-        ),
-        # the learning window with no end, and of the learner's own size (0144)
-        (
-            "learning_window_unlimited",
-            learning(
-                LearningLanguages("zh"),
-                WordIntroductions.A_FEW,
-                learning_window=UNLIMITED,
-            ),
-        ),
-        (
-            "learning_window_custom",
-            learning(
-                LearningLanguages("zh"), WordIntroductions.A_FEW, learning_window=3000
-            ),
+            learning(LearningLanguages("en", ("zh", "ja", "th"))),
         ),
         # a language's dictionary pack (decision 0122): offered, coming,
         # stopped, and on this PC with the list of them
@@ -1254,7 +1163,6 @@ STATES = [
             "learning_pack_offer",
             learning(
                 LearningLanguages("zh", ("ru",)),
-                WordIntroductions.A_FEW,
                 packs={"ru": PackLine(size=13_131_253)},
             ),
         ),
@@ -1262,7 +1170,6 @@ STATES = [
             "learning_japanese_dictionary_missing",
             learning(
                 LearningLanguages("zh", ("ja",)),
-                WordIntroductions.A_FEW,
                 packs={"ja": PackLine(size=42_439_181)},
             ),
         ),
@@ -1270,7 +1177,6 @@ STATES = [
             "learning_japanese_runtime_unavailable",
             learning(
                 LearningLanguages("zh", ("ja",)),
-                WordIntroductions.A_FEW,
                 packs={
                     "ja": PackLine(
                         size=42_439_181,
@@ -1289,7 +1195,6 @@ STATES = [
             "learning_pack_none_yet",
             learning(
                 LearningLanguages("zh", ("vi", "ru")),
-                WordIntroductions.A_FEW,
                 packs={
                     "vi": PackLine(not_offered=True),
                     "ru": PackLine(size=13_131_253),
@@ -1300,7 +1205,6 @@ STATES = [
             "learning_pack_unchecked",
             learning(
                 LearningLanguages("zh", ("ru",)),
-                WordIntroductions.A_FEW,
                 packs={"ru": PackLine(unlisted=True)},
             ),
         ),
@@ -1308,7 +1212,6 @@ STATES = [
             "learning_pack_downloading",
             learning(
                 LearningLanguages("zh", ("ru",)),
-                WordIntroductions.A_FEW,
                 packs={
                     "ru": PackLine(
                         size=13_131_253,
@@ -1328,7 +1231,6 @@ STATES = [
             "learning_pack_failed",
             learning(
                 LearningLanguages("zh", ("ru",)),
-                WordIntroductions.A_FEW,
                 packs={
                     "ru": PackLine(
                         size=13_131_253,
@@ -1349,7 +1251,6 @@ STATES = [
             "learning_pack_installed",
             learning(
                 LearningLanguages("zh", ("ru", "es")),
-                WordIntroductions.A_FEW,
                 packs={
                     "ru": PackLine(
                         installed_version="2026.11.14", installed_size=62_439_424
@@ -1370,7 +1271,6 @@ STATES = [
             "learning_pack_offer_recorded",
             learning(
                 LearningLanguages("zh", ("es",)),
-                WordIntroductions.A_FEW,
                 packs={"es": PackLine(size=9_400_000, recorded_offered=29_002_130)},
             ),
         ),
@@ -1378,7 +1278,6 @@ STATES = [
             "learning_pack_recorded",  # its commonest words recorded (418)
             learning(
                 LearningLanguages("zh", ("es",)),
-                WordIntroductions.A_FEW,
                 packs={
                     "es": PackLine(
                         installed_version="2026.11.16",
@@ -1393,7 +1292,6 @@ STATES = [
             "learning_built_in_recorded",  # CC-CEDICT's words recorded (424)
             learning(
                 LearningLanguages("zh", ("es",)),
-                WordIntroductions.A_FEW,
                 recorded={
                     "zh": (
                         30_512_640,
@@ -1404,10 +1302,8 @@ STATES = [
         ),
         ("account_signed_out", account(False)),
         ("account_signed_in", account(True)),
-        ("settings", settings("look")),
-        ("settings_look_pinned", settings("look", pinned_preview=True)),
-        ("settings_links", settings("links")),
-        ("settings_readings", settings("readings")),
+        ("settings", settings()),
+        ("settings_links", settings("captions")),
         (
             "settings_readings_japanese_dictionary_missing",
             settings("readings", japanese_readings=JapaneseReadings()),
@@ -1430,26 +1326,17 @@ STATES = [
                 "readings", japanese_readings=JapaneseReadings(dictionary_here=True)
             ),
         ),
-        ("settings_timing", settings("timing")),
-        ("settings_speech", settings("speech")),
-        ("settings_dictation", settings("dictation")),
         ("settings_hotkeys", settings("hotkeys")),
         (
             "settings_hotkeys_conflict",
             settings("hotkeys", hotkeys_conflict=True),
         ),
-        (
-            "settings_hotkeys_scrolled",
-            settings("hotkeys", roomy_size(), scrolled_into=1),
-        ),
         ("settings_app", settings("app")),
-        ("settings_app_scrolled", settings("app", scrolled_into=2)),
         (
             "settings_language_restart",
             settings("app", pick_language="de"),
         ),
-        ("settings_minimum", settings("look", roomy_size())),
-        ("settings_lab", settings("lab")),
+        ("settings_minimum", settings("", roomy_size())),
         ("help", help_page),
         ("help_learning_set_aside", help_learning_set_aside),
     )
